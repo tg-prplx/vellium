@@ -22,6 +22,9 @@ export interface NovelConfig {
   providerId: string; modelId: string; characterIds: string[]; settingCardIds?:string[];
   pov: NovelPov; povCharacter: string; questionFrequency: NovelQuestionFrequency;
   scenesPerTurn: number; imagesPerScene: number; contextChars: number; maxTokens: number;
+  /** "global": URL and workflow come from Settings (`comfyWorkflowId`, "" = default).
+   * "custom": this novel's own `comfyUrl`/`workflow`. Stories saved with a workflow before the option are "custom". */
+  comfySource?: "global" | "custom"; comfyWorkflowId?: string;
   imagesEnabled: boolean; comfyUrl: string; workflow: Record<string, unknown> | null;
   overrideWorkflowSize?: boolean; overrideWorkflowNegative?: boolean;
   positiveNode: string; negativeNode: string; negativePrompt: string; width: number; height: number;
@@ -89,6 +92,8 @@ export const DEFAULT_NOVEL_CONFIG: NovelConfig = {
   imagePov:"dynamic", imagePovCharacter:"", structuredOutput:"auto", generationMode:"json", inlinePictures:true, premise: "", protagonist: "", tone: "", artStyle: DEFAULT_NOVEL_ART_STYLE,
   direction: "", language: "English", providerId: "", modelId: "", characterIds: [], settingCardIds:[], pov: "first", povCharacter: "",
   questionFrequency: "balanced", scenesPerTurn: 6, imagesPerScene: 2, contextChars: 48000, maxTokens: 6000,
-  imagesEnabled: false, comfyUrl: "http://127.0.0.1:8188", workflow: null, positiveNode: "", negativeNode: "",
+  imagesEnabled: false, comfyWorkflowId: "", comfyUrl: "http://127.0.0.1:8188", workflow: null, positiveNode: "", negativeNode: "",
   negativePrompt: DEFAULT_NOVEL_NEGATIVE_PROMPT, width: 1344, height: 768
 };
+/** Where a novel's pictures come from; old stories without the field keep their own workflow. */
+export const novelComfySource = (config: Pick<NovelConfig, "comfySource" | "workflow">) => config.comfySource ?? (config.workflow ? "custom" : "global");

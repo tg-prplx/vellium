@@ -31,6 +31,7 @@ export function normalizeConfig(value: unknown): NovelConfig {
     scenesPerTurn: integer(r.scenesPerTurn, d.scenesPerTurn, 1, MAX_NOVEL_SCENES_PER_TURN), imagesPerScene: integer(r.imagesPerScene, d.imagesPerScene, 1, 4),
     contextChars: integer(r.contextChars, d.contextChars, 8000, 120000), maxTokens: integer(r.maxTokens, d.maxTokens, 1000, 16000),
     imagesEnabled: r.imagesEnabled === true, comfyUrl: text(r.comfyUrl, 2000) || d.comfyUrl, workflow,
+    comfySource: r.comfySource === "custom" || (r.comfySource !== "global" && workflow) ? "custom" : "global", comfyWorkflowId: text(r.comfyWorkflowId, 100),
     overrideWorkflowSize: r.overrideWorkflowSize === true, overrideWorkflowNegative: r.overrideWorkflowNegative === true,
     positiveNode: text(r.positiveNode, 100), negativeNode: text(r.negativeNode, 100), negativePrompt: !text(r.negativePrompt) || text(r.negativePrompt)===PREVIOUS_NOVEL_NEGATIVE_PROMPT ? d.negativePrompt : text(r.negativePrompt),
     width: Math.round(integer(r.width, d.width, 256, 2048) / 8) * 8, height: Math.round(integer(r.height, d.height, 256, 2048) / 8) * 8

@@ -8,6 +8,7 @@ import { NovelStage } from "./NovelStage";
 import { NovelImageTools } from "./NovelImageTools";
 import { NovelControl, NovelIcon, NovelMoreMenu } from "./NovelControls";
 import { sceneFrames, usesLayers } from "../layers";
+import { novelImagesReady } from "../setup";
 
 export function NovelReader({ story, busy, onGenerate, onSave, onSettings, onLibrary, onCancel, onEditImage, onAddFrame, onToChat, onExportWriter, busyNote = "", paused = false }: {
   story: NovelStory; busy: boolean; onGenerate: (action?: string, illustrationId?: string, imagesOnly?: boolean) => Promise<NovelStory | undefined>;
@@ -151,7 +152,7 @@ export function NovelReader({ story, busy, onGenerate, onSave, onSettings, onLib
           <NovelControl iconOnly icon="hide" label={t("novel.hideUi")} onClick={() => setHidden(true)} />
           <NovelControl iconOnly icon="settings" label={t("novel.settings")} title={t("novel.settingsShortcut")} disabled={busy} onClick={onSettings} />
           <NovelMoreMenu label={t("novel.moreActions")}>
-            {story.config.imagesEnabled && story.config.workflow && <><p className="novel-more-heading">{t("novel.pictures")}</p><NovelImageTools picture={picture} scene={scene} lineIndex={lineIndex} busy={busy} onEdit={onEditImage} onAdd={onAddFrame} /></>}
+            {novelImagesReady(story.config) && <><p className="novel-more-heading">{t("novel.pictures")}</p><NovelImageTools picture={picture} scene={scene} lineIndex={lineIndex} busy={busy} onEdit={onEditImage} onAdd={onAddFrame} /></>}
             <p className="novel-more-heading">{t("novel.continueElsewhere")}</p>
             <button type="button" disabled={busy || !story.scenes.length} title={t("novel.toChatHint")} onClick={() => void onToChat()}>{t("novel.toChat")}</button>
             <button type="button" disabled={busy || !story.scenes.length} title={t("novel.exportWriterHint")} onClick={async () => { const result = await onExportWriter(); if (result) setExported(result.name); }}>{t("novel.exportWriter")}</button>

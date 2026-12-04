@@ -39,10 +39,25 @@ suppresses questions entirely.
 
 ## Illustrations
 
-Enable illustrations in the Visuals tab and import a ComfyUI workflow in **API
-format**. The ComfyUI endpoint must be reachable from Vellium's server. Workflow
+Enable illustrations in the Visuals tab. By default a novel uses a workflow from
+**Settings → Tools → ComfyUI**: the ComfyUI address and a list of workflows in
+**API format** are configured there once and shared by every novel. Pick one
+workflow per novel, or leave the default. A workflow can also be added to
+Settings straight from the Visuals tab. Changing a Settings workflow affects the
+next pictures of every novel that uses it; a deleted workflow falls back to the
+default one. Choose **This novel only** to keep a separate address and workflow
+file inside the novel; novels created before shared workflows keep theirs, and
+**Save to Settings** moves such a workflow into the shared list.
+
+The ComfyUI endpoint must be reachable from Vellium's server. Workflow
 model files and custom nodes must already be installed in ComfyUI. Authentication
 at the ComfyUI endpoint is not configured by this screen.
+
+The same Settings workflows power the chat image tool. With **Image tool in
+chat** and tool calling enabled (OpenAI-compatible providers), the model gets a
+`comfyui_generate_image` tool: it writes the prompt, may pick a workflow by name,
+size, seed and negative prompt, and the finished image is shown in the reply.
+Each workflow's description is given to the model to help it choose.
 
 The model can propose up to four frames per scene and place them at different
 lines. Prompts combine the art style, the participating characters' appearance

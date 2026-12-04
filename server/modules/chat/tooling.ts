@@ -3,7 +3,8 @@ import { createGenerationTracker } from "../../../src/shared/generationStats.js"
 import type { GenerationStats } from "../../../src/shared/types/chatContext.js";
 import { buildLlamaCppSamplingPayload, buildOpenAiSamplingPayload } from "../../services/apiParamPolicy.js";
 import { coalesceSystemMessages } from "../../domain/rpEngine.js";
-import { prepareMcpTools, type McpServerConfig } from "../../services/mcp.js";
+import { prepareMcpTools, type McpServerConfig, type PreparedMcpTools } from "../../services/mcp.js";
+import { comfyChatTool } from "../../services/comfyChatTool.js";
 import { fetchProviderResponse } from "../../services/providerHttp.js";
 import type { ProviderRow } from "./routeHelpers.js";
 import {
@@ -1012,16 +1013,15 @@ export async function runToolCallingCompletion(params: {
   onAssistantDelta?: (delta: string) => void;
 }): Promise<{ content: string; toolCalls: ToolCallTrace[]; generationStats?: GenerationStats; streamMessages?: OpenAICompletionMessage[]; assistantWasStreamed?: boolean } | null> {
   const turnStartedAt = Date.now();
-  const autoAttach = params.settings.mcpAutoAttachTools !== false;
-  if (!autoAttach) return null;
+  const comfyTool = comfyChatTool(params.settings);
+  const servers = params.settings.mcpAutoAttachTools !== false ? parseToolServers(params.settings.mcpServers) : [];
+  if (!servers.length && !comfyTool) return null;
 
-  const servers = parseToolServers(params.settings.mcpServers);
-  if (!servers.length) return null;
-
-  const mcp = await prepareMcpTools(servers, { signal: params.signal });
+  let mcp: PreparedMcpTools | null = null;
   try {
+    mcp = servers.length ? await prepareMcpTools(servers, { signal: params.signal }) : null;
     const exposedTools = filterToolsForModel(
-      mcp.tools,
+      [...(comfyTool ? [comfyTool.definition] : []), ...(mcp?.tools ?? [])],
       params.settings.mcpToolAllowlist,
       params.settings.mcpToolDenylist,
       params.settings.mcpToolStates
@@ -1211,7 +1211,9 @@ export async function runToolCallingCompletion(params: {
           name: toolName,
           args: toolArgs
         });
-        const toolResult = await mcp.executeToolCall(toolName, toolArgs, params.signal);
+        const toolResult = comfyTool && toolName === comfyTool.definition.function.name
+          ? await comfyTool.execute(toolArgs, params.signal)
+          : mcp ? await mcp.executeToolCall(toolName, toolArgs, params.signal) : { modelText: `Tool not found: ${toolName}`, traceText: `Tool not found: ${toolName}` };
         params.onToolEvent?.({
           phase: "done",
           callId: toolCallId,
@@ -1244,7 +1246,7 @@ export async function runToolCallingCompletion(params: {
     }
     throw err;
   } finally {
-    await mcp.close();
+    await mcp?.close();
   }
 }
 

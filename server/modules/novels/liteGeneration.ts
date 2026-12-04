@@ -4,6 +4,7 @@ import { unifiedGenerateText, type UnifiedGenerateMessage, type UnifiedProviderR
 import { applyDirectorPlan, directorFallback, directorInstruction, directorLineInstruction, directorNeeds, directorResponseFormat, parseDirectorReply, type DirectorNeeds, type DirectorPlan } from "./liteDirector.js";
 import { inlinePlan, mergePlans, peopleToDescribe, replayMarkers, sparseScenes } from "./liteInline.js";
 import { EarlyFrames, sameMachine } from "./earlyFrames.js";
+import { novelComfyConfig } from "./comfySource.js";
 import { buildLiteScenes, knownNames } from "./liteScenes.js";
 import { parseLiteText, renderLiteScenes, type LiteBatch } from "./liteFormat.js";
 import { inlinePicturesOn, liteAssistantText, liteMessages } from "./litePrompt.js";
@@ -55,7 +56,8 @@ export async function generateLiteNovel(story: NovelStory, action: string, ctx: 
   const { messages, user } = liteMessages(story, action, { lore: ctx.lore, reference: ctx.reference });
   const names = knownNames(story), ids: string[] = [], picIds: string[] = [];
   const inline = inlinePicturesOn(story.config);
-  const early = inline && ctx.onPreview && story.config.workflow && !sameMachine(ctx.provider.base_url, story.config.comfyUrl) ? new EarlyFrames(story, picIds, ctx.signal) : null;
+  const comfy = inline && ctx.onPreview && story.config.imagesEnabled ? novelComfyConfig(story.config) : null;
+  const early = comfy?.workflow && !sameMachine(ctx.provider.base_url, comfy.comfyUrl) ? new EarlyFrames(story, comfy, picIds, ctx.signal) : null;
   let buffer = "", parsedUpTo = 0;
   const onText = ctx.onPreview ? (delta: string) => {
     buffer += delta;

@@ -19,6 +19,7 @@ import { WallpaperThemePanel } from "./components/WallpaperThemePanel";
 import { RuntimeTuningSettings } from "./components/RuntimeTuningSettings";
 import { SpeechToTextSettings } from "./components/SpeechToTextSettings";
 import { TextToSpeechSettings } from "./components/TextToSpeechSettings";
+import { ComfyUiSettings } from "./components/ComfyUiSettings";
 import { SettingRow, SettingsGroup, SettingSlider } from "./components/SettingRow";
 import { DataSettings } from "./components/DataSettings";
 import { SamplerPresetSettings } from "./components/SamplerPresetSettings";
@@ -2340,6 +2341,8 @@ export function SettingsScreen({
                   <ToggleSwitch ariaLabel={t("settings.mcpAutoAttachTools")} checked={settings.mcpAutoAttachTools ?? true} disabled={toolCallingLocked} onChange={(e) => patch({ mcpAutoAttachTools: e.target.checked })} />
                 </SettingRow>
               </SettingsGroup>
+
+              <ComfyUiSettings settings={settings} onPatch={patch} autosaveProps={autosaveProps} />
 
               <SettingsGroup id="settings-security" title={t("settings.security")} description={t("settings.securityDesc")}>
                 {([

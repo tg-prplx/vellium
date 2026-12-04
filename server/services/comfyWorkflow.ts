@@ -1,8 +1,15 @@
-import { record } from "./normalize.js";
-import type { NovelConfig } from "../../../src/shared/types/novels.js";
+const record = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+
+/** What a caller may change in an imported workflow. Without a size the
+ * workflow keeps its own latent resolution. */
+export interface ComfyPatchOptions {
+  positiveNode?: string; negativeNode?: string;
+  overrideWorkflowNegative?: boolean; negativePrompt?: string;
+  width?: number; height?: number;
+}
 
 /** `size` overrides the configured image size, e.g. portrait sprites. */
-export function patchNovelWorkflow(workflow: Record<string, unknown>, config: NovelConfig, prompt: string, seed: number, size?: { width: number; height: number }) {
+export function patchComfyWorkflow(workflow: Record<string, unknown>, config: ComfyPatchOptions, prompt: string, seed: number, size?: { width: number; height: number }) {
   const graph = structuredClone(workflow);
   if (graph.nodes || !Object.keys(graph).length) throw new Error("Import a ComfyUI workflow in API format");
   const entries = Object.entries(graph).map(([id, value]) => [id, record(value)] as const);
@@ -26,7 +33,7 @@ export function patchNovelWorkflow(workflow: Record<string, unknown>, config: No
   if (negative && config.overrideWorkflowNegative) {
     const input = record(record(graph[negative]).inputs);
     if (typeof input.text !== "string") throw new Error("Negative text node not found");
-    input.text = config.negativePrompt;
+    input.text = config.negativePrompt ?? "";
   }
   const latentIds=new Set<string>();
   function findLatent(id:unknown,seen=new Set<string>()) {
@@ -38,11 +45,12 @@ export function patchNovelWorkflow(workflow: Record<string, unknown>, config: No
   if(Array.isArray(samplerInputs.latent_image))findLatent(samplerInputs.latent_image[0]);
   if(!latentIds.size) {const first=entries.find(([,n])=>/^Empty.*Latent/.test(String(n.class_type||"")));if(first)latentIds.add(first[0]);}
   const noiseId=Array.isArray(samplerInputs.noise)?String(samplerInputs.noise[0]):"";
+  const width = size?.width ?? config.width, height = size?.height ?? config.height;
   for (const [id, node] of entries) {
     const inputs = record(node.inputs);
     if(id===sampler?.[0]) {if("seed" in inputs)inputs.seed=seed;if("noise_seed" in inputs)inputs.noise_seed=seed;}
     if(id===noiseId && node.class_type==="RandomNoise" && "noise_seed" in inputs)inputs.noise_seed=seed;
-    if(latentIds.has(id)) {inputs.width=size?.width ?? config.width;inputs.height=size?.height ?? config.height;}
+    if(latentIds.has(id) && width && height) {inputs.width=width;inputs.height=height;}
   }
   return graph;
 }

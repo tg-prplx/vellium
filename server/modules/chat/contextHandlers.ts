@@ -10,6 +10,7 @@ import { sanitizeAttachments, selectFirstResponderByMention } from "./attachment
 import { activeAbortControllers } from "./chatOrchestrator.js";
 import type { ChatContextBudget, ChatContextPreview } from "../../../src/shared/types/chatContext.js";
 import { getProviderRow } from "../../services/providerStore.js";
+import { comfyChatTool } from "../../services/comfyChatTool.js";
 
 /** Resolve only an existing branch belonging to this chat; previews never create data. */
 export function contextBranch(req: Request, res: Response): string | null {
@@ -42,7 +43,7 @@ export async function previewChatContext(req: Request, res: Response) {
       overrideCharacterName: ids.length > 1 ? selectFirstResponderByMention(content, cards.map(card => card.name)) ?? cards[0]?.name : undefined
     });
     const provider = context.providerId ? getProviderRow<ProviderRow>(context.providerId) : undefined;
-    const hasTools = context.settings.toolCallingEnabled && context.settings.mcpAutoAttachTools !== false && context.settings.mcpServers.length > 0;
+    const hasTools = context.settings.toolCallingEnabled && ((context.settings.mcpAutoAttachTools !== false && context.settings.mcpServers.length > 0) || comfyChatTool(context.settings) !== null);
     const counted = provider && !context.hasImages && !hasTools ? await tokenizeContext(provider, context.messages, context.samplerConfig, context.settings.apiParamPolicy) : null;
     const inputTokens = counted ?? context.inputTokens;
     const result: ChatContextPreview = {

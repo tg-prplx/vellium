@@ -223,6 +223,8 @@
 @media(prefers-reduced-motion:reduce) { .novel-guide-arrow { animation: none; } }
 .novel-setup-modal .novel-workflow-file-input { position: absolute; width: 1px; height: 1px; padding: 0; opacity: 0; overflow: hidden; pointer-events: none; }
 .novel-workflow-file-action { width: fit-content; padding: 7px 11px; border-radius: 5px; background: var(--color-bg-secondary); color: var(--color-text-primary); font-size: 12px; }
+.novel-workflow-file-action:disabled { opacity: .55; cursor: not-allowed; }
+.novel-workflow-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .novel-step-intro h2:focus { outline: none; }
 
 /* Reading keeps the artwork visible; chrome appears only where it is needed. */

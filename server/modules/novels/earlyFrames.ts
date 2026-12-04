@@ -1,11 +1,11 @@
-import type { NovelStory } from "../../../src/shared/types/novels.js";
+import type { NovelConfig, NovelStory } from "../../../src/shared/types/novels.js";
 import type { LiteBatch } from "./liteFormat.js";
 import { applyDirectorPlan } from "./liteDirector.js";
 import { inlinePlan } from "./liteInline.js";
 import { buildLiteScenes } from "./liteScenes.js";
 import { novelImagePrompt } from "./imagePrompt.js";
-import { submitComfyJob } from "./images.js";
-import { patchNovelWorkflow } from "./workflow.js";
+import { submitNovelJob } from "./images.js";
+import { patchComfyWorkflow } from "../../services/comfyWorkflow.js";
 
 const host = (raw: string) => {
   try {
@@ -19,13 +19,14 @@ export const sameMachine = (providerUrl: string, comfyUrl: string) => { const a 
 
 /** Queues each inline [pic] frame in ComfyUI as soon as its line is complete.
  * The saved frame adopts the queued job only if its final prompt and seed are
- * exactly what was queued; otherwise it renders normally afterwards. */
+ * exactly what was queued; otherwise it renders normally afterwards.
+ * `config` is the resolved image config (see `novelComfyConfig`). */
 export class EarlyFrames {
   private queued = new Map<string, { prompt: string; seed: number; job: Promise<string | null> }>();
-  constructor(private story: NovelStory, private picIds: string[], private signal: AbortSignal) {}
+  constructor(private story: NovelStory, private config: NovelConfig, private picIds: string[], private signal: AbortSignal) {}
 
   consider(batch: LiteBatch, sceneIds: string[]) {
-    const config = this.story.config;
+    const config = this.config;
     if (!config.workflow || !batch.markers.some((m) => m.kind === "pic")) return;
     try {
       const scenes = buildLiteScenes(this.story, batch, sceneIds);
@@ -39,8 +40,8 @@ export class EarlyFrames {
       for (const scene of applied.scenes.slice(-scenes.length)) for (const frame of scene.illustrations) {
         if (!wanted.has(frame.id) || this.queued.has(frame.id)) continue;
         const prompt = novelImagePrompt(applied, scene, frame);
-        const graph = patchNovelWorkflow(config.workflow, config, prompt, frame.seed);
-        this.queued.set(frame.id, { prompt, seed: frame.seed, job: submitComfyJob(config, graph, this.story.id, this.signal).catch(() => null) });
+        const graph = patchComfyWorkflow(config.workflow, config, prompt, frame.seed);
+        this.queued.set(frame.id, { prompt, seed: frame.seed, job: submitNovelJob(config, graph, this.story.id, this.signal).catch(() => null) });
       }
     } catch { /* A partial batch can be unusable; the saved story renders normally. */ }
   }
@@ -52,7 +53,7 @@ export class EarlyFrames {
       if (!queued) continue;
       const job = await queued.job;
       if (job && queued.seed === frame.seed && queued.prompt === novelImagePrompt(story, scene, frame)) {
-        frame.jobId = job; frame.jobEndpoint = story.config.comfyUrl; frame.status = "pending";
+        frame.jobId = job; frame.jobEndpoint = this.config.comfyUrl; frame.status = "pending";
       }
     }
     return story;

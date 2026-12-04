@@ -1,4 +1,5 @@
 import type { AppSettings, AppUpdateInfo, McpDiscoverResult, McpImportResult, McpServerConfig, McpServerTestResult, ProviderModel } from "../types/contracts";
+import type { ComfyCheckResult, ComfyWorkflowPreset } from "../types/comfy";
 import { get, patchReq, post } from "./core";
 
 const LONG_RUNNING_REQUEST_OPTIONS = { timeoutMs: 0 };
@@ -18,6 +19,9 @@ export const accountSettingsClient = {
     post<ProviderModel[]>("/settings/tts/voices", { baseUrl, apiKey, adapterId }, LONG_RUNNING_REQUEST_OPTIONS),
   settingsFetchSttModels: (baseUrl?: string, apiKey?: string) =>
     post<ProviderModel[]>("/settings/stt/models", { baseUrl, apiKey }, LONG_RUNNING_REQUEST_OPTIONS),
+  /** Contacts ComfyUI and dry-runs one workflow; nothing is queued. */
+  settingsComfyCheck: (comfyUrl: string, preset: Pick<ComfyWorkflowPreset, "workflow" | "positiveNode" | "negativeNode">) =>
+    post<ComfyCheckResult>("/settings/comfy-check", { comfyUrl, ...preset }, { timeoutMs: 15000 }),
   settingsTestMcpServer: (server: McpServerConfig) =>
     post<McpServerTestResult>("/settings/mcp/test", { server }, LONG_RUNNING_REQUEST_OPTIONS),
   settingsImportMcpSource: (source: string) =>

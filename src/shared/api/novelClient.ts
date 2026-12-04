@@ -1,6 +1,7 @@
 import { get, post, patchReq, del, streamNdjson } from "./core";
 import { notifyAfterDataCatalogMutation } from "../dataCatalog";
 import type { NovelConfig, NovelStory, NovelSummary, NovelStreamEvent } from "../types/novels";
+import type { ComfyCheckResult } from "../types/comfy";
 const TEXT_TIMEOUT_MS = 20 * 60 * 1000;
 export const novelClient = {
   novelPromptPreview: (config:Partial<NovelConfig>)=>post<{defaultPrompt:string}>("/novels/prompt-preview",{config}),
@@ -19,7 +20,7 @@ export const novelClient = {
   /** User-started only: new description and/or seed, then render that picture again. */
   novelEditImage: (story: NovelStory, imageId: string, patch: { prompt?: string; reseed?: boolean }) => patchReq<NovelStory>(`/novels/${story.id}/illustrations/${imageId}`, { revision: story.revision, ...patch }),
   novelAddFrame: (story: NovelStory, sceneId: string, atLine: number, prompt: string) => post<{ story: NovelStory; frameId: string }>(`/novels/${story.id}/illustrations`, { revision: story.revision, sceneId, atLine, prompt }),
-  novelComfyCheck: (config: Pick<NovelConfig, "comfyUrl" | "workflow" | "positiveNode" | "negativeNode">) => post<{ reachable: boolean; workflowOk: boolean; positiveNode?: string; negativeNode?: string; error?: string }>("/novels/comfy-check", { config }, { timeoutMs: 15000 }),
+  novelComfyCheck: (config: Pick<NovelConfig, "comfySource" | "comfyWorkflowId" | "comfyUrl" | "workflow" | "positiveNode" | "negativeNode">) => post<ComfyCheckResult>("/novels/comfy-check", { config }, { timeoutMs: 15000 }),
   /** Start a lite novel from a chat branch; the chat is not changed. */
   novelFromChat: (chatId: string, branchId?: string) => post<NovelStory>("/novels/from-chat", { chatId, branchId }),
   /** Continue a novel as an ordinary chat with the same cast. */

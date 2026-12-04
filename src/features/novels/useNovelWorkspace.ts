@@ -4,6 +4,7 @@ import { startBackgroundTask, finishBackgroundTask, failBackgroundTask, updateBa
 import type { NovelConfig, NovelPreviewScene, NovelStory, NovelSummary } from "../../shared/types/novels";
 import { withPreviewScenes } from "./preview";
 import { novelImageQueue, usesLayers } from "./layers";
+import { novelImagesReady } from "./setup";
 import { requestOpenChat } from "../../shared/appNavigation";
 import { directorNote } from "./directorNote";
 import { useI18n } from "../../shared/i18n";
@@ -56,7 +57,7 @@ export function useNovelWorkspace() {
         : await api.novelGenerate(target, action, controller.signal);
       if (currentId.current === next.id) setStory(next);
       setPreview(null);
-      if (imagesOnly || (next.config.imagesEnabled && next.config.workflow)) {
+      if (imagesOnly || novelImagesReady(next.config)) {
         // Layers mode draws backgrounds and sprites instead of a frame per scene.
         if(!usesLayers(next.config) && next.scenes.some(scene=>!scene.illustrations.length)) {
           next=await api.novelPrepareImages(next,controller.signal);

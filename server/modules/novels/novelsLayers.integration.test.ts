@@ -147,6 +147,29 @@ describe.sequential("novel layers mode API", () => {
     expect(submitted.length).toBe(before);
   });
 
+  it("renders a novel with the workflow saved once in Settings and never copies it into the story", async () => {
+    const shared = { ...workflow, "4": { ...workflow["4"], inputs: { ...workflow["4"].inputs, steps: 9 } } };
+    const settings = await json("/settings", { comfyUrl: endpoint, comfyWorkflows: [{ id: "shared", name: "Shared", workflow: shared }, { name: "Editor export", workflow: { nodes: [] } }] }, "PATCH");
+    // The editor-format entry is dropped on its own; the valid one survives and becomes the default.
+    expect(settings.comfyWorkflows.map((item: { id: string }) => item.id)).toEqual(["shared"]);
+    expect(settings.comfyDefaultWorkflowId).toBe("shared");
+    expect(await json("/novels/comfy-check", { config: { comfySource: "global" } })).toMatchObject({ reachable: true, workflowOk: true, positiveNode: "1" });
+    let story = await create({ workflow: null, comfyUrl: "http://127.0.0.1:1" });
+    expect(story.config).toMatchObject({ comfySource: "global", workflow: null });
+    replies = [opening, director];
+    story = await generate(story);
+    const start = submitted.length;
+    story = await json(`/novels/${story.id}/images`, { revision: story.revision });
+    expect(submitted.length - start).toBe(4);
+    expect(submitted.slice(start).every((graph) => graph["4"].inputs.steps === 9)).toBe(true);
+    expect(story.backgrounds!["test pier"].status).toBe("ready");
+    expect(story.config.workflow).toBeNull();
+    await json("/settings", { comfyWorkflows: [] }, "PATCH");
+    const missing = await req(`/novels/${story.id}/images`, { revision: story.revision, prepareOnly: true });
+    expect(missing.status).toBe(400);
+    expect((await missing.json()).error).toContain("Settings");
+  });
+
   it("queues inline pictures in ComfyUI while the text streams and adopts matching jobs", async () => {
     const { EarlyFrames } = await import("./earlyFrames.js");
     const { parseLiteText } = await import("./liteFormat.js");
@@ -155,7 +178,7 @@ describe.sequential("novel layers mode API", () => {
     const { applyDirectorPlan } = await import("./liteDirector.js");
     const story = await create({ visualMode: "shots", inlinePictures: true }) as NovelStory;
     const picIds: string[] = [], sceneIds = ["scene-a"];
-    const early = new EarlyFrames(story, picIds, new AbortController().signal);
+    const early = new EarlyFrames(story, story.config, picIds, new AbortController().signal);
     const partial = "## Test pier\n[pic: none | Wide view of the empty pier.]\nFog drifts over the invented pier.\n";
     const before = submitted.length;
     early.consider(parseLiteText(partial, []), sceneIds);
@@ -180,7 +203,7 @@ describe.sequential("novel layers mode API", () => {
     const { EarlyFrames } = await import("./earlyFrames.js");
     const { parseLiteText } = await import("./liteFormat.js");
     const story = await create({ visualMode: "shots", inlinePictures: true }) as NovelStory;
-    const early = new EarlyFrames(story, [], new AbortController().signal);
+    const early = new EarlyFrames(story, story.config, [], new AbortController().signal);
     const before = submitted.length;
     const head = "## Test cafe\n[pic: Nia | Nia waves from the doorway.]\nNia steps in from the synthetic rain.\n";
     early.consider(parseLiteText(head, []), ["scene-b"]);

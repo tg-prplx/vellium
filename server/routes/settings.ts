@@ -12,6 +12,7 @@ import { LOCAL_INFERENCE_URL } from "../services/localInference.js";
 import { LOCAL_TERATTS_MODEL_ID, LOCAL_TERATTS_VOICES } from "../../src/shared/localModelConfig.js";
 import { normalizeSamplerPresets } from "../../src/shared/samplerPresets.js";
 import { maskSettingsSecrets, resolveDiscoverySecret, storeSettingsSecret } from "../services/settingsSecrets.js";
+import { checkComfyWorkflow, normalizeComfySettings } from "../services/comfyui.js";
 
 const router = Router();
 
@@ -153,6 +154,7 @@ function getSettings() {
     ...DEFAULT_SETTINGS,
     ...stored,
     ...normalizeRuntimeTuningSettings(stored),
+    ...normalizeComfySettings(stored),
     checkForUpdates: stored.checkForUpdates !== false,
     rpReasoningEnabled: stored.rpReasoningEnabled === true,
     includeReasoningInContext: stored.includeReasoningInContext !== false,
@@ -453,6 +455,7 @@ router.patch("/", (req, res) => {
     ...current,
     ...patchData,
     ...runtimeTuning,
+    ...normalizeComfySettings({ ...current, ...patchData }),
     checkForUpdates: patchData.checkForUpdates === undefined
       ? current.checkForUpdates
       : patchData.checkForUpdates === true,
@@ -683,6 +686,17 @@ router.post("/stt/models", async (req, res) => {
 router.post("/reset", (_req, res) => {
   db.prepare("UPDATE settings SET payload = ? WHERE id = 1").run(JSON.stringify(DEFAULT_SETTINGS));
   res.json({ ...DEFAULT_SETTINGS });
+});
+
+// POST: it contacts the ComfyUI server. No job is queued.
+router.post("/comfy-check", async (req, res) => {
+  const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body as Record<string, unknown> : {};
+  const [preset] = normalizeComfySettings({ comfyWorkflows: [body] }).comfyWorkflows;
+  const controller = new AbortController(); const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    res.json(await checkComfyWorkflow(typeof body.comfyUrl === "string" && body.comfyUrl.trim() ? body.comfyUrl : getSettings().comfyUrl, preset?.workflow ?? null, preset ?? {}, controller.signal));
+  } catch (error) { res.status(500).json({ error: error instanceof Error ? error.message : "ComfyUI check failed" }); }
+  finally { clearTimeout(timer); }
 });
 
 router.post("/mcp/test", async (req, res) => {

@@ -172,6 +172,7 @@ export function buildSettingsNavigation(t: (key: any) => string) {
     ],
     tools: [
       { id: "settings-tools-core", label: t("settings.tools") },
+      { id: "settings-comfyui", label: t("settings.comfy") },
       { id: "settings-security", label: t("settings.security") },
       { id: "settings-plugins", label: t("settings.plugins") },
       { id: "settings-tools-mcp-functions", label: t("settings.mcpFunctions") },

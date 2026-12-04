@@ -7,6 +7,7 @@ import { createNovel, resetNovelHistory, deleteNovel, getNovel, listNovels, save
 import { integer, normalizeConfig, record, text } from "../modules/novels/normalize.js";
 import { generateNovel } from "../modules/novels/generation.js";
 import { renderNovelImages } from "../modules/novels/images.js";
+import { MISSING_NOVEL_WORKFLOW, novelComfyConfig } from "../modules/novels/comfySource.js";
 import type { NovelStory } from "../../src/shared/types/novels.js";
 import { addNovelFrame, checkComfy, editNovelImage } from "../modules/novels/frameEdits.js";
 import { snapshotPersona } from "../modules/novels/protagonist.js";
@@ -103,7 +104,7 @@ async function run(req: Request, res: Response, mode: RunMode) {
     // Local models at ~20 tokens/s need minutes for one batch; the reader can cancel.
     timer = setTimeout(() => controller.abort(), images ? 25 * 60 * 1000 : 20 * 60 * 1000);
     if(images && req.body?.prepareOnly === true) {
-      if(!story.config.workflow)throw new Error("Import a ComfyUI API workflow first");
+      if(!novelComfyConfig(story.config).workflow)throw new Error(MISSING_NOVEL_WORKFLOW);
       res.json(prepareNovelIllustrations(story)?writeNovel(story,story.revision):story);return;
     }
     if (mode === "stream") { await streamStory(res, story, text(req.body?.action, 4000), controller.signal); return; }

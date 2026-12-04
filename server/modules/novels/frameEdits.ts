@@ -1,9 +1,9 @@
 import { randomUUID } from "crypto";
 import type { NovelConfig, NovelIllustration, NovelStory } from "../../../src/shared/types/novels.js";
-import { assertNovelEndpoint } from "./endpoint.js";
 import { novelImageTargets } from "./images.js";
-import { record, text } from "./normalize.js";
-import { patchNovelWorkflow } from "./workflow.js";
+import { text } from "./normalize.js";
+import { checkComfyWorkflow } from "../../services/comfyui.js";
+import { MISSING_NOVEL_WORKFLOW, novelComfyConfig } from "./comfySource.js";
 
 const fail = (message: string, status = 400) => Object.assign(new Error(message), { status });
 const reset = (item: { status: string; url: string | null; jobId?: string; jobEndpoint?: string; error?: string }) => {
@@ -43,25 +43,8 @@ export function addNovelFrame(story: NovelStory, sceneId: string, atLine: number
   return { story, frameId: frame.id };
 }
 
-export interface ComfyCheck { reachable: boolean; workflowOk: boolean; positiveNode?: string; negativeNode?: string; error?: string }
-/** Check the server and the imported workflow without queueing any job. */
-export async function checkComfy(config: NovelConfig, signal: AbortSignal): Promise<ComfyCheck> {
-  const result: ComfyCheck = { reachable: false, workflowOk: false };
-  try {
-    const url = assertNovelEndpoint(config.comfyUrl);
-    url.pathname = `${url.pathname.replace(/\/$/, "")}/system_stats`;
-    const response = await fetch(url, { signal, redirect: "error" });
-    result.reachable = response.ok;
-    if (!response.ok) result.error = `ComfyUI answered ${response.status}`;
-  } catch (error) { result.error = error instanceof Error ? error.message.slice(0, 300) : "ComfyUI is unreachable"; }
-  if (!config.workflow) return { ...result, error: result.error || "Import a ComfyUI API workflow first" };
-  try {
-    const marker = "__vellium_check__";
-    const graph = patchNovelWorkflow(config.workflow, config, marker, 1);
-    result.positiveNode = Object.entries(graph).find(([, node]) => record(record(node).inputs).text === marker)?.[0];
-    const negative = config.negativeNode && record(record(graph[config.negativeNode]).inputs).text !== undefined ? config.negativeNode : undefined;
-    if (negative) result.negativeNode = negative;
-    result.workflowOk = true;
-  } catch (error) { result.error = result.error || (error instanceof Error ? error.message.slice(0, 300) : "Workflow is not usable"); }
-  return result;
+/** Check the server and the novel's workflow (its own or the one from Settings) without queueing any job. */
+export function checkComfy(config: NovelConfig, signal: AbortSignal) {
+  const resolved = novelComfyConfig(config);
+  return checkComfyWorkflow(resolved.comfyUrl, resolved.workflow, resolved, signal, MISSING_NOVEL_WORKFLOW);
 }

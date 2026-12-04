@@ -1,4 +1,5 @@
 import { DEFAULT_PROMPT_BLOCKS } from "../domain/rpEngine.js";
+import { DEFAULT_COMFY_URL, type ComfyWorkflowPreset } from "../../src/shared/types/comfy.js";
 
 export const LEGACY_DEFAULT_SYSTEM_PROMPT = "You are an immersive RP assistant. Keep continuity and character consistency. Stay in character at all times.";
 
@@ -248,6 +249,10 @@ export const DEFAULT_SETTINGS = {
     description: string;
   }>,
   mcpToolStates: {} as Record<string, boolean>,
+  comfyUrl: DEFAULT_COMFY_URL,
+  comfyWorkflows: [] as ComfyWorkflowPreset[],
+  comfyDefaultWorkflowId: "",
+  comfyChatToolEnabled: false,
   pluginStates: {} as Record<string, boolean>,
   pluginStateConfigured: {} as Record<string, boolean>,
   pluginData: {} as Record<string, Record<string, unknown>>,
