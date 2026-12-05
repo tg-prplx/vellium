@@ -46,7 +46,7 @@
     "pdf-parse": "^1.1.4",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "tar": "7.5.22",
+    "tar": "8.1.3",
     "unzipper": "^0.12.5",
     "uuid": "^11.1.1"
   },
@@ -63,7 +63,7 @@
     "@vitejs/plugin-react": "^6.0.1",
     "concurrently": "^9.2.5",
     "electron": "^45.1.0",
-    "electron-builder": "^26.15.3",
+    "electron-builder": "27.0.0-alpha.16",
     "esbuild": "^0.28.1",
     "postcss": "^8.5.14",
     "tailwindcss": "^4.3.3",
@@ -81,7 +81,8 @@
     "lodash": "4.18.1",
     "path-to-regexp": "0.1.13",
     "esbuild": "$esbuild",
-    "tar": "7.5.22",
+    "tar": "8.1.3",
+    "cross-spawn": "7.1.2",
     "rollup": "4.59.0",
     "anymatch": {
       "picomatch": "2.3.2"
@@ -98,7 +99,7 @@
     "fdir": {
       "picomatch": "4.0.4"
     },
-    "minimatch@>=7.0.0 <11.0.1": "11.0.1"
+    "minimatch@>=7.4.0 <=11.0.7": "11.0.10"
   },
   "build": {
     "appId": "com.vellium.app",
@@ -108,34 +109,41 @@
       "output": "release",
       "buildResources": "build"
     },
-    "files": [
-      "dist/**/*",
-      "dist-electron/**/*",
-      "server-bundle.mjs",
-      "THIRD_PARTY_NOTICES.md",
-      "package.json"
-    ],
-    "extraResources": [
-      {
-        "from": "bundled-plugins",
-        "to": "data/bundled-plugins",
-        "filter": [
-          "**/*"
-        ]
-      }
-    ],
-    "asar": true,
-    "asarUnpack": [
-      "node_modules/@electron-internal/extract-zip/*.node",
-      "node_modules/better-sqlite3/build/Release/*.node",
-      "node_modules/better-sqlite3/prebuilds/*.node",
-      "node_modules/bindings/**",
-      "node_modules/file-uri-to-path/**"
-    ],
-    "buildDependenciesFromSource": true,
-    "npmRebuild": true,
+    "fileOptions": {
+      "files": [
+        "dist/**/*",
+        "dist-electron/**/*",
+        "server-bundle.mjs",
+        "THIRD_PARTY_NOTICES.md",
+        "package.json"
+      ],
+      "extraResources": [
+        {
+          "from": "bundled-plugins",
+          "to": "data/bundled-plugins",
+          "filter": [
+            "**/*"
+          ]
+        }
+      ]
+    },
+    "asar": {
+      "unpack": [
+        "node_modules/@electron-internal/extract-zip/*.node",
+        "node_modules/better-sqlite3/build/Release/*.node",
+        "node_modules/better-sqlite3/prebuilds/*.node",
+        "node_modules/bindings/**",
+        "node_modules/file-uri-to-path/**"
+      ]
+    },
+    "nativeModules": {
+      "buildDependenciesFromSource": true,
+      "npmRebuild": true,
+      "verifyNativeBinaries": "warn"
+    },
     "mac": {
       "icon": "build/icon.icns",
+      "asarIntegrityDigest": false,
       "extendInfo": {
         "NSLocalNetworkUsageDescription": "Vellium connects to AI providers and tools hosted on devices in your local network.",
         "NSMicrophoneUsageDescription": "Vellium uses the microphone only when you start listening in Live mode."

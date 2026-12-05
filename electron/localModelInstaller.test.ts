@@ -48,7 +48,7 @@ async function bundledInstaller(options: { runtimeError?: string; devices?: stri
   const module = { exports: {} as { LocalModelInstaller: new (beforeReplace?: (id: string) => Promise<void>) => BundledInstaller } };
   const load = createRequire(import.meta.url);
   runInNewContext(bundle.outputFiles[0].text, {
-    module, process, Buffer, console, setTimeout, clearTimeout, queueMicrotask, DOMException, AbortSignal, AbortController, fetch,
+    module, process, Buffer, console, setTimeout, clearTimeout, queueMicrotask, DOMException, AbortSignal, AbortController, fetch, TextDecoder, TextEncoder,
     require: (id: string) => {
       if (id === "electron") return { app: { isPackaged: false, getVersion: () => "0.0.0", getGPUInfo: async () => ({ gpuDevice: [] }) } };
       if (id === "child_process") return { ...load(id), execFile: (command: string, args: string[], _options: unknown, callback: (error: Error | null, stdout: string, stderr: string) => void) => {
