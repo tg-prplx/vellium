@@ -15,6 +15,7 @@ export function BeliefsTab({ chatId, branchId, characterId, data, busy, reload, 
   const { t } = useI18n();
   const [pending, setPending] = useState<string | null>(null);
   const [adding, setAdding] = useState<Draft | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [showRetracted, setShowRetracted] = useState(false);
 
@@ -29,7 +30,7 @@ export function BeliefsTab({ chatId, branchId, characterId, data, busy, reload, 
 
   if (!data.subsystems.beliefs) return <p className="text-xs text-text-tertiary">{t("ce.subsystemOff")}</p>;
   return (
-    <div className="space-y-3">
+    <fieldset disabled={busy || Boolean(pending)} className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[11px] text-text-tertiary">{t("ce.beliefsHint")}</p>
         <div className="flex items-center gap-3">
@@ -37,7 +38,7 @@ export function BeliefsTab({ chatId, branchId, characterId, data, busy, reload, 
             <input type="checkbox" checked={showRetracted} onChange={(event) => setShowRetracted(event.target.checked)} />{t("ce.showRetracted")}
           </label>
           <button type="button" className="vellium-button vellium-button-secondary" disabled={busy || Boolean(adding)}
-            onClick={() => setAdding({ statement: "", kind: "observed", confidence: 0.8, truth: "unknown", source: "" })}>{t("ce.addBelief")}</button>
+            onClick={() => { setEditingId(null); setAdding({ statement: "", kind: "observed", confidence: 0.8, truth: "unknown", source: "" }); }}>{t("ce.addBelief")}</button>
         </div>
       </div>
 
@@ -54,10 +55,11 @@ export function BeliefsTab({ chatId, branchId, characterId, data, busy, reload, 
             <select aria-label={t("ce.actualTruth")} value={adding.truth} onChange={(event) => setAdding({ ...adding, truth: event.target.value as CeBeliefTruth })} className="ui-field px-2 py-1 text-xs">
               {(["unknown", "true", "false"] as const).map((value) => <option key={value} value={value}>{t(tk(`ce.truth.${value}`))}</option>)}
             </select>
+            <label className="flex items-center gap-2">{t("ce.confidence")}<input type="range" min={0.05} max={1} step={0.05} value={adding.confidence} onChange={(event) => setAdding({ ...adding, confidence: Number(event.target.value) })} /><span>{percent(adding.confidence)}</span></label>
             <div className="ml-auto flex gap-2">
               <button type="button" className="vellium-button vellium-button-ghost" onClick={() => setAdding(null)}>{t("chat.cancel")}</button>
               <button type="button" className="vellium-button vellium-button-primary" disabled={!adding.statement.trim() || pending === "new"}
-                onClick={() => { void run("new", async () => { await api.ceCreateBelief(chatId, branchId, characterId, adding); setAdding(null); }); }}>{t("chat.save")}</button>
+                onClick={() => { void run(editingId || "new", async () => { if (editingId) await api.cePatchBelief(editingId, adding); else await api.ceCreateBelief(chatId, branchId, characterId, adding); setAdding(null); }); }}>{t("chat.save")}</button>
             </div>
           </div>
         </div>
@@ -77,6 +79,7 @@ export function BeliefsTab({ chatId, branchId, characterId, data, busy, reload, 
               {belief.source && <span>{t("ce.from").replace("{source}", belief.source)}</span>}
               <span>{shortDate(belief.createdAt)}</span>
               <span className="ml-auto flex items-center gap-1.5">
+                <button type="button" className="hover:text-text-primary" disabled={Boolean(adding)} onClick={() => { setEditingId(belief.id); setAdding({ statement: belief.statement, kind: belief.kind, confidence: belief.confidence, truth: belief.truth, source: belief.source }); }}>{t("chat.edit")}</button>
                 <select aria-label={t("ce.actualTruth")} value={belief.truth} disabled={pending === belief.id}
                   onChange={(event) => { void patch(belief, { truth: event.target.value as CeBeliefTruth }); }} className="ui-field px-1 py-0.5 text-[10px]">
                   {(["unknown", "true", "false"] as const).map((value) => <option key={value} value={value}>{t(tk(`ce.truth.${value}`))}</option>)}
@@ -107,6 +110,6 @@ export function BeliefsTab({ chatId, branchId, characterId, data, busy, reload, 
           </li>
         ))}
       </ul>
-    </div>
+    </fieldset>
   );
 }

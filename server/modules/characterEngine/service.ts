@@ -21,12 +21,11 @@ import { effectiveMode, effectiveSubsystems, engineSettings, getProfile, getSess
 import { resolveCharacterStateModel } from "./model.js";
 import { activeJobRunId, chatParticipants, foldState, pendingMessages } from "./pipeline.js";
 import {
-  analysisStatus,
-  branchMessages,
   countVisibleMemories,
-  deleteBelief,
-  deleteGoal,
-  deleteMemory,
+  deleteBelief as deleteBeliefRow,
+  deleteGoal as deleteGoalRow,
+  deleteMemory as deleteMemoryRow,
+  deleteSnapshots,
   getBeliefScope,
   getGoalScope,
   getMemory,
@@ -49,6 +48,7 @@ import {
   withContestedFlags,
   type Scope
 } from "./repository.js";
+import { invalidateEngineWork } from "./lifecycle.js";
 
 /* Route-facing operations for the inspector. GETs never call a model. */
 
@@ -157,6 +157,7 @@ const MEMORY_STATUSES = new Set(["active", "archived"]);
 export function createManualMemory(chatId: string, branchId: string, characterId: string, body: Record<string, unknown>) {
   const content = String(body.content || "").trim().slice(0, 600);
   if (!content) return null;
+  invalidateEngineWork({ chatId, branchId, characterId });
   return insertMemory({ chatId, branchId, characterId }, {
     type: MEMORY_TYPES.has(String(body.type)) ? body.type as CeMemoryType : "episodic",
     content, importance: clamp(body.importance, 0, 1, 0.7), emotionalImpact: clamp(body.emotionalImpact, -1, 1, 0), confidence: clamp(body.confidence, 0, 1, 1),
@@ -168,6 +169,7 @@ export function createManualMemory(chatId: string, branchId: string, characterId
 export function patchMemory(id: string, body: Record<string, unknown>) {
   const current = getMemory(id);
   if (!current) return null;
+  invalidateEngineWork(current);
   return updateMemory(id, {
     content: typeof body.content === "string" && body.content.trim() ? body.content.trim().slice(0, 600) : undefined,
     type: MEMORY_TYPES.has(String(body.type)) ? body.type as CeMemoryType : undefined,
@@ -182,7 +184,12 @@ export function patchMemory(id: string, body: Record<string, unknown>) {
   });
 }
 
-export { deleteMemory };
+export function deleteMemory(id: string) {
+  const memory = getMemory(id);
+  if (!memory) return false;
+  invalidateEngineWork(memory);
+  return deleteMemoryRow(id);
+}
 
 const BELIEF_KINDS = new Set(["world_fact", "observed", "hearsay", "assumption", "suspicion", "secret"]);
 const TRUTH = new Set(["unknown", "true", "false"]);
@@ -190,6 +197,7 @@ const TRUTH = new Set(["unknown", "true", "false"]);
 export function createManualBelief(chatId: string, branchId: string, characterId: string, body: Record<string, unknown>) {
   const statement = String(body.statement || "").trim().slice(0, 400);
   if (!statement) return null;
+  invalidateEngineWork({ chatId, branchId, characterId });
   return insertBelief({ chatId, branchId, characterId }, {
     subject: String(body.subject || "").slice(0, 80), statement, kind: BELIEF_KINDS.has(String(body.kind)) ? body.kind as CeBeliefKind : "observed",
     confidence: clamp(body.confidence, 0.05, 1, 0.8), source: String(body.source || "").slice(0, 60), entities: strings(body.entities, 8),
@@ -198,18 +206,33 @@ export function createManualBelief(chatId: string, branchId: string, characterId
 }
 
 export function patchBelief(id: string, body: Record<string, unknown>) {
-  if (!getBeliefScope(id)) return false;
+  const scope = getBeliefScope(id);
+  if (!scope) return false;
+  invalidateEngineWork(scope);
   return updateBeliefRow(id, {
     statement: typeof body.statement === "string" && body.statement.trim() ? body.statement.trim().slice(0, 400) : undefined,
     subject: typeof body.subject === "string" ? body.subject.slice(0, 80) : undefined,
     kind: BELIEF_KINDS.has(String(body.kind)) ? body.kind as CeBeliefKind : undefined,
     confidence: body.confidence === undefined ? undefined : clamp(body.confidence, 0.05, 1, 0.7),
     truth: TRUTH.has(String(body.truth)) ? body.truth as CeBeliefTruth : undefined,
+    source: typeof body.source === "string" ? body.source.slice(0, 60) : undefined,
     status: body.status === "active" || body.status === "retracted" ? body.status : undefined
   });
 }
 
-export { deleteBelief, deleteGoal };
+export function deleteBelief(id: string) {
+  const scope = getBeliefScope(id);
+  if (!scope) return false;
+  invalidateEngineWork(scope);
+  return deleteBeliefRow(id);
+}
+
+export function deleteGoal(id: string) {
+  const scope = getGoalScope(id);
+  if (!scope) return false;
+  invalidateEngineWork(scope);
+  return deleteGoalRow(id);
+}
 
 const GOAL_KINDS = new Set(["desire", "intention", "promise", "hidden_motive", "inner_conflict", "unfinished_business"]);
 const GOAL_STATUSES = new Set(["active", "completed", "abandoned", "blocked", "dormant"]);
@@ -217,6 +240,7 @@ const GOAL_STATUSES = new Set(["active", "completed", "abandoned", "blocked", "d
 export function createManualGoal(chatId: string, branchId: string, characterId: string, body: Record<string, unknown>) {
   const title = String(body.title || "").trim().slice(0, 200);
   if (!title) return null;
+  invalidateEngineWork({ chatId, branchId, characterId });
   return insertGoal({ chatId, branchId, characterId }, {
     title, description: String(body.description || "").slice(0, 400), kind: GOAL_KINDS.has(String(body.kind)) ? body.kind as CeGoalKind : "intention",
     horizon: body.horizon === "long" ? "long" : "short" as CeGoalHorizon, priority: clamp(body.priority, 0, 1, 0.6),
@@ -225,19 +249,24 @@ export function createManualGoal(chatId: string, branchId: string, characterId: 
 }
 
 export function patchGoal(id: string, body: Record<string, unknown>) {
-  if (!getGoalScope(id)) return false;
+  const scope = getGoalScope(id);
+  if (!scope) return false;
+  invalidateEngineWork(scope);
   return updateGoalRow(id, {
     title: typeof body.title === "string" && body.title.trim() ? body.title.trim().slice(0, 200) : undefined,
     description: typeof body.description === "string" ? body.description.slice(0, 400) : undefined,
     kind: GOAL_KINDS.has(String(body.kind)) ? body.kind as CeGoalKind : undefined,
     horizon: body.horizon === "long" || body.horizon === "short" ? body.horizon : undefined,
     priority: body.priority === undefined ? undefined : clamp(body.priority, 0, 1, 0.5),
+    completionCriteria: typeof body.completionCriteria === "string" ? body.completionCriteria.slice(0, 300) : undefined,
     status: GOAL_STATUSES.has(String(body.status)) ? body.status as CeGoalStatus : undefined
   });
 }
 
 /** Manual state edits are events too (unanchored, at the current tail), so they fold and fork like everything else. */
 export function setManualState(chatId: string, branchId: string, characterId: string, body: Record<string, unknown>) {
+  invalidateEngineWork({ chatId, branchId, characterId });
+  deleteSnapshots(chatId, branchId);
   const scope = { chatId, branchId, characterId };
   const position = tailPosition(chatId, branchId);
   if (body.emotions && typeof body.emotions === "object") {
@@ -276,16 +305,20 @@ export function setFrozen(chatId: string, branchId: string, characterId: string,
   if (added.length) {
     const state = foldState(setup, setup.engine, setup.session);
     const emotions: Record<string, number> = {};
+    const traits: Record<string, number> = {};
     const relationships = new Map<string, Record<string, number>>();
     for (const key of added) {
       const [kind, a, b] = key.split(".");
       if (kind === "emotion") emotions[a] = state.emotions.values[a as keyof typeof state.emotions.values];
+      if (kind === "trait") traits[a] = state.development.effective[a as keyof typeof state.development.effective];
       if (kind === "relationship") {
         const rel = state.relationships.find((item) => item.target === a);
         if (rel) relationships.set(a, { ...(relationships.get(a) || {}), [b]: rel.stable[b as keyof typeof rel.stable] });
       }
     }
     if (Object.keys(emotions).length) setManualState(chatId, branchId, characterId, { emotions });
+    if (Object.keys(traits).length) insertEvent(setup.scope, { kind: "manual_trait", payload: { values: traits }, anchorMessageId: null,
+      position: tailPosition(chatId, branchId), idempotencyKey: `manual:${newId()}`, reason: "Frozen trait" });
     for (const [target, values] of relationships) {
       const rel = state.relationships.find((item) => item.target === target);
       setManualState(chatId, branchId, characterId, { relationship: { target, name: rel?.targetName, values: { ...rel?.stable, ...values } } });
@@ -299,11 +332,13 @@ export function setFrozen(chatId: string, branchId: string, characterId: string,
 /** Reset one subsystem of a character in this branch. Event-based state is reverted (restorable), rows are deleted. */
 export function resetSubsystem(chatId: string, branchId: string, characterId: string, subsystem: CeSubsystem): boolean {
   const scope = { chatId, branchId, characterId };
+  invalidateEngineWork(scope);
+  deleteSnapshots(chatId, branchId);
   return db.transaction(() => {
     switch (subsystem) {
       case "emotions": revertEventsOfKinds(scope, ["emotion", "manual_emotion"]); return true;
       case "relationships": revertEventsOfKinds(scope, ["relationship", "manual_relationship"]); return true;
-      case "development": revertEventsOfKinds(scope, ["trait", "trait_note"]); return true;
+      case "development": revertEventsOfKinds(scope, ["trait", "trait_note", "manual_trait"]); return true;
       case "memory":
         for (const memory of listVisibleMemories(scope, ["active", "contested", "archived", "consolidated"])) deleteMemory(memory.id);
         return true;
@@ -325,20 +360,12 @@ export function resetSubsystem(chatId: string, branchId: string, characterId: st
 export function setEventRevertedState(eventId: string, reverted: boolean) {
   const event = getEvent(eventId);
   if (!event) return null;
+  const scope = db.prepare("SELECT chat_id, branch_id FROM ce_events WHERE id = ?").get(eventId) as { chat_id: string; branch_id: string };
+  invalidateEngineWork({ chatId: scope.chat_id, branchId: scope.branch_id });
+  deleteSnapshots(scope.chat_id, scope.branch_id);
   setEventReverted(eventId, reverted);
   return getEvent(eventId);
 }
 
-/** Mark existing history as a baseline so enabling the engine on an old chat does not analyze everything. */
-export function markHistoryAsBaseline(chatId: string, branchId: string) {
-  const messages = branchMessages(chatId, branchId);
-  const status = analysisStatus(messages.map((message) => message.id));
-  const untouched = messages.filter((message) => !status.has(message.id)).map((message) => message.id);
-  db.transaction(() => {
-    const stmt = db.prepare("INSERT OR IGNORE INTO ce_analysis_log (message_id, chat_id, branch_id, status, attempts, updated_at) VALUES (?, ?, ?, 'baseline', 0, datetime('now'))");
-    for (const id of untouched) stmt.run(id, chatId, branchId);
-  })();
-  return untouched.length;
-}
 
 export { listRuns };

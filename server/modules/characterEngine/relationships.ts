@@ -85,8 +85,8 @@ export function applyRelationshipEvent(record: RelationshipRecord, deltas: Parti
   const momentary = { ...record.momentary };
   const weight = 0.4 + 0.6 * clamp(importance);
   for (const dim of CE_RELATIONSHIP_DIMENSIONS) {
-    const raw = Number(deltas[dim]);
-    if (!Number.isFinite(raw) || raw === 0) continue;
+    const raw = deltas[dim];
+    if (typeof raw !== "number" || !Number.isFinite(raw) || raw === 0) continue;
     if (frozen.has(`relationship.${record.target}.${dim}`)) continue;
     const d = clamp(raw, -1, 1);
     momentary[dim] = clamp(momentary[dim] + d * 0.8, -1, 1);
@@ -101,11 +101,13 @@ export function applyRelationshipEvent(record: RelationshipRecord, deltas: Parti
 
 /** Momentary reactions fade quickly; resentment fades only as fast as the character forgives. */
 export function decayRelationship(record: RelationshipRecord, dt: number, ctx: RelationshipContext): RelationshipRecord {
-  if (!(dt > 0)) return record;
+  if (!Number.isFinite(dt) || !(dt > 0)) return record;
   const frozen = ctx.frozen ?? new Set<string>();
   const momentary = { ...record.momentary };
   const factor = Math.exp(-Math.LN2 * dt / MOMENTARY_HALF_LIFE);
-  for (const dim of CE_RELATIONSHIP_DIMENSIONS) momentary[dim] *= factor;
+  for (const dim of CE_RELATIONSHIP_DIMENSIONS) {
+    if (!frozen.has(`relationship.${record.target}.${dim}`)) momentary[dim] *= factor;
+  }
   const stable = { ...record.stable };
   if (!frozen.has(`relationship.${record.target}.resentment`)) {
     const halfLife = 400 + (1 - clamp(ctx.forgiveness)) * 4000;
@@ -116,11 +118,15 @@ export function decayRelationship(record: RelationshipRecord, dt: number, ctx: R
 
 export function setRelationshipValues(record: RelationshipRecord, values: Partial<CeRelationshipVector>): RelationshipRecord {
   const stable = { ...record.stable };
+  const momentary = { ...record.momentary };
   for (const dim of CE_RELATIONSHIP_DIMENSIONS) {
-    const value = Number(values[dim]);
-    if (values[dim] !== undefined && Number.isFinite(value)) stable[dim] = clamp(value);
+    const value = values[dim];
+    if (typeof value === "number" && Number.isFinite(value)) {
+      stable[dim] = clamp(value);
+      momentary[dim] = 0;
+    }
   }
-  return { ...record, stable, momentary: zero() };
+  return { ...record, stable, momentary };
 }
 
 export function effectiveRelationship(record: RelationshipRecord): CeRelationshipVector {

@@ -28,6 +28,7 @@ import type { LiveAvatarControlCapabilities } from "../../../src/shared/types/in
 import { getProviderRow } from "../../services/providerStore.js";
 import { onAssistantTurnCommitted } from "../characterEngine/pipeline.js";
 import type { CeRetrievalTrace } from "../../../src/shared/types/characterEngine.js";
+import { acquireHelperSlot, beginForegroundGeneration } from "../characterEngine/lifecycle.js";
 
 export const activeAbortControllers = new Map<string, AbortController>();
 
@@ -85,6 +86,8 @@ async function persistAssistantTurn(params: {
     generationStats?: GenerationStats;
   };
   liveAvatarControls?: boolean;
+  characterEngineEligible: boolean;
+  signal: AbortSignal;
 }): Promise<string | null> {
   const content = params.liveAvatarControls ? stripLiveAvatarControlMarkup(params.content) : params.content;
   if (!content && params.toolTraces.length === 0) return null;
@@ -112,6 +115,8 @@ async function persistAssistantTurn(params: {
     nextSortOrder(params.chatId, params.branchId)
   );
 
+  // Partial text remains editable in the timeline, but is not accepted story.
+  db.prepare("UPDATE messages SET ce_eligible = ? WHERE id = ?").run(params.signal.aborted || !params.characterEngineEligible ? 0 : 1, assistantId);
   db.prepare("UPDATE messages SET token_count_source = ? WHERE id = ?").run(counted.source, assistantId);
   if (params.generationMeta.generationStats) {
     db.prepare("UPDATE messages SET generation_stats = ? WHERE id = ?").run(JSON.stringify(params.generationMeta.generationStats), assistantId);
@@ -155,7 +160,22 @@ function commitCharacterTurn(chatId: string, branchId: string, assistantId: stri
   }
 }
 
-export async function streamLlmResponse(params: {
+export async function streamLlmResponse(params: Parameters<typeof runLlmResponse>[0]) {
+  const abortController = new AbortController();
+  activeAbortControllers.set(params.chatId, abortController);
+  const disconnected = () => { if (!params.res.writableEnded) abortController.abort(); };
+  params.res.on("close", disconnected);
+  const finish = await beginForegroundGeneration();
+  try {
+    await runLlmResponse(params, abortController);
+  } finally {
+    params.res.off("close", disconnected);
+    if (activeAbortControllers.get(params.chatId) === abortController) activeAbortControllers.delete(params.chatId);
+    finish();
+  }
+}
+
+async function runLlmResponse(params: {
   chatId: string;
   branchId: string;
   res: Response;
@@ -165,8 +185,12 @@ export async function streamLlmResponse(params: {
   userPersona?: UserPersonaPayload;
   runtimeSystemPrompt?: string;
   liveAvatar?: LiveAvatarControlCapabilities;
-}) {
-  const { settings, providerId, modelId, samplerConfig, liveAvatar, timeline, ragSourcesForAssistant, characterTrace, apiMessages, config, inputTokens, contextWindowBudget, reservedOutputTokens } = await buildChatContext({ ...params, purpose: "generate" });
+}, abortController: AbortController) {
+  const { settings, chatMode, providerId, modelId, samplerConfig, liveAvatar, timeline, ragSourcesForAssistant, characterTrace, apiMessages, config, inputTokens, contextWindowBudget, reservedOutputTokens } = await buildChatContext({ ...params, purpose: "generate", signal: abortController.signal });
+  if (abortController.signal.aborted) {
+    if (!params.res.writableEnded) params.res.end();
+    return;
+  }
 
   if (!providerId || !modelId) {
     const lastUser = timeline.filter((message) => message.role === "user").pop();
@@ -213,22 +237,10 @@ export async function streamLlmResponse(params: {
   });
   params.res.flushHeaders?.();
 
-  const abortController = new AbortController();
-  activeAbortControllers.set(params.chatId, abortController);
-  let responseSettled = false;
-
-  params.res.on("finish", () => {
-    responseSettled = true;
-    activeAbortControllers.delete(params.chatId);
-  });
-  params.res.on("close", () => {
-    if (!responseSettled) {
-      abortController.abort();
-    }
-    activeAbortControllers.delete(params.chatId);
-  });
+  let releaseInference: (() => void) | undefined;
 
   try {
+    if (settings.characterEngine.enabled) releaseInference = await acquireHelperSlot(abortController.signal);
     const sc = samplerConfig as Record<string, unknown>;
     const toolCallingEnabled = settings.toolCallingEnabled === true
       && normalizeProviderType(provider.provider_type) === "openai";
@@ -343,10 +355,12 @@ export async function streamLlmResponse(params: {
           ragSources: ragSourcesForAssistant,
           toolTraces: combinedToolTraces,
           reasoningMaxChars: settings.reasoningMaxChars,
+          signal: abortController.signal,
           generationMeta,
+          characterEngineEligible: chatMode !== "pure_chat",
           liveAvatarControls: Boolean(liveAvatar)
         });
-        commitCharacterTurn(params.chatId, params.branchId, toolAssistantId, settings as Record<string, unknown>, characterTrace);
+        if (!abortController.signal.aborted) commitCharacterTurn(params.chatId, params.branchId, toolAssistantId, settings as Record<string, unknown>, characterTrace);
 
         params.res.write(`data: ${JSON.stringify({ type: "done", chatId: params.chatId })}\n\n`);
         if (typeof (params.res as Response & { flush?: () => void }).flush === "function") {
@@ -385,9 +399,11 @@ export async function streamLlmResponse(params: {
         generationDurationMs: streamResult.generationDurationMs,
         generationStats: streamResult.generationStats
       },
+      signal: abortController.signal,
+      characterEngineEligible: chatMode !== "pure_chat",
       liveAvatarControls: Boolean(liveAvatar)
     });
-    commitCharacterTurn(params.chatId, params.branchId, assistantId, settings as Record<string, unknown>, characterTrace);
+    if (!abortController.signal.aborted) commitCharacterTurn(params.chatId, params.branchId, assistantId, settings as Record<string, unknown>, characterTrace);
 
     params.res.write(`data: ${JSON.stringify({ type: "done", chatId: params.chatId })}\n\n`);
     if (typeof (params.res as Response & { flush?: () => void }).flush === "function") {
@@ -408,6 +424,6 @@ export async function streamLlmResponse(params: {
       }
     }
   } finally {
-    activeAbortControllers.delete(params.chatId);
+    releaseInference?.();
   }
 }

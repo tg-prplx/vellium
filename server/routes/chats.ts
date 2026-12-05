@@ -57,7 +57,7 @@ import { getChatContextBudget, previewChatContext, updateChatContext } from "../
 import { suggestReplies } from "../modules/chat/replySuggestions.js";
 import { getProviderRow } from "../services/providerStore.js";
 import { initSessionForNewChat } from "../modules/characterEngine/config.js";
-import { onReplyRegenerated } from "../modules/characterEngine/pipeline.js";
+import { scheduleAnalysis } from "../modules/characterEngine/pipeline.js";
 
 const router = Router();
 router.post("/:id/context/preview", previewChatContext);
@@ -478,8 +478,6 @@ router.post("/:id/regenerate", async (req, res: Response) => {
     }
     // Keep the replaced reply so the user can switch back to it.
     stashReplyVariant(chatId, branchId, tail.id, parentMsgId);
-    // The new reply is analyzed together with its user turn; drop what the old pair produced on that turn.
-    onReplyRegenerated(chatId, branchId, parentMsgId);
   } else if (tail?.role === "user") {
     parentMsgId = tail.id;
   }
@@ -513,6 +511,7 @@ router.post("/:id/variants", (req, res) => {
     res.status(400).json({ error: "No variant in that direction" });
     return;
   }
+  void scheduleAnalysis(chatId, branchId, { force: true });
   res.json(getTimeline(chatId, branchId));
 });
 

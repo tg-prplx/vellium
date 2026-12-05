@@ -148,7 +148,7 @@ export async function buildChatContext(params: BuildChatContextParams) {
       // The character engine is optional: generation continues without it.
     }
   }
-  const knowledgeAppendix = `${ragAppendix}${characterAppendix}`;
+  let knowledgeAppendix = `${ragAppendix}${characterAppendix}`;
 
   const selectedLorebookIds = resolveLorebookIds(chat);
   const compose = (selected: typeof promptTimeline) => {
@@ -356,6 +356,19 @@ export async function buildChatContext(params: BuildChatContextParams) {
     return { apiMessages, messages, accounting: accountContext(messages, hints, selected, rpReasoningEnabled, currentCharCard?.name, resolvedUserName) };
   };
   let assembled = compose(promptTimeline);
+  // Optional character context must never make an otherwise valid reply fail.
+  // Drop it before sacrificing recent history or rejecting the primary request.
+  if (characterAppendix && assembled.accounting.inputTokens + reservedOutputTokens > contextWindowBudget) {
+    characterAppendix = "";
+    knowledgeAppendix = ragAppendix;
+    if (characterTrace) {
+      characterTrace.skipped.push(...characterTrace.memories.map((memory) => ({ memoryId: memory.memoryId, reason: "total context budget" })));
+      characterTrace.usedTokens = 0;
+      characterTrace.memories = [];
+      characterTrace.sections = [];
+    }
+    assembled = compose(promptTimeline);
+  }
   // Budget the assembled instructions and reply too, not only the history cache.
   while (assembled.accounting.inputTokens + reservedOutputTokens > contextWindowBudget && promptTimeline.length > 1) {
     let excess = assembled.accounting.inputTokens + reservedOutputTokens - contextWindowBudget;
@@ -364,7 +377,7 @@ export async function buildChatContext(params: BuildChatContextParams) {
   }
   const includedIds = new Set(promptTimeline.map(item => item.id));
   const candidatePositions = new Map(candidates.map((item, index) => [item.id, index]));
-  return { settings: { ...settings, rpReasoningEnabled }, providerId, modelId, samplerConfig, liveAvatar, timeline, promptTimeline,
+  return { settings: { ...settings, rpReasoningEnabled }, chatMode, providerId, modelId, samplerConfig, liveAvatar, timeline, promptTimeline,
     ragSourcesForAssistant, characterTrace, apiMessages: assembled.apiMessages, messages: assembled.messages, ...assembled.accounting,
     config, contextSummary, contextWindowBudget, reservedOutputTokens, maxMessages, includeReasoning,
     history: timeline.map(item => ({ id: item.id, role: item.role, content: item.content.slice(0, 500), tokens: item.tokenCount,

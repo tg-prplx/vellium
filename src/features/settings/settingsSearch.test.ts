@@ -76,6 +76,21 @@ describe("settings search", () => {
     });
   });
 
+  it("finds character-state routing and independent engine controls in translated searches", () => {
+    expect(searchSettingsEntries(entries, "角色状态模型")[0]).toMatchObject({
+      category: "characterEngine", sectionId: "settings-character-model"
+    });
+    expect(searchSettingsEntries(entries, "скорость развития личности")[0]).toMatchObject({
+      category: "characterEngine", sectionId: "settings-character-tuning"
+    });
+    expect(searchSettingsEntries(entries, "enable memory consolidation")[0]).toMatchObject({
+      category: "characterEngine", sectionId: "settings-character-engine"
+    });
+    expect(searchSettingsEntries(entries, "entity overlap")[0]).toMatchObject({
+      category: "characterEngine", sectionId: "settings-character-retrieval"
+    });
+  });
+
   it("shows sections as the compact default view", () => {
     expect(searchSettingsEntries(entries, "")).toHaveLength(18);
     expect(searchSettingsEntries(entries, "").every((entry) => entry.kind === "section")).toBe(true);

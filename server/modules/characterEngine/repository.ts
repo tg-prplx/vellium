@@ -1,5 +1,6 @@
 import { createHash } from "crypto";
 import { db, newId, now } from "../../db.js";
+import { invalidateEngineWork } from "./lifecycle.js";
 import type {
   CeBelief,
   CeBeliefKind,
@@ -27,7 +28,7 @@ import type {
  * (manual edits) are ordered by their stored position.
  */
 
-export const VISIBLE_SQL = (alias: string) => `(${alias}.anchor_message_id IS NULL OR m.deleted = 0)`;
+export const VISIBLE_SQL = (alias: string) => `(${alias}.anchor_message_id IS NULL OR (m.deleted = 0 AND m.ce_eligible = 1 AND m.chat_id = ${alias}.chat_id AND m.branch_id = ${alias}.branch_id))`;
 
 function parseList(raw: string | null | undefined): string[] {
   try {
@@ -158,6 +159,12 @@ export function getMemory(id: string): CeMemory | null {
 const MEMORY_SELECT = `SELECT mem.*, COALESCE(m.sort_order, mem.position) AS pos FROM ce_memories mem
   LEFT JOIN messages m ON m.id = mem.anchor_message_id`;
 
+export function hasMemoryContent(scope: Scope, content: string, uptoPosition = Number.MAX_SAFE_INTEGER): boolean {
+  return Boolean(db.prepare(`SELECT 1 FROM ce_memories mem LEFT JOIN messages m ON m.id = mem.anchor_message_id
+    WHERE mem.chat_id = ? AND mem.branch_id = ? AND mem.character_id = ? AND mem.content_hash = ?
+      AND ${VISIBLE_SQL("mem")} AND COALESCE(m.sort_order, mem.position) <= ? LIMIT 1`).get(scope.chatId, scope.branchId, scope.characterId, contentHash(content), uptoPosition));
+}
+
 /** Visible memories of a character in a branch; `statuses` defaults to active + contested. */
 export function listVisibleMemories(scope: Scope, statuses: CeMemoryStatus[] = ["active", "contested"]): CeMemory[] {
   const placeholders = statuses.map(() => "?").join(",");
@@ -220,6 +227,38 @@ export function lexicalMemoryCandidates(scope: Scope, ftsQuery: string, limit: n
   } catch {
     return [];
   }
+}
+
+/** Bound every candidate lane in SQL before loading content or vectors. */
+export function retrievalMemoryCandidates(scope: Scope, lexicalIds: string[], limit = 256, uptoPosition = Number.MAX_SAFE_INTEGER): CeMemory[] {
+  const maximum = Math.max(1, Math.min(512, Math.floor(limit)));
+  const where = `mem.chat_id = ? AND mem.branch_id = ? AND mem.character_id = ?
+    AND mem.status IN ('active', 'contested') AND ${VISIBLE_SQL("mem")} AND COALESCE(m.sort_order, mem.position) <= ?`;
+  const quota = Math.max(1, Math.floor(maximum / 5));
+  const ids = new Set(lexicalIds.slice(0, quota));
+  for (const order of ["mem.pinned DESC, mem.importance DESC", "(mem.resolved = 0 AND mem.type = 'prospective') DESC, mem.importance DESC", "mem.importance DESC, mem.position ASC", "mem.position DESC"]) {
+    const rows = db.prepare(`SELECT mem.id FROM ce_memories mem LEFT JOIN messages m ON m.id = mem.anchor_message_id
+      WHERE ${where} ORDER BY ${order}, mem.id LIMIT ?`).all(scope.chatId, scope.branchId, scope.characterId, uptoPosition, quota) as Array<{ id: string }>;
+    for (const row of rows) if (ids.size < maximum) ids.add(row.id);
+  }
+  if (!ids.size) return [];
+  const rows = db.prepare(`${MEMORY_SELECT} WHERE ${where} AND mem.id IN (${[...ids].map(() => "?").join(",")}) LIMIT ?`)
+    .all(scope.chatId, scope.branchId, scope.characterId, uptoPosition, ...ids, maximum) as MemoryRow[];
+  // Contradictions outside the candidate window must not disappear.
+  const contested = db.prepare(`SELECT DISTINCT j.value AS id FROM ce_memories mem
+    LEFT JOIN messages m ON m.id = mem.anchor_message_id, json_each(mem.contradicts_json) j
+    WHERE ${where} AND j.value IN (${[...ids].map(() => "?").join(",")})`)
+    .all(scope.chatId, scope.branchId, scope.characterId, uptoPosition, ...ids) as Array<{ id: string }>;
+  const contradicted = new Set(contested.map((row) => row.id));
+  return rows.map(mapMemory).map((memory) => contradicted.has(memory.id) ? { ...memory, status: "contested" } : memory);
+}
+
+export function latestMemoryScene(scope: Scope): string {
+  const row = db.prepare(`SELECT mem.scene_label FROM ce_memories mem LEFT JOIN messages m ON m.id = mem.anchor_message_id
+    WHERE mem.chat_id = ? AND mem.branch_id = ? AND mem.character_id = ? AND mem.scene_label != ''
+      AND mem.status IN ('active', 'contested') AND ${VISIBLE_SQL("mem")} ORDER BY mem.position DESC LIMIT 1`)
+    .get(scope.chatId, scope.branchId, scope.characterId) as { scene_label: string } | undefined;
+  return row?.scene_label ?? "";
 }
 
 export interface MemoryPatch {
@@ -376,11 +415,11 @@ export function insertBelief(scope: Scope, input: NewBelief): string {
 }
 
 /** Visible beliefs with confidence/statement folded from their visible update events. */
-export function listBeliefs(scope: Scope): CeBelief[] {
+export function listBeliefs(scope: Scope, uptoPosition = Number.MAX_SAFE_INTEGER): CeBelief[] {
   const rows = db.prepare(`SELECT b.* FROM ce_beliefs b LEFT JOIN messages m ON m.id = b.anchor_message_id
-    WHERE b.chat_id = ? AND b.branch_id = ? AND b.character_id = ? AND ${VISIBLE_SQL("b")} ORDER BY b.position ASC, b.created_at ASC`)
-    .all(scope.chatId, scope.branchId, scope.characterId) as BeliefRow[];
-  const events = listVisibleEvents(scope, { kinds: ["belief"] });
+    WHERE b.chat_id = ? AND b.branch_id = ? AND b.character_id = ? AND ${VISIBLE_SQL("b")} AND COALESCE(m.sort_order, b.position) <= ? ORDER BY b.position ASC, b.created_at ASC`)
+    .all(scope.chatId, scope.branchId, scope.characterId, uptoPosition) as BeliefRow[];
+  const events = listVisibleEvents(scope, { kinds: ["belief"], uptoPosition });
   const byTarget = new Map<string, CeEvent[]>();
   for (const event of events) byTarget.set(event.target, [...(byTarget.get(event.target) || []), event]);
   return rows.map((row) => {
@@ -413,6 +452,9 @@ export function updateBeliefRow(id: string, patch: { statement?: string; subject
     patch.statement ?? row.statement, patch.subject ?? row.subject, patch.kind ?? row.kind, patch.confidence ?? row.confidence,
     patch.truth ?? row.truth, patch.status ?? row.status, patch.source ?? row.source, now(), id
   );
+  if (patch.confidence !== undefined || patch.statement !== undefined || patch.status !== undefined) {
+    db.prepare("UPDATE ce_events SET reverted = 1 WHERE kind = 'belief' AND target = ?").run(id);
+  }
   return true;
 }
 
@@ -451,11 +493,11 @@ export function insertGoal(scope: Scope, input: NewGoal): string {
   return id;
 }
 
-export function listGoals(scope: Scope): CeGoal[] {
+export function listGoals(scope: Scope, uptoPosition = Number.MAX_SAFE_INTEGER): CeGoal[] {
   const rows = db.prepare(`SELECT g.* FROM ce_goals g LEFT JOIN messages m ON m.id = g.anchor_message_id
-    WHERE g.chat_id = ? AND g.branch_id = ? AND g.character_id = ? AND ${VISIBLE_SQL("g")} ORDER BY g.position ASC, g.created_at ASC`)
-    .all(scope.chatId, scope.branchId, scope.characterId) as GoalRow[];
-  const events = listVisibleEvents(scope, { kinds: ["goal"] });
+    WHERE g.chat_id = ? AND g.branch_id = ? AND g.character_id = ? AND ${VISIBLE_SQL("g")} AND COALESCE(m.sort_order, g.position) <= ? ORDER BY g.position ASC, g.created_at ASC`)
+    .all(scope.chatId, scope.branchId, scope.characterId, uptoPosition) as GoalRow[];
+  const events = listVisibleEvents(scope, { kinds: ["goal"], uptoPosition });
   const byTarget = new Map<string, CeEvent[]>();
   for (const event of events) byTarget.set(event.target, [...(byTarget.get(event.target) || []), event]);
   return rows.map((row) => {
@@ -532,13 +574,28 @@ export function deleteSnapshots(chatId: string, branchId?: string) {
 
 // ---------------------------------------------------------------- analysis log
 
-export interface TimelineRow { id: string; role: string; content: string; character_name: string | null; sort_order: number; created_at: string }
+export interface TimelineRow { id: string; role: string; content: string; character_name: string | null; sort_order: number; created_at: string; ce_participants?: string | null }
 
-/** Visible user/assistant messages of a branch in order. */
-export function branchMessages(chatId: string, branchId: string): TimelineRow[] {
-  return db.prepare(`SELECT id, role, content, character_name, sort_order, created_at FROM messages
-    WHERE chat_id = ? AND branch_id = ? AND deleted = 0 AND role IN ('user', 'assistant') ORDER BY sort_order ASC, created_at ASC, id ASC`)
-    .all(chatId, branchId) as TimelineRow[];
+/** A user turn is confirmed only when it has a visible, accepted reply. */
+const ACCEPTED_SQL = `m.deleted = 0 AND m.ce_eligible = 1 AND (m.role = 'assistant' OR (m.role = 'user' AND EXISTS (
+  SELECT 1 FROM messages a WHERE a.chat_id = m.chat_id AND a.branch_id = m.branch_id AND a.deleted = 0 AND a.ce_eligible = 1 AND a.role = 'assistant'
+    AND a.sort_order > m.sort_order AND NOT EXISTS (SELECT 1 FROM messages u WHERE u.chat_id = m.chat_id AND u.branch_id = m.branch_id
+      AND u.deleted = 0 AND u.role = 'user' AND u.sort_order > m.sort_order AND u.sort_order < a.sort_order))))`;
+
+export function branchMessages(chatId: string, branchId: string, limit?: number): TimelineRow[] {
+  const select = `SELECT m.id, m.role, m.content, m.character_name, m.sort_order, m.created_at, m.ce_participants FROM messages m
+    WHERE m.chat_id = ? AND m.branch_id = ? AND ${ACCEPTED_SQL}`;
+  return (limit === undefined
+    ? db.prepare(`${select} ORDER BY m.sort_order, m.created_at, m.id`).all(chatId, branchId)
+    : db.prepare(`SELECT * FROM (${select} ORDER BY m.sort_order DESC, m.created_at DESC, m.id DESC LIMIT ?) ORDER BY sort_order, created_at, id`)
+      .all(chatId, branchId, limit)) as TimelineRow[];
+}
+
+export function acceptedTail(scope: Pick<Scope, "chatId" | "branchId">): { position: number; createdAt: string | null } {
+  const row = db.prepare(`SELECT sort_order, created_at FROM messages WHERE chat_id = ? AND branch_id = ?
+    AND deleted = 0 AND ce_eligible = 1 AND role = 'assistant' ORDER BY sort_order DESC, created_at DESC, id DESC LIMIT 1`)
+    .get(scope.chatId, scope.branchId) as { sort_order: number; created_at: string } | undefined;
+  return { position: row?.sort_order ?? 0, createdAt: row?.created_at ?? null };
 }
 
 export function analysisStatus(messageIds: string[]): Map<string, { status: string; attempts: number; reflected: boolean }> {
@@ -557,6 +614,18 @@ export function markAnalyzed(chatId: string, branchId: string, messageIds: strin
     ON CONFLICT(message_id) DO UPDATE SET status = excluded.status, attempts = ce_analysis_log.attempts + (CASE WHEN excluded.status = 'failed' THEN 1 ELSE 0 END), updated_at = excluded.updated_at`);
   const ts = now();
   for (const id of messageIds) stmt.run(id, chatId, branchId, status, status === "failed" ? 1 : 0, ts);
+}
+
+/** Re-enabling never silently analyzes turns written while the engine was off. */
+export function baselineUnanalyzedHistory(chatId?: string, branchId?: string): number {
+  const where = ["m.deleted = 0", "m.role IN ('user', 'assistant')"];
+  const args: string[] = [];
+  if (chatId) { where.push("m.chat_id = ?"); args.push(chatId); }
+  if (branchId) { where.push("m.branch_id = ?"); args.push(branchId); }
+  return db.prepare(`INSERT INTO ce_analysis_log (message_id, chat_id, branch_id, status, attempts, reflected, updated_at)
+    SELECT m.id, m.chat_id, m.branch_id, 'baseline', 0, 0, ? FROM messages m WHERE ${where.join(" AND ")}
+    ON CONFLICT(message_id) DO UPDATE SET status = 'baseline', reflected = 0
+      WHERE ce_analysis_log.status != 'done'`).run(now(), ...args).changes;
 }
 
 export function markReflected(messageIds: string[]) {
@@ -627,6 +696,7 @@ export function hasEngineRows(chatId: string, branchId?: string): boolean {
 }
 
 export function deleteEngineRowsForChat(chatId: string) {
+  invalidateEngineWork({ chatId });
   const memoryIds = (db.prepare("SELECT id FROM ce_memories WHERE chat_id = ?").all(chatId) as Array<{ id: string }>).map((row) => row.id);
   for (const table of ENGINE_TABLES) db.prepare(`DELETE FROM ${table} WHERE chat_id = ?`).run(chatId);
   db.prepare("DELETE FROM ce_sessions WHERE chat_id = ?").run(chatId);
@@ -634,12 +704,14 @@ export function deleteEngineRowsForChat(chatId: string) {
 }
 
 export function deleteEngineRowsForBranch(chatId: string, branchId: string) {
+  invalidateEngineWork({ chatId, branchId });
   const memoryIds = (db.prepare("SELECT id FROM ce_memories WHERE chat_id = ? AND branch_id = ?").all(chatId, branchId) as Array<{ id: string }>).map((row) => row.id);
   for (const table of ENGINE_TABLES) db.prepare(`DELETE FROM ${table} WHERE chat_id = ? AND branch_id = ?`).run(chatId, branchId);
   deleteMemoryFts(memoryIds);
 }
 
 export function deleteEngineRowsForCharacter(characterId: string) {
+  invalidateEngineWork({ characterId });
   const memoryIds = (db.prepare("SELECT id FROM ce_memories WHERE character_id = ?").all(characterId) as Array<{ id: string }>).map((row) => row.id);
   for (const table of ["ce_memories", "ce_events", "ce_beliefs", "ce_goals", "ce_snapshots"]) {
     db.prepare(`DELETE FROM ${table} WHERE character_id = ?`).run(characterId);
@@ -672,7 +744,8 @@ export function copyEngineStateForFork(chatId: string, fromBranchId: string, toB
   const insertMemoryStmt = db.prepare(`INSERT INTO ce_memories (id, chat_id, branch_id, character_id, type, content, content_hash, importance, emotional_impact,
     confidence, entities_json, tags_json, source_message_ids_json, source_memory_ids_json, contradicts_json, anchor_message_id, position, scene_label, origin, status, pinned,
     resolved, consolidated_into, recall_count, last_recalled_at, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
-  const kept = memories.filter((row) => inherit(row.anchor_message_id, row.position));
+  const kept = memories.filter((row) => inherit(row.anchor_message_id, row.position)
+    && parseList(row.source_message_ids_json).every((id) => idMap.has(id)));
   for (const row of kept) memoryMap.set(row.id, newId());
   for (const row of kept) {
     const id = memoryMap.get(row.id)!;
@@ -680,7 +753,8 @@ export function copyEngineStateForFork(chatId: string, fromBranchId: string, toB
     insertMemoryStmt.run(id, chatId, toBranchId, row.character_id, row.type, row.content, row.content_hash, row.importance, row.emotional_impact,
       row.confidence, row.entities_json, row.tags_json, mapMessages(row.source_message_ids_json), mapMemories(row.source_memory_ids_json),
       mapMemories(row.contradicts_json || "[]"), mapAnchor(row.anchor_message_id),
-      mapPosition(row.position), row.scene_label, row.origin, row.status, row.pinned, row.resolved,
+      mapPosition(row.position), row.scene_label, row.origin,
+      row.status === "consolidated" && row.consolidated_into && !memoryMap.has(row.consolidated_into) ? "active" : row.status, row.pinned, row.resolved,
       row.consolidated_into ? memoryMap.get(row.consolidated_into) ?? null : null, row.recall_count, row.last_recalled_at, row.created_at, row.updated_at);
     upsertMemoryFts(id, row.content);
   }
@@ -732,41 +806,47 @@ export function copyEngineStateForFork(chatId: string, fromBranchId: string, toB
 }
 
 /**
- * Drop everything derived from the given messages so they can be re-analyzed.
- * Consolidated/reflective memories with other sources keep existing.
+ * An old turn changes all subsequent derived interpretations, not just its own
+ * anchor. Drop the automatic suffix atomically; preserve explicit manual state.
  */
 export function invalidateDerivedFromMessages(chatId: string, branchId: string, messageIds: string[]) {
+  invalidateEngineWork({ chatId, branchId });
   if (!messageIds.length || !hasEngineRows(chatId, branchId)) return;
-  const ids = new Set(messageIds);
+  const changed = new Set(messageIds);
+  const rows = db.prepare("SELECT id, sort_order FROM messages WHERE chat_id = ? AND branch_id = ?").all(chatId, branchId) as Array<{ id: string; sort_order: number }>;
+  const positions = rows.filter((row) => changed.has(row.id)).map((row) => row.sort_order);
+  const from = positions.length ? Math.min(...positions) : 0;
+  const affected = rows.filter((row) => row.sort_order >= from).map((row) => row.id);
+  const affectedSet = new Set(affected);
   db.transaction(() => {
-    const stmtEvents = db.prepare("DELETE FROM ce_events WHERE chat_id = ? AND branch_id = ? AND anchor_message_id = ?");
-    const beliefIds: string[] = [];
-    const goalIds: string[] = [];
-    for (const id of ids) {
-      stmtEvents.run(chatId, branchId, id);
-      beliefIds.push(...(db.prepare("SELECT id FROM ce_beliefs WHERE chat_id = ? AND branch_id = ? AND anchor_message_id = ?").all(chatId, branchId, id) as Array<{ id: string }>).map((row) => row.id));
-      goalIds.push(...(db.prepare("SELECT id FROM ce_goals WHERE chat_id = ? AND branch_id = ? AND anchor_message_id = ?").all(chatId, branchId, id) as Array<{ id: string }>).map((row) => row.id));
+    for (const table of ["ce_events", "ce_beliefs", "ce_goals"]) {
+      db.prepare(`DELETE FROM ${table} WHERE chat_id = ? AND branch_id = ? AND anchor_message_id IS NOT NULL AND position >= ?`).run(chatId, branchId, from);
     }
-    for (const id of beliefIds) deleteBelief(id);
-    for (const id of goalIds) deleteGoal(id);
-    const memories = db.prepare("SELECT id, anchor_message_id, source_message_ids_json, origin FROM ce_memories WHERE chat_id = ? AND branch_id = ?")
-      .all(chatId, branchId) as Array<{ id: string; anchor_message_id: string | null; source_message_ids_json: string; origin: string }>;
-    const remove: string[] = [];
-    const updateSources = db.prepare("UPDATE ce_memories SET source_message_ids_json = ?, updated_at = ? WHERE id = ?");
-    for (const row of memories) {
-      const sources = parseList(row.source_message_ids_json);
-      const remaining = sources.filter((id) => !ids.has(id));
-      if (row.origin === "manual") continue;
-      if ((row.anchor_message_id && ids.has(row.anchor_message_id) && remaining.length === 0) || (sources.length > 0 && remaining.length === 0)) {
-        remove.push(row.id);
-      } else if (remaining.length !== sources.length) {
-        updateSources.run(JSON.stringify(remaining), now(), row.id);
+    db.prepare(`DELETE FROM ce_events WHERE chat_id = ? AND branch_id = ? AND
+      ((kind = 'belief' AND target NOT IN (SELECT id FROM ce_beliefs)) OR (kind = 'goal' AND target NOT IN (SELECT id FROM ce_goals)))`).run(chatId, branchId);
+    const memories = db.prepare("SELECT id, position, anchor_message_id, source_message_ids_json, source_memory_ids_json, origin FROM ce_memories WHERE chat_id = ? AND branch_id = ?")
+      .all(chatId, branchId) as Array<{ id: string; position: number; anchor_message_id: string | null; source_message_ids_json: string; source_memory_ids_json: string; origin: string }>;
+    const removed = new Set(memories.filter((row) => row.origin !== "manual" && (
+      (row.anchor_message_id !== null && row.position >= from) || parseList(row.source_message_ids_json).some((id) => affectedSet.has(id))
+    )).map((row) => row.id));
+    let grew = true;
+    while (grew) {
+      grew = false;
+      for (const row of memories) {
+        if (row.origin !== "manual" && !removed.has(row.id) && parseList(row.source_memory_ids_json).some((id) => removed.has(id))) {
+          removed.add(row.id);
+          grew = true;
+        }
       }
     }
-    const deleteStmt = db.prepare("DELETE FROM ce_memories WHERE id = ?");
-    for (const id of remove) deleteStmt.run(id);
-    deleteMemoryFts(remove);
-    markAnalyzed(chatId, branchId, [...ids], "stale");
+    const remove = db.prepare("DELETE FROM ce_memories WHERE id = ?");
+    const restore = db.prepare("UPDATE ce_memories SET status = 'active', consolidated_into = NULL WHERE consolidated_into = ?");
+    for (const id of removed) { restore.run(id); remove.run(id); }
+    deleteMemoryFts([...removed]);
+    markAnalyzed(chatId, branchId, affected, "stale");
+    const resetReflected = db.prepare("UPDATE ce_analysis_log SET reflected = 0 WHERE message_id = ?");
+    const removeTrace = db.prepare("DELETE FROM ce_retrievals WHERE message_id = ?");
+    for (const id of affected) { resetReflected.run(id); removeTrace.run(id); }
     deleteSnapshots(chatId, branchId);
   })();
 }

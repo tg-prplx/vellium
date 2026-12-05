@@ -9,6 +9,7 @@ import { probeLlamaCppEndpoint, setLlamaCppModelLoaded } from "../services/llama
 import { maskSettingsSecrets } from "../services/settingsSecrets.js";
 import { normalizeSamplerPresets, resolveModelSamplerPreset } from "../../src/shared/samplerPresets.js";
 import { getProviderRow, listProviderRows } from "../services/providerStore.js";
+import { invalidateEngineWork } from "../modules/characterEngine/lifecycle.js";
 import { encryptSecret } from "../services/secretVault.js";
 import { presentProxyUrl, sealProxyUrl } from "../services/secretFields.js";
 
@@ -321,6 +322,8 @@ router.post("/", (req, res) => {
   );
 
   const row = getProviderRow<ProviderRow>(id) as ProviderRow;
+  // A changed helper endpoint/model invalidates work that used the old one.
+  invalidateEngineWork();
   res.json(rowToProfile(row));
 });
 
@@ -388,6 +391,7 @@ async function changeLlamaCppModel(req: Request, res: Response, loaded: boolean)
       loaded,
       signal: timeout.signal
     });
+    invalidateEngineWork();
     res.json(await probeLlamaCppEndpoint({ baseUrl: row.base_url, apiKey: row.api_key_cipher, signal: timeout.signal }));
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
@@ -423,6 +427,7 @@ router.post("/set-active", (req, res) => {
     samplerConfig: modelPreset ? { ...modelPreset.samplerConfig } : settings.samplerConfig
   };
   db.prepare("UPDATE settings SET payload = ? WHERE id = 1").run(JSON.stringify(updated));
+  invalidateEngineWork();
   res.json(maskSettingsSecrets(updated));
 });
 
@@ -444,6 +449,7 @@ router.post("/:id/runtime-config", (req, res) => {
     WHERE id = ?
   `).run(baseUrl, providerType, adapterId, req.params.id);
 
+  invalidateEngineWork();
   const updated = getProviderRow<ProviderRow>(req.params.id) as ProviderRow;
   res.json(rowToProfile(updated));
 });

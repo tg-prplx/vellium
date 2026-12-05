@@ -14,10 +14,21 @@ import type {
   CeSubsystem,
   CeEmotionVector
 } from "../types/characterEngine";
-import { del, get, patchReq, post, put } from "./core";
+import { del as deleteRequest, get, patchReq as patchRequest, post as postRequest, put as putRequest } from "./core";
 
 const enc = encodeURIComponent;
 const BASE = "/character-engine";
+
+async function notifyChange<T>(result: Promise<T>): Promise<T> {
+  const value = await result;
+  window.dispatchEvent(new Event("character-engine-changed"));
+  return value;
+}
+
+const patchReq = <T>(...args: Parameters<typeof patchRequest>) => notifyChange(patchRequest<T>(...args));
+const post = <T>(...args: Parameters<typeof postRequest>) => notifyChange(postRequest<T>(...args));
+const put = <T>(...args: Parameters<typeof putRequest>) => notifyChange(putRequest<T>(...args));
+const del = <T>(...args: Parameters<typeof deleteRequest>) => notifyChange(deleteRequest<T>(...args));
 
 function branchQuery(branchId?: string | null) {
   return branchId ? `?branchId=${enc(branchId)}` : "";

@@ -35,7 +35,7 @@ export function payloadDeltas(payload: Record<string, unknown>, field = "deltas"
   if (!raw || typeof raw !== "object") return [];
   return Object.entries(raw as Record<string, unknown>)
     .map(([key, value]) => [key, Number(value)] as [string, number])
-    .filter(([, value]) => Number.isFinite(value) && value !== 0)
+    .filter(([, value]) => Number.isFinite(value) && (payload[field] === undefined || value !== 0))
     .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
     .slice(0, 4);
 }

@@ -31,6 +31,7 @@ The screenshots in this guide are local captures from the current app build. Whe
 | [chat-and-rp.md](./chat-and-rp.md) | Chat, RP flows, character usage, inspector controls, RAG, TTS, translation, and multi-character scenes |
 | [tool-calls-and-media.md](./tool-calls-and-media.md) | MCP tool calls, generated-image UI, structured media payloads, preview states, and troubleshooting |
 | [characters-and-lorebooks.md](./characters-and-lorebooks.md) | Character cards, import/export, GUI vs raw JSON editing, LoreBooks, and world info |
+| [character-engine.md](./character-engine.md) | Optional character memory, emotions, relationships, beliefs, goals, settings, inspector, branch rollback and local-model limits |
 | [writing.md](./writing.md) | Projects, chapters, scenes, Character Forge, summary lenses, DOCX / Markdown workflows |
 | [knowledge-and-rag.md](./knowledge-and-rag.md) | Knowledge collections, ingestion, scope, and how RAG plugs into chat and writing |
 | [settings-and-providers.md](./settings-and-providers.md) | Providers, models, UI settings, generation, context, security, plugins, and MCP |

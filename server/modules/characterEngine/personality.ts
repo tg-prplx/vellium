@@ -25,8 +25,8 @@ export function normalizeTraits(raw: unknown, fallback: CeTraitVector = DEFAULT_
   const input = raw && typeof raw === "object" ? raw as Record<string, unknown> : {};
   const out = { ...fallback };
   for (const key of CE_TRAITS) {
-    const value = Number(input[key]);
-    if (input[key] !== undefined && Number.isFinite(value)) out[key] = clamp(value);
+    const value = input[key];
+    if (typeof value === "number" && Number.isFinite(value)) out[key] = clamp(value);
   }
   return out;
 }
@@ -36,20 +36,20 @@ export function clampTraitStep(value: number): number {
 }
 
 /** Accumulate accepted proposals into pressure; drift is capped and locked traits never move. */
-export function accumulateTraitPressure(pressure: CeTraitVector, deltas: Partial<CeTraitVector>, locked: Set<CeTrait>): CeTraitVector {
+export function accumulateTraitPressure(pressure: CeTraitVector, deltas: Partial<CeTraitVector>, locked: Set<CeTrait>, rate = 1, maxDrift = MAX_TRAIT_DRIFT): CeTraitVector {
   const next = { ...pressure };
   for (const key of CE_TRAITS) {
     if (locked.has(key)) continue;
-    const step = clampTraitStep(Number(deltas[key]));
-    if (step) next[key] = Math.max(-MAX_TRAIT_DRIFT * 2, Math.min(MAX_TRAIT_DRIFT * 2, next[key] + step));
+    const step = typeof deltas[key] === "number" ? clampTraitStep(deltas[key] as number) * Math.max(0, Math.min(2, rate)) : 0;
+    if (step) next[key] = Math.max(-maxDrift * 2, Math.min(maxDrift * 2, next[key] + step));
   }
   return next;
 }
 
-export function traitDrift(pressure: CeTraitVector, locked: Set<CeTrait>): CeTraitVector {
+export function traitDrift(pressure: CeTraitVector, locked: Set<CeTrait>, maxDrift = MAX_TRAIT_DRIFT): CeTraitVector {
   const drift = zeroTraits();
   for (const key of CE_TRAITS) {
-    drift[key] = locked.has(key) ? 0 : Math.max(-MAX_TRAIT_DRIFT, Math.min(MAX_TRAIT_DRIFT, pressure[key]));
+    drift[key] = locked.has(key) ? 0 : Math.max(-maxDrift, Math.min(maxDrift, pressure[key]));
   }
   return drift;
 }

@@ -4,6 +4,8 @@ const MIGRATIONS = [
   "ALTER TABLE novels ADD COLUMN reading_cursor TEXT",
   "ALTER TABLE branches ADD COLUMN context_config TEXT NOT NULL DEFAULT '{}'",
   "ALTER TABLE messages ADD COLUMN generation_stats TEXT",
+  "ALTER TABLE messages ADD COLUMN ce_eligible INTEGER NOT NULL DEFAULT 1",
+  "ALTER TABLE messages ADD COLUMN ce_participants TEXT",
   "ALTER TABLE messages ADD COLUMN token_count_source TEXT",
   "ALTER TABLE characters ADD COLUMN avatar_path TEXT",
   "ALTER TABLE characters ADD COLUMN tags TEXT DEFAULT '[]'",
@@ -56,5 +58,12 @@ export function applyMigrations(db: Database.Database) {
     } catch {
       // Column already exists.
     }
+  }
+  // No in-flight helper survives a process restart. Preserve completed state;
+  // pending/failed messages remain available to an explicit analyze operation.
+  try {
+    db.prepare("UPDATE ce_runs SET status = 'skipped', detail = 'Interrupted by application restart' WHERE status = 'running'").run();
+  } catch {
+    // Older/partial databases may not have engine tables yet.
   }
 }

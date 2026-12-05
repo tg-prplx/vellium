@@ -3303,7 +3303,7 @@ export function ChatScreen() {
               )}
             </div>
 
-            <CharacterEngineCard chatId={activeChat?.id ?? null} branchId={activeBranchId} busy={chatGenerationBusy}
+            <CharacterEngineCard chatId={activeChat?.id ?? null} branchId={activeBranchId} busy={chatGenerationBusy} historyRevision={messages}
               hidden={simpleModeActive && simpleInspectorSection !== "advanced"} pureChatMode={pureChatMode} />
 
             {!simpleModeActive && (

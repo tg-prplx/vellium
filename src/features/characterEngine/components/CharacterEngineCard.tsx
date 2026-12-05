@@ -11,6 +11,7 @@ interface CharacterEngineCardProps {
   branchId: string | null;
   /** A reply is streaming or a background chat task runs. */
   busy: boolean;
+  historyRevision?: unknown;
   hidden?: boolean;
   pureChatMode?: boolean;
 }
@@ -19,14 +20,16 @@ interface CharacterEngineCardProps {
  * Chat inspector card: per-chat switch, mode, a mood line per character and the
  * entry to the full inspector. Renders nothing while the engine is off globally.
  */
-export function CharacterEngineCard({ chatId, branchId, busy, hidden = false, pureChatMode = false }: CharacterEngineCardProps) {
+export function CharacterEngineCard({ chatId, branchId, busy, historyRevision, hidden = false, pureChatMode = false }: CharacterEngineCardProps) {
   const { t } = useI18n();
-  const { overview, setOverview, error, refresh } = useCharacterEngineOverview(chatId, branchId, busy);
+  const { overview, setOverview, error, refresh } = useCharacterEngineOverview(chatId, branchId, busy, historyRevision);
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState("");
   const [inspecting, setInspecting] = useState<string | null>(null);
 
-  if (!chatId || !overview?.globalEnabled) return null;
+  if (!chatId) return null;
+  if (!overview) return error ? <p role="alert" className="text-xs text-danger">{error}<button type="button" className="ml-2 underline" onClick={() => { void refresh(); }}>{t("ce.refresh")}</button></p> : null;
+  if (!overview.globalEnabled) return null;
   const session = overview.session;
 
   async function patchSession(patch: { enabled?: boolean; mode?: CeMode | null }) {
@@ -82,7 +85,7 @@ export function CharacterEngineCard({ chatId, branchId, busy, hidden = false, pu
             <div className="flex items-center justify-between gap-2 text-[11px] text-text-secondary" role="status">
               <span>{t(`ce.job.${job.kind}` as "ce.job.analysis")}…</span>
               <button type="button" className="text-[11px] text-text-tertiary hover:text-text-primary"
-                onClick={() => { void api.ceCancel(chatId, branchId).then(() => refresh()); }}>
+                onClick={() => { void api.ceCancel(chatId, branchId).then(() => refresh()).catch((err) => setActionError(errorText(err))); }}>
                 {t("ce.cancel")}
               </button>
             </div>

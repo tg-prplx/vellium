@@ -39,32 +39,42 @@ export function CharacterInspectorModal({
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(true);
   const requestRef = useRef(0);
+  const scopeRef = useRef({ chatId, branchId: branchId || overview.branchId, characterId });
+  scopeRef.current = { chatId, branchId: branchId || overview.branchId, characterId };
 
   const reload = useCallback(async () => {
+    const current = scopeRef.current;
+    if (current.chatId !== chatId || current.branchId !== (branchId || overview.branchId) || current.characterId !== characterId) return;
     const token = ++requestRef.current;
     try {
-      const next = await api.ceInspector(chatId, branchId, characterId);
+      const next = await api.ceInspector(chatId, branchId || overview.branchId, characterId);
       if (token === requestRef.current) { setData(next); setError(""); }
     } catch (err) {
       if (token === requestRef.current) setError(errorText(err));
     } finally {
       if (token === requestRef.current) setLoading(false);
     }
-  }, [chatId, branchId, characterId]);
+  }, [chatId, branchId, characterId, overview.branchId]);
 
   useEffect(() => {
     setLoading(true);
     setData(null);
     void reload();
+    return () => { ++requestRef.current; };
   }, [reload]);
 
-  // A finished background analysis changes what the inspector shows.
-  const jobId = overview.activeJob?.id ?? null;
-  const lastJob = useRef(jobId);
-  useEffect(() => {
-    if (lastJob.current && !jobId) void reload();
-    lastJob.current = jobId;
-  }, [jobId, reload]);
+  // Every authoritative overview refresh follows a generation, mutation or job poll.
+  useEffect(() => { void reload(); }, [overview, reload]);
+
+  const updateData = useCallback((next: CeInspectorPayload) => {
+    const current = scopeRef.current;
+    if (next.chatId === current.chatId && next.branchId === current.branchId && next.characterId === current.characterId) {
+      ++requestRef.current;
+      setData(next);
+      setError("");
+      setLoading(false);
+    }
+  }, [chatId, branchId, characterId, overview.branchId]);
 
   function moveTab(current: CeInspectorTab, key: string) {
     const index = TABS.indexOf(current);
@@ -77,9 +87,9 @@ export function CharacterInspectorModal({
     return true;
   }
 
-  const tabProps: CeTabProps | null = data ? {
+  const tabProps: CeTabProps | null = data && data.chatId === chatId && data.branchId === scopeRef.current.branchId && data.characterId === characterId ? {
     chatId, branchId, characterId, data, busy,
-    onData: setData,
+    onData: updateData,
     reload,
     onError: setError
   } : null;
@@ -125,10 +135,10 @@ export function CharacterInspectorModal({
         ))}
       </div>
 
-      {error && <p role="alert" className="mb-2 rounded-lg border border-danger-border bg-danger-subtle px-3 py-2 text-xs text-danger">{error}</p>}
+      {error && <p role="alert" className="mb-2 rounded-lg border border-danger-border bg-danger-subtle px-3 py-2 text-xs text-danger">{error}<button type="button" className="ml-2 underline" onClick={() => { void reload(); }}>{t("ce.refresh")}</button></p>}
       {loading && !data && <p className="py-8 text-center text-xs text-text-tertiary" role="status">{t("ce.loading")}</p>}
 
-      <div id="ce-tab-panel" role="tabpanel" aria-labelledby={`ce-tab-${tab}`} className="ce-tab-panel">
+      <fieldset disabled={busy} key={`${chatId}:${branchId}:${characterId}`} id="ce-tab-panel" role="tabpanel" aria-labelledby={`ce-tab-${tab}`} className="ce-tab-panel">
         {tabProps && tab === "emotions" && <EmotionsTab {...tabProps} />}
         {tabProps && tab === "relationships" && <RelationshipsTab {...tabProps} />}
         {tabProps && tab === "memory" && <MemoryTab {...tabProps} />}
@@ -144,7 +154,7 @@ export function CharacterInspectorModal({
             onRefreshOverview={onRefreshOverview}
           />
         )}
-      </div>
+      </fieldset>
     </ModalShell>
   );
 }

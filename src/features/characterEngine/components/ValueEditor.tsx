@@ -36,7 +36,7 @@ export function ValueEditor<K extends string>({ keys, values, range, labelPrefix
         <button type="button" className="vellium-button vellium-button-ghost" onClick={onCancel} disabled={saving}>{t("chat.cancel")}</button>
         <button type="button" className="vellium-button vellium-button-primary" disabled={saving || changed.length === 0}
           onClick={() => { void onSave(Object.fromEntries(changed.map((key) => [key, draft[key]])) as Partial<Record<K, number>>); }}>
-          {t("ce.saveValues")}
+          {t(saving ? "ce.saving" : "ce.saveValues")}
         </button>
       </div>
     </div>

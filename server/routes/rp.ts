@@ -1,6 +1,8 @@
 import { Router } from "express";
 import { db, newId, now } from "../db.js";
 import { DEFAULT_PROMPT_BLOCKS } from "../domain/rpEngine.js";
+import { invalidateEngineWork } from "../modules/characterEngine/lifecycle.js";
+import { baselineUnanalyzedHistory } from "../modules/characterEngine/repository.js";
 
 const router = Router();
 
@@ -139,6 +141,14 @@ router.post("/scene-state", (req, res) => {
   if (!state?.chatId) {
     res.status(400).json({ error: "chatId is required" });
     return;
+  }
+  const previous = db.prepare("SELECT payload FROM rp_scene_state WHERE chat_id = ?").get(state.chatId) as { payload: string } | undefined;
+  let previousMode = "rp";
+  try { previousMode = JSON.parse(previous?.payload || "{}").chatMode || "rp"; } catch { /* Legacy malformed scene. */ }
+  if (previousMode !== (state.chatMode || "rp")) {
+    invalidateEngineWork({ chatId: state.chatId });
+    // Pure Chat turns are not story evidence; never import them by a later backfill.
+    if (previousMode === "pure_chat") baselineUnanalyzedHistory(state.chatId);
   }
   const payload = JSON.stringify(state);
   const ts = now();

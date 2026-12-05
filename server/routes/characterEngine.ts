@@ -13,7 +13,6 @@ import {
   deleteMemory,
   inspector,
   listRuns,
-  markHistoryAsBaseline,
   memoriesPage,
   patchBelief,
   patchGoal,
@@ -49,6 +48,10 @@ function chatBranch(req: Request, res: Response): { chatId: string; branchId: st
     return null;
   }
   const requested = String((req.query.branchId ?? req.body?.branchId) || "").trim() || undefined;
+  if (requested && !db.prepare("SELECT 1 FROM branches WHERE id = ? AND chat_id = ?").get(requested, chatId)) {
+    res.status(404).json({ error: "Branch not found" });
+    return null;
+  }
   return { chatId, branchId: resolveBranch(chatId, requested) };
 }
 
@@ -94,8 +97,9 @@ router.patch("/chats/:chatId/session", (req, res) => {
   const wasEnabled = getSession(scope.chatId, engine).enabled;
   const { frozen: _frozen, chatId: _chatId, ...allowed } = patch;
   const session = saveSession(scope.chatId, allowed, engine);
-  // Enabling on an existing chat starts from "now" unless the user asks for a backfill.
-  if (!wasEnabled && session.enabled && patch.analyzeHistory !== true) markHistoryAsBaseline(scope.chatId, scope.branchId);
+  if (!wasEnabled && session.enabled && patch.analyzeHistory === true) {
+    void scheduleAnalysis(scope.chatId, scope.branchId, { force: true, backfill: true });
+  }
   res.json(sessionOverview(scope.chatId, scope.branchId, settings));
 });
 

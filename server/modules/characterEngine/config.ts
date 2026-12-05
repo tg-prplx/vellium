@@ -14,6 +14,8 @@ import {
   type CharacterEngineSettings
 } from "../../../src/shared/types/characterEngine.js";
 import { DEFAULT_TRAITS, normalizeTraits } from "./personality.js";
+import { invalidateEngineWork } from "./lifecycle.js";
+import { baselineUnanalyzedHistory } from "./repository.js";
 
 const EMOTION_KEYS = new Set<string>([...CE_CORE_DIMENSIONS, ...CE_EMOTIONS]);
 
@@ -83,6 +85,7 @@ export function getProfile(characterId: string): CeCharacterProfile {
 }
 
 export function saveProfile(characterId: string, patch: unknown): CeCharacterProfile {
+  invalidateEngineWork({ characterId });
   const current = getProfile(characterId);
   const merged = { ...current, ...record(patch), characterId };
   const next = normalizeProfile(characterId, merged, now());
@@ -117,11 +120,13 @@ export function getSession(chatId: string, settings: CharacterEngineSettings): C
 }
 
 export function saveSession(chatId: string, patch: unknown, settings: CharacterEngineSettings): CeSessionConfig {
+  invalidateEngineWork({ chatId });
   const current = getSession(chatId, settings);
   const next = normalizeSession(chatId, { ...current, ...record(patch) }, { enabled: current.enabled }, now());
   const { chatId: _id, updatedAt: _updated, ...stored } = next;
   db.prepare("INSERT INTO ce_sessions (chat_id, config_json, updated_at) VALUES (?, ?, ?) ON CONFLICT(chat_id) DO UPDATE SET config_json = excluded.config_json, updated_at = excluded.updated_at")
     .run(chatId, JSON.stringify(stored), next.updatedAt);
+  if (!current.enabled && next.enabled) baselineUnanalyzedHistory(chatId);
   return next;
 }
 
@@ -169,5 +174,8 @@ export function isEngineActive(settings: Record<string, unknown>, chatId: string
   if (raw.enabled !== true) return null;
   const engine = engineSettings(settings);
   const session = getSession(chatId, engine);
-  return session.enabled ? { engine, session } : null;
+  if (!session.enabled) return null;
+  const scene = db.prepare("SELECT payload FROM rp_scene_state WHERE chat_id = ?").get(chatId) as { payload: string } | undefined;
+  if (parseJson(scene?.payload).chatMode === "pure_chat") return null;
+  return { engine, session };
 }

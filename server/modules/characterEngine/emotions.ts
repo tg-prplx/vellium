@@ -116,7 +116,7 @@ export function initialEmotionState(baseline: CeEmotionVector): CeEmotionState {
 
 /** Exponential return to baseline over `dt` story messages; frozen keys hold. */
 export function decayEmotions(state: CeEmotionState, dt: number, frozen: Set<string> = new Set()): CeEmotionState {
-  if (!(dt > 0)) return state;
+  if (!Number.isFinite(dt) || !(dt > 0)) return state;
   const values = { ...state.values };
   const tension = state.tension * Math.exp(-Math.LN2 * dt / TENSION_HALF_LIFE);
   for (const key of CE_EMOTION_KEYS) {
@@ -169,9 +169,9 @@ function relationshipModifier(key: CeEmotionKey, delta: number, rel?: CeRelation
 }
 
 /**
- * Apply one emotional event. Magnitudes are compressed (|d|^0.8), scaled by
- * temperament, relationship and accumulated tension, capped per key and per
- * event, and saturate softly near the bounds. Contradictory emotions coexist.
+ * Apply one emotional event. Deltas scale linearly with intensity (a zero
+ * intensity event has no effect), temperament, relationship and tension, then
+ * are capped per key and event and saturate softly near the bounds.
  */
 export function applyEmotionEvent(state: CeEmotionState, event: EmotionEventInput, ctx: EmotionContext): { state: CeEmotionState; applied: Partial<Record<CeEmotionKey, number>> } {
   const frozen = ctx.frozen ?? new Set<string>();
@@ -180,11 +180,11 @@ export function applyEmotionEvent(state: CeEmotionState, event: EmotionEventInpu
   const lightHearted = tags.has("teasing") || tags.has("joke") || tags.has("insult") || tags.has("criticism");
   const proposed: Array<[CeEmotionKey, number]> = [];
   for (const key of CE_EMOTION_KEYS) {
-    const raw = Number(event.deltas[key]);
-    if (!Number.isFinite(raw) || raw === 0 || frozen.has(`emotion.${key}`)) continue;
+    const raw = event.deltas[key];
+    if (typeof raw !== "number" || !Number.isFinite(raw) || raw === 0 || frozen.has(`emotion.${key}`)) continue;
     const d = Math.max(-1, Math.min(1, raw));
-    let eff = Math.sign(d) * Math.pow(Math.abs(d), 0.8) * (0.5 + 0.5 * intensity);
-    eff *= (ctx.sensitivity[key] ?? 1) * ctx.globalSensitivity * (1 - Math.max(0, Math.min(1, ctx.inertia)) * 0.6);
+    let eff = d * intensity;
+    eff *= (ctx.sensitivity[key] ?? 1) * ctx.globalSensitivity;
     eff *= relationshipModifier(key, d, ctx.relationship);
     if (d > 0 && NEGATIVE.has(key)) eff *= 1 + state.tension * 0.5;
     // Thick-skinned characters shrug off teasing; thin-skinned ones take it to heart.
@@ -194,7 +194,7 @@ export function applyEmotionEvent(state: CeEmotionState, event: EmotionEventInpu
     proposed.push([key, Math.max(-MAX_EVENT_DELTA, Math.min(MAX_EVENT_DELTA, eff))]);
   }
   const total = proposed.reduce((sum, [, value]) => sum + Math.abs(value), 0);
-  const scale = total > MAX_EVENT_TOTAL ? MAX_EVENT_TOTAL / total : 1;
+  const scale = (total > MAX_EVENT_TOTAL ? MAX_EVENT_TOTAL / total : 1) * (1 - clamp01(ctx.inertia) * 0.6);
   const values = { ...state.values };
   const applied: Partial<Record<CeEmotionKey, number>> = {};
   let tension = state.tension;
@@ -221,8 +221,8 @@ export function applyEmotionEvent(state: CeEmotionState, event: EmotionEventInpu
 export function setEmotionValues(state: CeEmotionState, values: Partial<Record<CeEmotionKey, number>>): CeEmotionState {
   const next = { ...state.values };
   for (const key of CE_EMOTION_KEYS) {
-    const value = Number(values[key]);
-    if (values[key] !== undefined && Number.isFinite(value)) next[key] = clampEmotion(key, value);
+    const value = values[key];
+    if (typeof value === "number" && Number.isFinite(value)) next[key] = clampEmotion(key, value);
   }
   return { ...state, values: next };
 }
@@ -230,8 +230,10 @@ export function setEmotionValues(state: CeEmotionState, values: Partial<Record<C
 /** Transient colouring from recalled memories; never committed. */
 export function colorWithMemories(state: CeEmotionState, impacts: Array<{ impact: number; weight: number }>): CeEmotionState {
   if (!impacts.length) return state;
-  const weightSum = impacts.reduce((sum, item) => sum + item.weight, 0) || 1;
-  const shift = impacts.reduce((sum, item) => sum + item.impact * item.weight, 0) / weightSum;
+  const usable = impacts.filter((item) => Number.isFinite(item.impact) && Number.isFinite(item.weight) && item.weight > 0);
+  const weightSum = usable.reduce((sum, item) => sum + item.weight, 0);
+  if (!weightSum) return state;
+  const shift = usable.reduce((sum, item) => sum + Math.max(-1, Math.min(1, item.impact)) * item.weight, 0) / weightSum;
   const values = { ...state.values };
   values.valence = clampEmotion("valence", values.valence + shift * 0.12);
   if (shift < 0) values.sadness = clampEmotion("sadness", values.sadness - shift * 0.06);

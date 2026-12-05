@@ -7,13 +7,14 @@ import type { CeTabProps } from "./tabProps";
 import { StateBar } from "./StateBar";
 
 const STATUSES: CeGoalStatus[] = ["active", "completed", "abandoned", "blocked", "dormant"];
-type Draft = { title: string; kind: CeGoalKind; horizon: CeGoalHorizon; priority: number; completionCriteria: string };
+type Draft = { title: string; description: string; kind: CeGoalKind; horizon: CeGoalHorizon; priority: number; completionCriteria: string };
 
 /** Desires, intentions, promises, hidden motives, inner conflicts and unfinished business. */
 export function GoalsTab({ chatId, branchId, characterId, data, busy, reload, onError }: CeTabProps) {
   const { t } = useI18n();
   const [pending, setPending] = useState<string | null>(null);
   const [adding, setAdding] = useState<Draft | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
 
   async function run(id: string, action: () => Promise<unknown>) {
@@ -45,6 +46,7 @@ export function GoalsTab({ chatId, branchId, characterId, data, busy, reload, on
         <span>{t(goal.horizon === "long" ? "ce.horizonLong" : "ce.horizonShort")}</span>
         <span>{t("ce.priority")} {percent(goal.priority)}</span>
         <span className="ml-auto">
+          <button type="button" className="mr-2 hover:text-text-primary" disabled={Boolean(adding)} onClick={() => { setEditingId(goal.id); setAdding({ title: goal.title, description: goal.description, kind: goal.kind, horizon: goal.horizon, priority: goal.priority, completionCriteria: goal.completionCriteria }); }}>{t("chat.edit")}</button>
           {confirmDelete === goal.id ? (
             <>
               <button type="button" className="mr-1.5 text-danger" onClick={() => { setConfirmDelete(null); void run(goal.id, () => api.ceDeleteGoal(goal.id)); }}>{t("ce.confirmDelete")}</button>
@@ -66,16 +68,17 @@ export function GoalsTab({ chatId, branchId, characterId, data, busy, reload, on
   );
 
   return (
-    <div className="space-y-3">
+    <fieldset disabled={busy || Boolean(pending)} className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[11px] text-text-tertiary">{t("ce.goalsHint")}</p>
         <button type="button" className="vellium-button vellium-button-secondary" disabled={busy || Boolean(adding)}
-          onClick={() => setAdding({ title: "", kind: "intention", horizon: "short", priority: 0.6, completionCriteria: "" })}>{t("ce.addGoal")}</button>
+          onClick={() => { setEditingId(null); setAdding({ title: "", description: "", kind: "intention", horizon: "short", priority: 0.6, completionCriteria: "" }); }}>{t("ce.addGoal")}</button>
       </div>
       {adding && (
         <div className="space-y-2 rounded-lg border border-accent-border bg-bg-secondary p-3 text-xs">
           <input value={adding.title} maxLength={200} aria-label={t("ce.goalTitle")} placeholder={t("ce.goalTitle")}
             onChange={(event) => setAdding({ ...adding, title: event.target.value })} className="ui-field w-full px-3 py-2 text-sm" />
+          <textarea value={adding.description} maxLength={400} aria-label={t("ce.goalDescription")} placeholder={t("ce.goalDescription")} onChange={(event) => setAdding({ ...adding, description: event.target.value })} className="ui-field w-full px-3 py-2 text-xs" />
           <input value={adding.completionCriteria} maxLength={300} aria-label={t("ce.doneWhen")} placeholder={t("ce.doneWhen")}
             onChange={(event) => setAdding({ ...adding, completionCriteria: event.target.value })} className="ui-field w-full px-3 py-1.5 text-xs" />
           <div className="flex flex-wrap items-center gap-3">
@@ -86,10 +89,11 @@ export function GoalsTab({ chatId, branchId, characterId, data, busy, reload, on
               <option value="short">{t("ce.horizonShort")}</option>
               <option value="long">{t("ce.horizonLong")}</option>
             </select>
+            <label className="flex items-center gap-2">{t("ce.priority")}<input type="range" min={0} max={1} step={0.05} value={adding.priority} onChange={(event) => setAdding({ ...adding, priority: Number(event.target.value) })} /><span>{percent(adding.priority)}</span></label>
             <div className="ml-auto flex gap-2">
               <button type="button" className="vellium-button vellium-button-ghost" onClick={() => setAdding(null)}>{t("chat.cancel")}</button>
               <button type="button" className="vellium-button vellium-button-primary" disabled={!adding.title.trim() || pending === "new"}
-                onClick={() => { void run("new", async () => { await api.ceCreateGoal(chatId, branchId, characterId, adding); setAdding(null); }); }}>{t("chat.save")}</button>
+                onClick={() => { void run(editingId || "new", async () => { if (editingId) await api.cePatchGoal(editingId, adding); else await api.ceCreateGoal(chatId, branchId, characterId, adding); setAdding(null); }); }}>{t("chat.save")}</button>
             </div>
           </div>
         </div>
@@ -102,6 +106,6 @@ export function GoalsTab({ chatId, branchId, characterId, data, busy, reload, on
           <ul className="mt-2 space-y-1.5">{other.map(item)}</ul>
         </details>
       )}
-    </div>
+    </fieldset>
   );
 }

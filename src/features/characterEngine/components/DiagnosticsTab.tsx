@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../../../shared/api";
 import { useI18n } from "../../../shared/i18n";
 import type { CeRetrievalTrace, CeRunSummary } from "../../../shared/types/characterEngine";
@@ -8,30 +8,33 @@ import type { CeTabProps } from "./tabProps";
 function Timings({ values }: { values: Record<string, number> }) {
   const entries = Object.entries(values).filter(([, ms]) => Number.isFinite(ms));
   if (!entries.length) return null;
-  return <span className="text-text-tertiary">{entries.map(([key, ms]) => `${key} ${Math.round(ms)}ms`).join(" · ")}</span>;
+  return <span className="text-text-tertiary">{entries.map(([key, value]) => `${key} ${Math.round(value)}${key.endsWith("Ms") ? "ms" : ""}`).join(" · ")}</span>;
 }
 
 /** Per-generation retrieval traces (what was recalled, why, at what token cost) and background runs. */
-export function DiagnosticsTab({ chatId, branchId, characterId, onError }: CeTabProps) {
+export function DiagnosticsTab({ chatId, branchId, characterId, data, onError }: CeTabProps) {
   const { t } = useI18n();
   const [traces, setTraces] = useState<CeRetrievalTrace[]>([]);
   const [runs, setRuns] = useState<CeRunSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const request = useRef(0);
 
   const load = useCallback(async () => {
+    const token = ++request.current;
     setLoading(true);
     try {
       const [nextTraces, nextRuns] = await Promise.all([api.ceRetrievals(chatId, branchId), api.ceRuns(chatId, branchId)]);
+      if (token !== request.current) return;
       setTraces(nextTraces.filter((trace) => trace.characterId === characterId));
       setRuns(nextRuns);
     } catch (err) {
-      onError(errorText(err));
+      if (token === request.current) onError(errorText(err));
     } finally {
-      setLoading(false);
+      if (token === request.current) setLoading(false);
     }
   }, [chatId, branchId, characterId, onError]);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => { void load(); return () => { ++request.current; }; }, [load, data]);
 
   return (
     <div className="space-y-5">
@@ -39,6 +42,7 @@ export function DiagnosticsTab({ chatId, branchId, characterId, onError }: CeTab
         <p className="text-[11px] text-text-tertiary">{t("ce.diagnosticsHint")}</p>
         <button type="button" className="vellium-button vellium-button-ghost" disabled={loading} onClick={() => { void load(); }}>{t("ce.refresh")}</button>
       </div>
+      {loading && <p role="status" className="text-xs text-text-tertiary">{t("ce.loading")}</p>}
 
       <section>
         <h4 className="mb-2 text-xs font-semibold text-text-primary">{t("ce.retrievals")}</h4>

@@ -55,6 +55,7 @@ function mapBranchRow(row: {
 }
 
 export function deleteChatCascade(chatId: string) {
+  db.transaction(() => {
   db.prepare("DELETE FROM messages WHERE chat_id = ?").run(chatId);
   db.prepare("DELETE FROM branches WHERE chat_id = ?").run(chatId);
   db.prepare("DELETE FROM prompt_blocks WHERE chat_id = ?").run(chatId);
@@ -70,6 +71,7 @@ export function deleteChatCascade(chatId: string) {
   }
   deleteEngineRowsForChat(chatId);
   db.prepare("DELETE FROM chats WHERE id = ?").run(chatId);
+  })();
 }
 
 export function listBranches(chatId: string): BranchSummary[] {
@@ -159,7 +161,7 @@ export function forkBranch(chatId: string, parentMessageId: string, name?: strin
     "INSERT INTO branches (id, chat_id, name, parent_message_id, created_at) VALUES (?, ?, ?, ?, ?)"
   );
   const insertMessage = db.prepare(
-    "INSERT INTO messages (id, chat_id, branch_id, role, content, attachments, token_count, parent_id, deleted, created_at, character_name, sort_order, token_count_source, generation_stats, generation_started_at, generation_completed_at, generation_duration_ms, rag_sources) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
+    "INSERT INTO messages (id, chat_id, branch_id, role, content, attachments, token_count, parent_id, deleted, created_at, character_name, sort_order, token_count_source, generation_stats, generation_started_at, generation_completed_at, generation_duration_ms, rag_sources, ce_eligible, ce_participants) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)"
   );
 
   const forkTx = db.transaction(() => {
@@ -181,7 +183,7 @@ export function forkBranch(chatId: string, parentMessageId: string, name?: strin
         row.created_at,
         row.character_name || null,
         index + 1, row.token_count_source || null, row.generation_stats || null,
-        row.generation_started_at || null, row.generation_completed_at || null, row.generation_duration_ms ?? null, row.rag_sources || "[]"
+        row.generation_started_at || null, row.generation_completed_at || null, row.generation_duration_ms ?? null, row.rag_sources || "[]", row.ce_eligible ?? 1, row.ce_participants ?? null
       );
     });
     copyEngineStateForFork(chatId, parent.branch_id, branchId, idMap, parent.sort_order, sourceRows.map((row) => row.sort_order));

@@ -1,4 +1,5 @@
 import { db } from "../../db.js";
+import { invalidateDerivedFromMessages } from "../characterEngine/repository.js";
 
 /*
  * Regenerating the tail reply keeps the previous one as a stashed variant
@@ -47,6 +48,7 @@ function markMessageTree(chatId: string, branchId: string, messageId: string, fr
 /** Hide a tail reply (with its reasoning/tool rows) so a regenerated reply can replace it. */
 export function stashReplyVariant(chatId: string, branchId: string, messageId: string, parentId: string | null) {
   db.transaction(() => {
+    invalidateDerivedFromMessages(chatId, branchId, [parentId ?? messageId]);
     // Old multi-character turns may lack a parent; the new reply will use the resolved one.
     if (parentId) {
       db.prepare("UPDATE messages SET parent_id = ? WHERE id = ? AND chat_id = ? AND branch_id = ? AND parent_id IS NULL")
@@ -103,6 +105,7 @@ export function selectReplyVariant(chatId: string, branchId: string, messageId: 
     const variants = listVariantRows(chatId, branchId, tail);
     const target = variants[variants.findIndex((row) => row.id === tail.id) + direction];
     if (!target) return "out_of_range";
+    invalidateDerivedFromMessages(chatId, branchId, [tail.parent_id ?? tail.id]);
     markMessageTree(chatId, branchId, tail.id, 0, DELETED_STASHED_VARIANT);
     markMessageTree(chatId, branchId, target.id, DELETED_STASHED_VARIANT, 0);
     return "ok";

@@ -16,8 +16,8 @@ db.pragma("foreign_keys = ON");
 applyConnectionHardening(db);
 
 applySchema(db);
-applySchemaIndexes(db);
 applyMigrations(db);
+applySchemaIndexes(db);
 
 reconcileKoboldProviderLocalMode();
 backfillMessageSortOrder();

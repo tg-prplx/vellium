@@ -5,7 +5,16 @@ const STOP = new Set(["the", "and", "a", "an", "to", "of", "in", "on", "at", "fo
   "и", "в", "на", "с", "что", "это", "не", "а", "но", "он", "она", "они", "я", "ты", "мы", "вы", "его", "её", "их", "по", "к", "из", "за", "у", "о"]);
 
 export function tokens(text: string): string[] {
-  return (String(text || "").toLowerCase().match(/[\p{L}\p{N}]{2,}/gu) ?? []).filter((token) => !STOP.has(token));
+  const value = String(text || "").toLowerCase();
+  const out = (value.match(/[\p{L}\p{N}]{2,}/gu) ?? []).filter((token) => !STOP.has(token) && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u.test(token));
+  // CJK has no reliable whitespace boundaries; overlapping bigrams make
+  // short Chinese/Japanese queries useful without a locale-specific tokenizer.
+  for (const segment of value.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]+/gu) ?? []) {
+    const chars = [...segment];
+    if (chars.length === 1) out.push(chars[0]);
+    else for (let i = 0; i < chars.length - 1; i += 1) out.push(chars[i] + chars[i + 1]);
+  }
+  return out;
 }
 
 export function tokenSet(text: string): Set<string> {
@@ -27,6 +36,18 @@ export function coverage(query: Set<string>, target: Set<string>): number {
   return hit / target.size;
 }
 
+/** Similar wording is not duplicate evidence if quantities or negation differ. */
+export function isNearDuplicate(a: string, b: string, threshold = 0.85): boolean {
+  const signature = (text: string) => {
+    const lower = text.toLowerCase();
+    return JSON.stringify([
+      lower.match(/\d+(?:[.,]\d+)?/g) ?? [],
+      lower.match(/(?<![\p{L}\p{N}])(?:no|not|never|cannot|without|не|нет|никогда|без)(?![\p{L}\p{N}])|n['’]t\b|[不没無无未別别勿]|ない|ません|なかった/gu) ?? []
+    ]);
+  };
+  if (signature(a) !== signature(b)) return false;
+  return normalizeEntity(a) === normalizeEntity(b) || jaccard(tokenSet(a), tokenSet(b)) >= threshold;
+}
 export function normalizeEntity(name: string): string {
   return String(name || "").trim().toLowerCase().replace(/\s+/g, " ");
 }

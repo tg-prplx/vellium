@@ -53,6 +53,8 @@ const SCHEMA_SQL = `
     token_count INTEGER NOT NULL,
     parent_id TEXT,
     deleted INTEGER NOT NULL DEFAULT 0,
+    ce_eligible INTEGER NOT NULL DEFAULT 1,
+    ce_participants TEXT,
     generation_started_at TEXT,
     generation_completed_at TEXT,
     generation_duration_ms INTEGER,
@@ -524,6 +526,11 @@ export function applySchemaIndexes(db: Database.Database) {
   try {
     db.exec("CREATE INDEX IF NOT EXISTS idx_ce_memories_scope ON ce_memories(chat_id, branch_id, character_id, status)");
     db.exec("CREATE INDEX IF NOT EXISTS idx_ce_memories_anchor ON ce_memories(anchor_message_id)");
+    db.exec("CREATE INDEX IF NOT EXISTS idx_ce_memories_hash ON ce_memories(chat_id, branch_id, character_id, content_hash)");
+    db.exec("CREATE INDEX IF NOT EXISTS idx_ce_memories_recent ON ce_memories(chat_id, branch_id, character_id, status, position DESC)");
+    db.exec("CREATE INDEX IF NOT EXISTS idx_ce_memories_importance ON ce_memories(chat_id, branch_id, character_id, status, importance DESC)");
+    db.exec("CREATE INDEX IF NOT EXISTS idx_ce_memories_pinned ON ce_memories(chat_id, branch_id, character_id, status, pinned DESC, importance DESC)");
+    db.exec("CREATE INDEX IF NOT EXISTS idx_ce_message_timeline ON messages(chat_id, branch_id, deleted, sort_order)");
     db.exec("CREATE INDEX IF NOT EXISTS idx_ce_events_scope ON ce_events(chat_id, branch_id, character_id, kind)");
     db.exec("CREATE INDEX IF NOT EXISTS idx_ce_events_anchor ON ce_events(anchor_message_id)");
     db.exec("CREATE INDEX IF NOT EXISTS idx_ce_beliefs_scope ON ce_beliefs(chat_id, branch_id, character_id)");

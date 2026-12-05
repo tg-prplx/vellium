@@ -15,6 +15,7 @@ import { EmptyState, Notice } from "../../components/Panels";
 import { SettingsSidebar } from "./components/SettingsSidebar";
 import { ManagedBackendsSettings } from "./components/ManagedBackendsSettings";
 import { ProviderSettings } from "./components/ProviderSettings";
+import { CharacterEngineSettings } from "./components/CharacterEngineSettings";
 import { ProviderEditorModal, type ProviderEditorStep } from "./components/ProviderEditorModal";
 import { LlamaCppQuickSetup } from "../../components/LlamaCppQuickSetup";
 import { WallpaperThemePanel } from "./components/WallpaperThemePanel";
@@ -1138,6 +1139,7 @@ export function SettingsScreen({
               t={t}
             />
           )}
+          {activeCategory === "characterEngine" && <CharacterEngineSettings settings={settings} providers={providers} onPatch={patch} />}
           {activeCategory === "voice" && (
             <div className="space-y-4">
               <TextToSpeechSettings settings={settings} onPatch={patch} />

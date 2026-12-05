@@ -9,6 +9,7 @@ const SETTINGS_CATEGORIES = new Set<SettingsCategory>([
   "interface",
   "generation",
   "context",
+  "characterEngine",
   "prompts",
   "tools",
   "legacy"

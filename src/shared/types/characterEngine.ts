@@ -72,12 +72,17 @@ export interface CharacterEngineSettings {
   emotionSensitivity: number;
   contextTokenBudget: number;
   retrievalTopK: number;
+  consolidationEnabled: boolean;
+  consolidationMinAgeMessages: number;
+  /** Multiplier for automatic trait development; 0 prevents new drift. */
+  developmentRate: number;
+  /** Maximum absolute trait offset from the profile baseline. */
+  maxTraitDrift: number;
   weights: CeRetrievalWeights;
   /** Let wall-clock time between sessions decay transient emotions. Off by default. */
   realTimeDecay: boolean;
   /** One story hour counts as this many messages of emotional decay. */
   messagesPerStoryHour: number;
-  maxConcurrentAnalyses: number;
   preAnalysisTimeoutMs: number;
   analysisMaxTokens: number;
   analysisTemperature: number;
@@ -330,7 +335,7 @@ export interface CeRunSummary {
   id: string;
   chatId: string;
   branchId: string;
-  kind: "analysis" | "reflection" | "consolidation" | "backfill" | "pre_analysis";
+  kind: "analysis" | "reflection" | "development" | "consolidation" | "backfill" | "pre_analysis";
   status: "running" | "done" | "failed" | "skipped";
   detail: string;
   stages: Record<string, number>;

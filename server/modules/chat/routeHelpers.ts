@@ -22,6 +22,8 @@ export interface MessageRow {
   token_count: number;
   parent_id: string | null;
   deleted: number;
+  ce_eligible?: number;
+  ce_participants?: string | null;
   created_at: string;
   generation_started_at: string | null;
   generation_completed_at: string | null;

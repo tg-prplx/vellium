@@ -15,6 +15,8 @@ import { maskSettingsSecrets, resolveDiscoverySecret, storeSettingsSecret } from
 import { resolveMcpEnv, sealAdapterHeaders, sealMcpServers, storedMcpEnvFor } from "../services/secretFields.js";
 import { checkComfyWorkflow, normalizeComfySettings } from "../services/comfyui.js";
 import { normalizeCharacterEngineSettings } from "../../src/shared/characterEngineSettings.js";
+import { invalidateEngineWork } from "../modules/characterEngine/lifecycle.js";
+import { baselineUnanalyzedHistory } from "../modules/characterEngine/repository.js";
 
 const router = Router();
 
@@ -572,6 +574,11 @@ router.patch("/", (req, res) => {
       (patchData as { customEndpointAdapters?: unknown }).customEndpointAdapters ?? current.customEndpointAdapters
     ), current.customEndpointAdapters)
   };
+  if (JSON.stringify(current.characterEngine) !== JSON.stringify(updated.characterEngine)
+    || ["characterStateProviderId", "characterStateModel", "compressProviderId", "compressModel", "ragProviderId", "ragModel", "activeModel", "activeProviderId", "fullLocalMode"].some((key) => current[key as keyof typeof current] !== updated[key as keyof typeof updated])) {
+    invalidateEngineWork();
+  }
+  if (!current.characterEngine.enabled && updated.characterEngine.enabled) baselineUnanalyzedHistory();
   db.prepare("UPDATE settings SET payload = ? WHERE id = 1").run(JSON.stringify(updated));
   res.json(maskSettingsSecrets(updated));
 });

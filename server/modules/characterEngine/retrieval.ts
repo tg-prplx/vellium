@@ -1,8 +1,9 @@
 import type { CeMemory, CeRetrievalWeights } from "../../../src/shared/types/characterEngine.js";
 import { ftsQuery } from "../../services/rag.js";
 import { cosine, embedQuery, ensureVectors, type MemoryVector } from "./embeddings.js";
-import { contentHash, lexicalMemoryCandidates, listVisibleMemories, type Scope } from "./repository.js";
-import { coverage, jaccard, normalizeEntity, tokenSet } from "./text.js";
+import { contentHash, lexicalMemoryCandidates, retrievalMemoryCandidates, type Scope } from "./repository.js";
+import { assertCurrent } from "./model.js";
+import { coverage, isNearDuplicate, jaccard, normalizeEntity, tokenSet } from "./text.js";
 
 /*
  * Hybrid memory retrieval. Each feature is normalized to 0..1 and combined
@@ -11,7 +12,7 @@ import { coverage, jaccard, normalizeEntity, tokenSet } from "./text.js";
  * old memories stay retrievable; pinned and unresolved memories get boosts.
  */
 
-const MAX_SCORED = 3000;
+const MAX_SCORED = 256;
 
 export interface ScoredMemory {
   memory: CeMemory;
@@ -54,21 +55,19 @@ export function scoreMemories(memories: CeMemory[], input: ScoreInput): ScoredMe
   const query = tokenSet(input.queryText);
   const scene = new Set(input.sceneEntities.map(normalizeEntity).filter(Boolean));
   const sceneTokens = tokenSet(input.sceneLabel || "");
-  const bestRank = Math.min(-1e-6, ...[...(input.lexicalRanks?.values() ?? [])]);
-  const useSemantic = Boolean(input.semantic && input.semantic.size > 0);
-  const weights: Record<string, number> = { ...input.weights };
-  if (!useSemantic) {
-    weights.lexical += weights.semantic * 0.6;
-    weights.semantic = 0;
-  }
+  const ranks = [...(input.lexicalRanks?.values() ?? [])].filter((rank) => Number.isFinite(rank) && rank < 0);
+  const bestRank = ranks.length ? Math.min(...ranks) : -1;
+  const useSemantic = Boolean(input.semantic && [...input.semantic.values()].some(Number.isFinite));
+  const weights = Object.fromEntries(Object.entries(input.weights).map(([key, weight]) => [key, Number.isFinite(weight) ? Math.max(0, weight) : 0]));
+  if (!useSemantic) weights.semantic = 0;
   const weightSum = Object.values(weights).reduce((sum, value) => sum + value, 0) || 1;
-  const halfLife = Math.max(1, input.recencyHalfLife);
+  const halfLife = Number.isFinite(input.recencyHalfLife) ? Math.max(1, input.recencyHalfLife) : 1;
 
   return memories.map((memory) => {
     const words = tokenSet(memory.content + " " + memory.tags.join(" "));
     const rank = input.lexicalRanks?.get(memory.id);
-    const bm25 = rank === undefined ? 0 : clamp01(rank / bestRank);
-    const overlap = coverage(query, words);
+    const bm25 = rank === undefined || !Number.isFinite(rank) || rank >= 0 ? 0 : clamp01(rank / bestRank);
+    const overlap = coverage(words, query);
     const rawCos = input.semantic?.get(memory.id);
     const features: Record<string, number> = {
       semantic: rawCos === undefined ? 0 : clamp01((rawCos - 0.15) / 0.65),
@@ -83,7 +82,7 @@ export function scoreMemories(memories: CeMemory[], input: ScoreInput): ScoredMe
     let score = 0;
     for (const [key, value] of Object.entries(features)) score += (weights[key] ?? 0) * value;
     score /= weightSum;
-    if (memory.pinned) score += 0.3;
+    if (memory.pinned) score = 0.3 + score * 0.7;
     if (memory.status === "contested") score *= 0.85;
     const reasons: string[] = [];
     if (memory.pinned) reasons.push("pinned");
@@ -95,7 +94,7 @@ export function scoreMemories(memories: CeMemory[], input: ScoreInput): ScoredMe
     if (features.entity >= 0.5) reasons.push("entity");
     if (features.unresolved) reasons.push("unresolved");
     return { memory, score, features, reasons };
-  }).sort((a, b) => b.score - a.score);
+  }).sort((a, b) => b.score - a.score || Number(b.memory.pinned) - Number(a.memory.pinned) || a.memory.id.localeCompare(b.memory.id));
 }
 
 export interface SelectOptions {
@@ -107,9 +106,9 @@ export interface SelectOptions {
 export function selectMemories(scored: ScoredMemory[], options: SelectOptions): { selected: ScoredMemory[]; skipped: Array<{ memoryId: string; reason: string }> } {
   const selected: ScoredMemory[] = [];
   const skipped: Array<{ memoryId: string; reason: string }> = [];
-  const selectedTokens: Array<Set<string>> = [];
+  const topK = Number.isFinite(options.topK) ? Math.max(0, Math.min(40, Math.floor(options.topK))) : 0;
   for (const item of scored) {
-    if (selected.length >= options.topK) break;
+    if (selected.length >= topK) break;
     const { memory, features } = item;
     const relevance = Math.max(features.semantic, features.lexical, features.entity, features.scene);
     const distilled = memory.type === "reflective" || memory.type === "semantic" || memory.origin === "consolidation";
@@ -121,13 +120,13 @@ export function selectMemories(scored: ScoredMemory[], options: SelectOptions): 
       skipped.push({ memoryId: memory.id, reason: "low_relevance" });
       continue;
     }
-    const words = tokenSet(memory.content);
-    if (selectedTokens.some((other) => jaccard(other, words) > 0.6)) {
+    if (selected.some((other) => !memory.contradicts.includes(other.memory.id) && !other.memory.contradicts.includes(memory.id)
+      && memory.status !== "contested" && other.memory.status !== "contested"
+      && isNearDuplicate(other.memory.content, memory.content))) {
       skipped.push({ memoryId: memory.id, reason: "near_duplicate" });
       continue;
     }
     selected.push(item);
-    selectedTokens.push(words);
   }
   return { selected, skipped: skipped.slice(0, 40) };
 }
@@ -137,36 +136,43 @@ export interface RetrieveInput extends Omit<ScoreInput, "lexicalRanks" | "semant
   settings: Record<string, unknown>;
   topK: number;
   promptMessageIds: Set<string>;
+  signal?: AbortSignal;
+  isCurrent?: () => boolean;
 }
 
 export async function retrieveMemories(input: RetrieveInput) {
+  assertCurrent(input);
   const timings: Record<string, number> = {};
+  const work = { signal: input.signal, isCurrent: input.isCurrent, metrics: timings };
   let started = Date.now();
-  const all = listVisibleMemories(input.scope)
-    .sort((a, b) => (Number(b.pinned) - Number(a.pinned)) || (b.importance + b.position / Math.max(1, input.tailPosition) * 0.3) - (a.importance + a.position / Math.max(1, input.tailPosition) * 0.3))
-    .slice(0, MAX_SCORED);
   const lexicalRanks = new Map(lexicalMemoryCandidates(input.scope, ftsQuery(input.queryText), 120).map((row) => [row.id, row.rank]));
+  const all = retrievalMemoryCandidates(input.scope, [...lexicalRanks.keys()], MAX_SCORED);
   timings.lexicalMs = Date.now() - started;
 
   const semantic = new Map<string, number>();
   let semanticAvailable = false;
-  if (all.length > 0) {
+  if (all.length > 0 && input.weights.semantic > 0) {
     started = Date.now();
     try {
-      const query = await embedQuery(input.queryText, input.settings);
+      const query = await embedQuery(input.queryText, input.settings, work);
+      assertCurrent(input);
       if (query) {
-        const vectors = await ensureVectors(all.map((memory) => ({ hash: contentHash(memory.content), text: memory.content })), input.settings);
+        const vectors = await ensureVectors(all.map((memory) => ({ hash: contentHash(memory.content), text: memory.content })), input.settings, { ...work, dimension: query.vector.length, maxNew: 24 });
+        assertCurrent(input);
         for (const memory of all) {
           const vector: MemoryVector | undefined = vectors.get(contentHash(memory.content));
           if (vector) semantic.set(memory.id, cosine(query, vector));
         }
         semanticAvailable = semantic.size > 0;
       }
-    } catch {
+    } catch (error) {
+      assertCurrent(input);
+      if (error instanceof DOMException && error.name === "AbortError") throw error;
       // Semantic search is optional; lexical/entity/importance still rank memories.
     }
     timings.semanticMs = Date.now() - started;
   }
+  assertCurrent(input);
   started = Date.now();
   const scored = scoreMemories(all, { ...input, lexicalRanks, semantic });
   const { selected, skipped } = selectMemories(scored, { topK: input.topK, promptMessageIds: input.promptMessageIds });

@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api } from "../../../shared/api";
 import { useI18n } from "../../../shared/i18n";
-import { CE_SUBSYSTEMS, CE_TRAITS, type CeCharacterProfile, type CeSessionOverview, type CeSubsystem, type CeSubsystemFlags, type CeTrait } from "../../../shared/types/characterEngine";
-import { errorText, percent, tk } from "../labels";
+import { CE_CORE_DIMENSIONS, CE_EMOTIONS, CE_SUBSYSTEMS, CE_TRAITS, type CeCharacterProfile, type CeSessionOverview, type CeSubsystem, type CeSubsystemFlags, type CeTrait } from "../../../shared/types/characterEngine";
+import { emotionRange, errorText, percent, tk } from "../labels";
 import type { CeTabProps } from "./tabProps";
 
 type Override = "" | "on" | "off";
@@ -37,21 +37,31 @@ export function CharacterSettingsTab({ chatId, branchId, characterId, data, busy
 }) {
   const { t } = useI18n();
   const [profile, setProfile] = useState<CeCharacterProfile>(data.profile);
+  const [valuesText, setValuesText] = useState(data.profile.values.join(", "));
+  const savedProfile = useRef(JSON.stringify(data.profile));
   const [saving, setSaving] = useState(false);
   const [working, setWorking] = useState<string | null>(null);
   const [confirm, setConfirm] = useState<string | null>(null);
   const [notice, setNotice] = useState("");
-  useEffect(() => { setProfile(data.profile); }, [data.profile]);
+  useEffect(() => {
+    const serialized = JSON.stringify(data.profile);
+    if (serialized !== savedProfile.current) {
+      savedProfile.current = serialized;
+      setProfile(data.profile);
+      setValuesText(data.profile.values.join(", "));
+    }
+  }, [data.profile]);
 
-  const dirty = JSON.stringify(profile) !== JSON.stringify(data.profile);
+  const dirty = JSON.stringify(profile) !== JSON.stringify(data.profile) || valuesText !== data.profile.values.join(", ");
   const session = overview.session;
   const absent = session.absentCharacterIds.includes(characterId);
 
   async function saveProfile() {
+    if (saving || busy || working) return;
     setSaving(true);
     try {
       const { characterId: _id, updatedAt: _at, ...patch } = profile;
-      await api.cePatchProfile(characterId, patch);
+      await api.cePatchProfile(characterId, { ...patch, values: valuesText.split(",").map((item) => item.trim()).filter(Boolean).slice(0, 12) });
       await reload();
       await onRefreshOverview();
     } catch (err) {
@@ -62,11 +72,15 @@ export function CharacterSettingsTab({ chatId, branchId, characterId, data, busy
   }
 
   async function patchSession(patch: Parameters<typeof api.cePatchSession>[2]) {
+    if (saving || busy || working) return;
+    setSaving(true);
     try {
       onOverviewChange(await api.cePatchSession(chatId, branchId, patch));
       await reload();
     } catch (err) {
       onError(errorText(err));
+    } finally {
+      setSaving(false);
     }
   }
 
@@ -97,7 +111,7 @@ export function CharacterSettingsTab({ chatId, branchId, characterId, data, busy
   );
 
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
+    <fieldset disabled={busy || saving || Boolean(working)} className="grid gap-5 lg:grid-cols-2 disabled:opacity-70">
       <section className="space-y-3 rounded-lg border border-border-subtle bg-bg-primary p-3">
         <div>
           <h4 className="text-xs font-semibold text-text-primary">{t("ce.profileTitle")}</h4>
@@ -136,14 +150,31 @@ export function CharacterSettingsTab({ chatId, branchId, characterId, data, busy
           <Slider label={t("ce.thinSkin")} hint={t("ce.thinSkinHint")} value={profile.thinSkin} onChange={(value) => setProfile({ ...profile, thinSkin: value })} />
           <label className="block text-[11px] text-text-secondary">
             {t("ce.values")}
-            <input value={profile.values.join(", ")} placeholder={t("ce.valuesPlaceholder")} aria-label={t("ce.values")}
-              onChange={(event) => setProfile({ ...profile, values: event.target.value.split(",").map((item) => item.trim()).filter(Boolean).slice(0, 12) })}
+            <input value={valuesText} placeholder={t("ce.valuesPlaceholder")} aria-label={t("ce.values")}
+              onChange={(event) => setValuesText(event.target.value)}
               className="ui-field mt-1 w-full px-2 py-1 text-xs" />
           </label>
+          <details className="space-y-2">
+            <summary className="cursor-pointer text-xs text-text-secondary">{t("ce.emotionProfile")}</summary>
+            <div className="grid grid-cols-[1fr_5rem_5rem] gap-2 text-[10px] text-text-tertiary">
+              <span>{t("ce.emotions")}</span><span>{t("ce.baseline")}</span><span>{t("ce.sensitivity")}</span>
+              {[...CE_CORE_DIMENSIONS, ...CE_EMOTIONS].map((key) => {
+                const [min, max] = emotionRange(key);
+                return <div key={key} className="contents">
+                  <span>{t(tk(`ce.emotion.${key}`))}</span>
+                  <input type="number" min={min} max={max} step={0.05} aria-label={`${t(tk(`ce.emotion.${key}`))} · ${t("ce.baseline")}`} value={profile.baseline[key] ?? data.state.emotions.baseline[key]}
+                    onChange={(event) => { if (event.target.value) setProfile({ ...profile, baseline: { ...profile.baseline, [key]: Number(event.target.value) } }); }} className="ui-field w-full px-1 py-0.5" />
+                  <input type="number" min={0.2} max={2.5} step={0.05} aria-label={`${t(tk(`ce.emotion.${key}`))} · ${t("ce.sensitivity")}`} value={profile.sensitivity[key] ?? 1}
+                    onChange={(event) => { if (event.target.value) setProfile({ ...profile, sensitivity: { ...profile.sensitivity, [key]: Number(event.target.value) } }); }} className="ui-field w-full px-1 py-0.5" />
+                </div>;
+              })}
+            </div>
+            <button type="button" className="text-[11px] text-text-secondary hover:text-text-primary" onClick={() => setProfile({ ...profile, baseline: {}, sensitivity: {} })}>{t("ce.resetEmotionProfile")}</button>
+          </details>
         </div>
         <div className="flex justify-end gap-2">
-          <button type="button" className="vellium-button vellium-button-ghost" disabled={!dirty || saving} onClick={() => setProfile(data.profile)}>{t("chat.cancel")}</button>
-          <button type="button" className="vellium-button vellium-button-primary" disabled={!dirty || saving} onClick={() => { void saveProfile(); }}>{t("ce.saveProfile")}</button>
+          <button type="button" className="vellium-button vellium-button-ghost" disabled={!dirty || saving} onClick={() => { setProfile(data.profile); setValuesText(data.profile.values.join(", ")); }}>{t("chat.cancel")}</button>
+          <button type="button" className="vellium-button vellium-button-primary" disabled={!dirty || saving} onClick={() => { void saveProfile(); }}>{t(saving ? "ce.saving" : "ce.saveProfile")}</button>
         </div>
       </section>
 
@@ -222,6 +253,6 @@ export function CharacterSettingsTab({ chatId, branchId, characterId, data, busy
           </div>
         </section>
       </div>
-    </div>
+    </fieldset>
   );
 }

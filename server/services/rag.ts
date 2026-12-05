@@ -173,7 +173,7 @@ function normalizeEmbeddingRow(input: unknown): number[] | null {
   return out.length > 0 ? out : null;
 }
 
-export async function requestEmbeddings(provider: ProviderRow, model: string, input: string[]): Promise<number[][]> {
+export async function requestEmbeddings(provider: ProviderRow, model: string, input: string[], signal?: AbortSignal): Promise<number[][]> {
   if (!input.length) return [];
   const baseUrl = normalizeBaseUrl(provider.base_url);
   const apiKey = String(provider.api_key_cipher || "").trim();
@@ -185,6 +185,7 @@ export async function requestEmbeddings(provider: ProviderRow, model: string, in
   }
   const response = await fetch(`${baseUrl}/embeddings`, {
     method: "POST",
+    signal,
     headers,
     body: JSON.stringify({
       model,
@@ -211,12 +212,13 @@ export async function requestEmbeddings(provider: ProviderRow, model: string, in
   return valid;
 }
 
-export async function embedTexts(provider: ProviderRow, model: string, input: string[]): Promise<number[][]> {
+export async function embedTexts(provider: ProviderRow, model: string, input: string[], signal?: AbortSignal): Promise<number[][]> {
   const batchSize = 24;
   const out: number[][] = [];
   for (let i = 0; i < input.length; i += batchSize) {
+    signal?.throwIfAborted();
     const batch = input.slice(i, i + batchSize);
-    const embedded = await requestEmbeddings(provider, model, batch);
+    const embedded = await requestEmbeddings(provider, model, batch, signal);
     out.push(...embedded);
   }
   return out;

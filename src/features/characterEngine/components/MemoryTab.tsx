@@ -10,7 +10,7 @@ const PAGE = 40;
 const STATUSES: Array<CeMemoryQuery["status"]> = ["", "contested", "archived", "consolidated", "all"];
 
 /** Memory inspector: search, filters, inline edit, pin, archive/restore, delete and manual add. */
-export function MemoryTab({ chatId, branchId, characterId, busy, onError }: CeTabProps) {
+export function MemoryTab({ chatId, branchId, characterId, data, busy, onError }: CeTabProps) {
   const { t } = useI18n();
   const [q, setQ] = useState("");
   const [type, setType] = useState<CeMemoryType | "">("");
@@ -42,17 +42,19 @@ export function MemoryTab({ chatId, branchId, characterId, busy, onError }: CeTa
 
   useEffect(() => {
     const timer = window.setTimeout(() => { void load(0); }, q ? 250 : 0);
-    return () => window.clearTimeout(timer);
-  }, [load, q]);
+    return () => { window.clearTimeout(timer); ++requestRef.current; };
+  }, [load, q, data]);
 
   async function mutate(id: string, action: () => Promise<unknown>) {
-    if (pending) return;
+    if (pending) return false;
     setPending(id);
     try {
       await action();
       await load(0);
+      return true;
     } catch (err) {
       onError(errorText(err));
+      return false;
     } finally {
       setPending(null);
     }
@@ -61,7 +63,7 @@ export function MemoryTab({ chatId, branchId, characterId, busy, onError }: CeTa
   const patch = (memory: CeMemory, body: Partial<CeMemory>) => mutate(memory.id, () => api.cePatchMemory(memory.id, body));
 
   return (
-    <div className="space-y-3">
+    <fieldset disabled={busy || Boolean(pending)} className="space-y-3">
       <div className="flex flex-wrap items-center gap-2">
         <SearchField value={q} onChange={setQ} placeholder={t("ce.searchMemories")} clearLabel={t("chat.cancel")} className="min-w-[200px] flex-1"
           trailing={<span className="text-[10px] text-text-tertiary">{total}</span>} />
@@ -114,7 +116,7 @@ export function MemoryTab({ chatId, branchId, characterId, busy, onError }: CeTa
                 <div className="flex justify-end gap-2">
                   <button type="button" className="vellium-button vellium-button-ghost" onClick={() => setEditing(null)}>{t("chat.cancel")}</button>
                   <button type="button" className="vellium-button vellium-button-primary" disabled={!editing.content.trim() || pending === memory.id}
-                    onClick={() => { void patch(memory, { content: editing.content }).then(() => setEditing(null)); }}>{t("chat.save")}</button>
+                    onClick={() => { void patch(memory, { content: editing.content }).then((saved) => { if (saved) setEditing(null); }); }}>{t("chat.save")}</button>
                 </div>
               </div>
             ) : (
@@ -158,6 +160,6 @@ export function MemoryTab({ chatId, branchId, characterId, busy, onError }: CeTa
         </div>
       )}
       {loading && <p className="text-center text-[11px] text-text-tertiary" role="status">{t("ce.loading")}</p>}
-    </div>
+    </fieldset>
   );
 }
