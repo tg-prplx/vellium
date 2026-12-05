@@ -8,6 +8,7 @@ import { buildOpenAiSamplingPayload, buildKoboldSamplerConfig, normalizeApiParam
 import { buildKoboldGenerateBody, extractKoboldGeneratedText, normalizeProviderType, requestKoboldGenerate } from "../services/providerApi.js";
 import { completeCustomAdapter } from "../services/customProviderAdapters.js";
 import { getProviderRow } from "../services/providerStore.js";
+import { deleteEngineRowsForCharacter } from "../modules/characterEngine/repository.js";
 
 const router = Router();
 
@@ -787,6 +788,7 @@ router.delete("/:id", (req, res) => {
   const inochi = db.prepare("SELECT asset_id FROM inochi2d_avatars WHERE character_id = ?")
     .get(req.params.id) as { asset_id: string } | undefined;
   db.prepare("DELETE FROM characters WHERE id = ?").run(req.params.id);
+  deleteEngineRowsForCharacter(req.params.id);
   if (inochi?.asset_id) {
     try {
       rmSync(join(INOCHI_MODELS_DIR, inochi.asset_id), { recursive: true, force: true });

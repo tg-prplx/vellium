@@ -351,6 +351,155 @@ const SCHEMA_SQL = `
     FOREIGN KEY (run_id) REFERENCES agent_runs(id) ON DELETE CASCADE,
     FOREIGN KEY (parent_event_id) REFERENCES agent_events(id) ON DELETE SET NULL
   );
+  CREATE TABLE IF NOT EXISTS ce_profiles (
+    character_id TEXT PRIMARY KEY,
+    config_json TEXT NOT NULL DEFAULT '{}',
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS ce_sessions (
+    chat_id TEXT PRIMARY KEY,
+    config_json TEXT NOT NULL DEFAULT '{}',
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS ce_memories (
+    id TEXT PRIMARY KEY,
+    chat_id TEXT NOT NULL,
+    branch_id TEXT NOT NULL,
+    character_id TEXT NOT NULL,
+    type TEXT NOT NULL,
+    content TEXT NOT NULL,
+    content_hash TEXT NOT NULL,
+    importance REAL NOT NULL DEFAULT 0.5,
+    emotional_impact REAL NOT NULL DEFAULT 0,
+    confidence REAL NOT NULL DEFAULT 0.9,
+    entities_json TEXT NOT NULL DEFAULT '[]',
+    tags_json TEXT NOT NULL DEFAULT '[]',
+    source_message_ids_json TEXT NOT NULL DEFAULT '[]',
+    source_memory_ids_json TEXT NOT NULL DEFAULT '[]',
+    contradicts_json TEXT NOT NULL DEFAULT '[]',
+    anchor_message_id TEXT,
+    position INTEGER NOT NULL DEFAULT 0,
+    scene_label TEXT NOT NULL DEFAULT '',
+    origin TEXT NOT NULL DEFAULT 'analysis',
+    status TEXT NOT NULL DEFAULT 'active',
+    pinned INTEGER NOT NULL DEFAULT 0,
+    resolved INTEGER NOT NULL DEFAULT 0,
+    consolidated_into TEXT,
+    recall_count INTEGER NOT NULL DEFAULT 0,
+    last_recalled_at TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS ce_embeddings (
+    content_hash TEXT NOT NULL,
+    model_key TEXT NOT NULL,
+    dim INTEGER NOT NULL,
+    vector_blob BLOB NOT NULL,
+    norm REAL NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (content_hash, model_key)
+  );
+
+  CREATE TABLE IF NOT EXISTS ce_events (
+    seq INTEGER PRIMARY KEY AUTOINCREMENT,
+    id TEXT NOT NULL UNIQUE,
+    chat_id TEXT NOT NULL,
+    branch_id TEXT NOT NULL,
+    character_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    target TEXT NOT NULL DEFAULT '',
+    payload_json TEXT NOT NULL DEFAULT '{}',
+    reason TEXT NOT NULL DEFAULT '',
+    importance REAL NOT NULL DEFAULT 0,
+    anchor_message_id TEXT,
+    position INTEGER NOT NULL DEFAULT 0,
+    idempotency_key TEXT NOT NULL UNIQUE,
+    reverted INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS ce_beliefs (
+    id TEXT PRIMARY KEY,
+    chat_id TEXT NOT NULL,
+    branch_id TEXT NOT NULL,
+    character_id TEXT NOT NULL,
+    subject TEXT NOT NULL DEFAULT '',
+    statement TEXT NOT NULL,
+    kind TEXT NOT NULL DEFAULT 'observed',
+    confidence REAL NOT NULL DEFAULT 0.7,
+    source TEXT NOT NULL DEFAULT '',
+    entities_json TEXT NOT NULL DEFAULT '[]',
+    truth TEXT NOT NULL DEFAULT 'unknown',
+    status TEXT NOT NULL DEFAULT 'active',
+    anchor_message_id TEXT,
+    position INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS ce_goals (
+    id TEXT PRIMARY KEY,
+    chat_id TEXT NOT NULL,
+    branch_id TEXT NOT NULL,
+    character_id TEXT NOT NULL,
+    title TEXT NOT NULL,
+    description TEXT NOT NULL DEFAULT '',
+    kind TEXT NOT NULL DEFAULT 'intention',
+    horizon TEXT NOT NULL DEFAULT 'short',
+    priority REAL NOT NULL DEFAULT 0.5,
+    status TEXT NOT NULL DEFAULT 'active',
+    completion_criteria TEXT NOT NULL DEFAULT '',
+    anchor_message_id TEXT,
+    position INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS ce_snapshots (
+    chat_id TEXT NOT NULL,
+    branch_id TEXT NOT NULL,
+    character_id TEXT NOT NULL,
+    position INTEGER NOT NULL,
+    fingerprint TEXT NOT NULL,
+    state_json TEXT NOT NULL,
+    version INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (chat_id, branch_id, character_id)
+  );
+
+  CREATE TABLE IF NOT EXISTS ce_analysis_log (
+    message_id TEXT PRIMARY KEY,
+    chat_id TEXT NOT NULL,
+    branch_id TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'done',
+    attempts INTEGER NOT NULL DEFAULT 0,
+    content_hash TEXT NOT NULL DEFAULT '',
+    reflected INTEGER NOT NULL DEFAULT 0,
+    updated_at TEXT NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS ce_runs (
+    id TEXT PRIMARY KEY,
+    chat_id TEXT NOT NULL,
+    branch_id TEXT NOT NULL,
+    kind TEXT NOT NULL,
+    status TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '',
+    stages_json TEXT NOT NULL DEFAULT '{}',
+    started_at TEXT NOT NULL,
+    duration_ms INTEGER
+  );
+
+  CREATE TABLE IF NOT EXISTS ce_retrievals (
+    message_id TEXT PRIMARY KEY,
+    chat_id TEXT NOT NULL,
+    branch_id TEXT NOT NULL,
+    payload_json TEXT NOT NULL,
+    created_at TEXT NOT NULL
+  );
 `;
 
 export function applySchema(db: Database.Database) {
@@ -371,5 +520,23 @@ export function applySchemaIndexes(db: Database.Database) {
     db.exec("CREATE VIRTUAL TABLE IF NOT EXISTS rag_chunk_fts USING fts5(chunk_id UNINDEXED, content, tokenize='unicode61')");
   } catch {
     // Keep startup resilient if a platform SQLite build lacks FTS5.
+  }
+  try {
+    db.exec("CREATE INDEX IF NOT EXISTS idx_ce_memories_scope ON ce_memories(chat_id, branch_id, character_id, status)");
+    db.exec("CREATE INDEX IF NOT EXISTS idx_ce_memories_anchor ON ce_memories(anchor_message_id)");
+    db.exec("CREATE INDEX IF NOT EXISTS idx_ce_events_scope ON ce_events(chat_id, branch_id, character_id, kind)");
+    db.exec("CREATE INDEX IF NOT EXISTS idx_ce_events_anchor ON ce_events(anchor_message_id)");
+    db.exec("CREATE INDEX IF NOT EXISTS idx_ce_beliefs_scope ON ce_beliefs(chat_id, branch_id, character_id)");
+    db.exec("CREATE INDEX IF NOT EXISTS idx_ce_goals_scope ON ce_goals(chat_id, branch_id, character_id)");
+    db.exec("CREATE INDEX IF NOT EXISTS idx_ce_analysis_branch ON ce_analysis_log(chat_id, branch_id, status)");
+    db.exec("CREATE INDEX IF NOT EXISTS idx_ce_runs_chat ON ce_runs(chat_id, started_at)");
+    db.exec("CREATE INDEX IF NOT EXISTS idx_ce_retrievals_chat ON ce_retrievals(chat_id, branch_id, created_at)");
+  } catch {
+    // Character engine indexes are a performance aid only.
+  }
+  try {
+    db.exec("CREATE VIRTUAL TABLE IF NOT EXISTS ce_memory_fts USING fts5(memory_id UNINDEXED, content, tokenize='unicode61')");
+  } catch {
+    // Without FTS5 memory retrieval falls back to LIKE + vectors.
   }
 }

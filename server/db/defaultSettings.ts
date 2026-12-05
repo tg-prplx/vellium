@@ -1,5 +1,6 @@
 import { DEFAULT_PROMPT_BLOCKS } from "../domain/rpEngine.js";
 import { DEFAULT_COMFY_URL, type ComfyWorkflowPreset } from "../../src/shared/types/comfy.js";
+import { DEFAULT_CHARACTER_ENGINE_SETTINGS } from "../../src/shared/characterEngineSettings.js";
 
 export const LEGACY_DEFAULT_SYSTEM_PROMPT = "You are an immersive RP assistant. Keep continuity and character consistency. Stay in character at all times.";
 
@@ -105,6 +106,9 @@ export const DEFAULT_SETTINGS = {
   sttLanguage: "",
   compressProviderId: null,
   compressModel: null,
+  characterStateProviderId: null as string | null,
+  characterStateModel: null as string | null,
+  characterEngine: DEFAULT_CHARACTER_ENGINE_SETTINGS,
   endpointDiscoveryTimeoutSeconds: 30,
   speechTranscriptionTimeoutSeconds: 180,
   translationTimeoutSeconds: 120,

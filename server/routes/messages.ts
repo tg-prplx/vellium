@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { db, roughTokenCount } from "../db.js";
-import { getTimeline, type MessageRow } from "../modules/chat/routeHelpers.js";
+import { getSettings, getTimeline, type MessageRow } from "../modules/chat/routeHelpers.js";
+import { onMessageDeleted, onMessageEdited } from "../modules/characterEngine/pipeline.js";
 
 const router = Router();
 
@@ -28,6 +29,8 @@ router.patch("/:id", (req, res) => {
   db.prepare(
     "UPDATE messages SET content = ?, token_count = ?, token_count_source = 'estimate', generation_stats = NULL, generation_started_at = NULL, generation_completed_at = NULL, generation_duration_ms = NULL WHERE id = ? AND chat_id = ? AND branch_id = ? AND deleted = 0"
   ).run(content, roughTokenCount(content), row.id, row.chat_id, row.branch_id);
+  // Character state derived from the old wording is no longer true for this branch.
+  if (content !== row.content) onMessageEdited(row.chat_id, row.branch_id, row.id, getSettings() as Record<string, unknown>);
 
   res.json({ ok: true, timeline: getTimeline(row.chat_id, row.branch_id) });
 });
@@ -53,6 +56,7 @@ router.delete("/:id", (req, res) => {
     normalizeSortOrder(row.chat_id, row.branch_id);
   });
   deleteMessage();
+  onMessageDeleted(row.chat_id, row.branch_id, row.id);
 
   res.json({ ok: true, timeline: getTimeline(row.chat_id, row.branch_id) });
 });

@@ -23,7 +23,7 @@ export interface ChatContextConfig {
   summary?: string;
 }
 
-export type ContextSource = "instructions" | "character" | "persona" | "scene" | "lore" | "rag" | "summary" | "authorNote" | "history" | "attachments" | "reasoning" | "formatting";
+export type ContextSource = "instructions" | "character" | "persona" | "scene" | "lore" | "rag" | "summary" | "authorNote" | "history" | "attachments" | "reasoning" | "characterState" | "formatting";
 
 export interface ContextSection {
   source: ContextSource;

@@ -14,11 +14,16 @@ import { resolveContextBudget } from "./contextBudget.js";
 import { DEFAULT_PURE_CHAT_SYSTEM_PROMPT } from "../../db/defaultSettings.js";
 import { accountContext } from "./contextAccounting.js";
 import { prepareOpenAiCompatibleMessages } from "./providerMessages.js";
+import { prepareCharacterContext } from "../characterEngine/pipeline.js";
+import type { CeRetrievalTrace } from "../../../src/shared/types/characterEngine.js";
 
 export interface BuildChatContextParams {
   chatId: string; branchId: string; overrideCharacterName?: string; isAutoConvo?: boolean;
   userPersona?: UserPersonaPayload; runtimeSystemPrompt?: string; liveAvatar?: LiveAvatarControlCapabilities;
   draft?: { content: string; attachments?: MessageAttachmentPayload[] };
+  /** Previews never bump recall counters or run provisional analysis. */
+  purpose?: "generate" | "preview";
+  signal?: AbortSignal;
 }
 
 function appendPersonaInstruction(base: string, userName: string, personaInstruction: string): string {
@@ -122,6 +127,29 @@ export async function buildChatContext(params: BuildChatContextParams) {
     ragAppendix = "";
   }
 
+  // Advanced Character Engine: returns null without any work when disabled.
+  let characterAppendix = "";
+  let characterTrace: CeRetrievalTrace | null = null;
+  if (!pureChatMode) {
+    try {
+      const lastAssistant = [...promptTimeline].reverse().find((item) => item.role === "assistant")?.content || "";
+      const prepared = await prepareCharacterContext({
+        chatId: params.chatId, branchId: params.branchId, settings: settings as Record<string, unknown>,
+        speakerName: characterCards.length > 1 ? params.overrideCharacterName || currentCharCard?.name : undefined,
+        userName: resolvedUserName, promptMessageIds: promptTimeline.map((item) => item.id),
+        queryText: `${latestUserPrompt.slice(-1500)}\n${lastAssistant.slice(-600)}`, latestUserText: params.draft?.content ?? latestUserPrompt,
+        purpose: params.purpose ?? (params.draft ? "preview" : "generate"), signal: params.signal
+      });
+      if (prepared) {
+        characterTrace = prepared.trace;
+        characterAppendix = prepared.text ? `\n\n${prepared.text}` : "";
+      }
+    } catch {
+      // The character engine is optional: generation continues without it.
+    }
+  }
+  const knowledgeAppendix = `${ragAppendix}${characterAppendix}`;
+
   const selectedLorebookIds = resolveLorebookIds(chat);
   const compose = (selected: typeof promptTimeline) => {
     const hints: Array<{ source: ContextSource; text: string }> = [];
@@ -129,6 +157,7 @@ export async function buildChatContext(params: BuildChatContextParams) {
     if (personaInstruction) onSection("persona", `[User Persona]\nName: ${resolvedUserName}\n${personaInstruction}`);
     onSection("instructions", runtimeSystemPrompt);
     onSection("rag", ragAppendix.trim());
+    onSection("characterState", characterAppendix.trim());
     if (contextSummary) onSection("summary", `[Previous context summary]\nUse this as soft memory. Prefer recent visible messages when conflicts appear.\n${contextSummary}`);
     if (!pureChatMode && !lightRpMode && authorNote && selected.length) onSection("authorNote", `[Author's Note: ${replacePromptPlaceholders(authorNote, currentCharCard?.name, resolvedUserName)}]`);
     if (currentCharCard?.postHistoryInstructions) onSection("instructions", `[Post-History Instructions]\n${replacePromptPlaceholders(currentCharCard.postHistoryInstructions, currentCharCard.name, resolvedUserName).trim()}`);
@@ -179,7 +208,7 @@ export async function buildChatContext(params: BuildChatContextParams) {
         characterCards,
         currentCharacterName: params.overrideCharacterName || promptCharacterCard?.name,
         userName: resolvedUserName,
-        ragAppendix,
+        ragAppendix: knowledgeAppendix,
         isAutoConvo: params.isAutoConvo,
         strictGrounding,
         onSection
@@ -215,7 +244,7 @@ export async function buildChatContext(params: BuildChatContextParams) {
         responseLanguage: settings.responseLanguage,
         sceneState,
         authorNote,
-        ragAppendix,
+        ragAppendix: knowledgeAppendix,
         isAutoConvo: params.isAutoConvo,
         strictGrounding,
         onSection
@@ -268,8 +297,8 @@ export async function buildChatContext(params: BuildChatContextParams) {
         if (params.isAutoConvo) {
           systemPrompt += "\n\n[IMPORTANT: This is an autonomous conversation between characters. There is NO human user participating. Do NOT wait for user input, do NOT address the user, do NOT ask questions to the user. Act naturally and continue the roleplay conversation with the other character(s). Advance the plot, respond to what the other character said, and keep the story flowing. Be proactive — take actions, express emotions, move the scene forward.]";
         }
-        if (ragAppendix) {
-          systemPrompt += ragAppendix;
+        if (knowledgeAppendix) {
+          systemPrompt += knowledgeAppendix;
         }
         apiMessages = buildMultiCharMessageArray(
           systemPrompt,
@@ -299,8 +328,8 @@ export async function buildChatContext(params: BuildChatContextParams) {
         if (runtimeSystemPrompt) {
           systemPrompt += `\n\n${runtimeSystemPrompt}`;
         }
-        if (ragAppendix) {
-          systemPrompt += ragAppendix;
+        if (knowledgeAppendix) {
+          systemPrompt += knowledgeAppendix;
         }
         apiMessages = buildMessageArray(
           systemPrompt,
@@ -336,7 +365,7 @@ export async function buildChatContext(params: BuildChatContextParams) {
   const includedIds = new Set(promptTimeline.map(item => item.id));
   const candidatePositions = new Map(candidates.map((item, index) => [item.id, index]));
   return { settings: { ...settings, rpReasoningEnabled }, providerId, modelId, samplerConfig, liveAvatar, timeline, promptTimeline,
-    ragSourcesForAssistant, apiMessages: assembled.apiMessages, messages: assembled.messages, ...assembled.accounting,
+    ragSourcesForAssistant, characterTrace, apiMessages: assembled.apiMessages, messages: assembled.messages, ...assembled.accounting,
     config, contextSummary, contextWindowBudget, reservedOutputTokens, maxMessages, includeReasoning,
     history: timeline.map(item => ({ id: item.id, role: item.role, content: item.content.slice(0, 500), tokens: item.tokenCount,
       characterName: item.characterName, included: includedIds.has(item.id),

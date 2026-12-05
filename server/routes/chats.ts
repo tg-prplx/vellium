@@ -56,6 +56,8 @@ import { readCharacterSceneDefaults } from "../modules/chat/characterSceneDefaul
 import { getChatContextBudget, previewChatContext, updateChatContext } from "../modules/chat/contextHandlers.js";
 import { suggestReplies } from "../modules/chat/replySuggestions.js";
 import { getProviderRow } from "../services/providerStore.js";
+import { initSessionForNewChat } from "../modules/characterEngine/config.js";
+import { onReplyRegenerated } from "../modules/characterEngine/pipeline.js";
 
 const router = Router();
 router.post("/:id/context/preview", previewChatContext);
@@ -112,6 +114,7 @@ router.post("/", (req, res) => {
     if (greetingToInsert) firstMessage = { content: greetingToInsert, characterName: firstChar.name };
   }
   const { lorebookId } = insertChatRecord({ id: chatId, title, primaryCharacterId, characterIds: allCharIds, lorebookIds, sceneDefaults, firstMessage, createdAt: ts });
+  initSessionForNewChat(chatId, settings as Record<string, unknown>);
 
   res.json({ id: chatId, title, characterId: primaryCharacterId, characterIds: allCharIds, lorebookId, lorebookIds, createdAt: ts });
 });
@@ -475,6 +478,8 @@ router.post("/:id/regenerate", async (req, res: Response) => {
     }
     // Keep the replaced reply so the user can switch back to it.
     stashReplyVariant(chatId, branchId, tail.id, parentMsgId);
+    // The new reply is analyzed together with its user turn; drop what the old pair produced on that turn.
+    onReplyRegenerated(chatId, branchId, parentMsgId);
   } else if (tail?.role === "user") {
     parentMsgId = tail.id;
   }

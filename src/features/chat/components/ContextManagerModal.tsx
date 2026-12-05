@@ -20,7 +20,7 @@ interface Props {
 const sourceKeys = {
   instructions: "context.instructions", character: "context.character", persona: "context.persona", scene: "context.scene",
   lore: "context.lore", rag: "context.rag", summary: "context.summary", authorNote: "context.authorNote",
-  history: "context.history", attachments: "context.attachments", reasoning: "context.reasoning", formatting: "context.formatting"
+  history: "context.history", attachments: "context.attachments", reasoning: "context.reasoning", characterState: "context.characterState", formatting: "context.formatting"
 } as const satisfies Record<ContextSource, string>;
 
 export function ContextManagerModal({ chatId, branchId, draft, attachments, userPersona, liveAvatar, busy, onClose }: Props) {

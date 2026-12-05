@@ -3,6 +3,7 @@ import { DEFAULT_PROMPT_BLOCKS, type CharacterCardData, type PromptBlock } from 
 import { normalizeApiParamPolicy } from "../../services/apiParamPolicy.js";
 import type { RagContextSource } from "../../services/rag.js";
 import { normalizeRuntimeTuningSettings } from "../../services/runtimeTuning.js";
+import { normalizeCharacterEngineSettings } from "../../../src/shared/characterEngineSettings.js";
 import { readGenerationStats } from "../../../src/shared/generationStats.js";
 import { withReplyVariants } from "./replyVariants.js";
 
@@ -162,6 +163,7 @@ export function getSettings() {
     ...DEFAULT_SETTINGS,
     ...stored,
     ...normalizeRuntimeTuningSettings(stored),
+    characterEngine: normalizeCharacterEngineSettings(stored.characterEngine),
     includeReasoningInContext: stored.includeReasoningInContext !== false,
     agentsEnabled: stored.agentsEnabled === true,
     agentWorkspaceToolsEnabled: stored.agentWorkspaceToolsEnabled !== false,

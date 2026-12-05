@@ -26,6 +26,8 @@ import {
 } from "../../../src/shared/liveAvatarControl.js";
 import type { LiveAvatarControlCapabilities } from "../../../src/shared/types/inochiAvatar.js";
 import { getProviderRow } from "../../services/providerStore.js";
+import { onAssistantTurnCommitted } from "../characterEngine/pipeline.js";
+import type { CeRetrievalTrace } from "../../../src/shared/types/characterEngine.js";
 
 export const activeAbortControllers = new Map<string, AbortController>();
 
@@ -83,9 +85,9 @@ async function persistAssistantTurn(params: {
     generationStats?: GenerationStats;
   };
   liveAvatarControls?: boolean;
-}) {
+}): Promise<string | null> {
   const content = params.liveAvatarControls ? stripLiveAvatarControlMarkup(params.content) : params.content;
-  if (!content && params.toolTraces.length === 0) return;
+  if (!content && params.toolTraces.length === 0) return null;
 
   const assistantId = newId();
   const stats = params.generationMeta.generationStats;
@@ -140,6 +142,17 @@ async function persistAssistantTurn(params: {
       nextSortOrder(params.chatId, params.branchId)
     );
   }
+  return assistantId;
+}
+
+/** The reply was accepted: hand it to the character engine (no-op when disabled). */
+function commitCharacterTurn(chatId: string, branchId: string, assistantId: string | null, settings: Record<string, unknown>, trace: CeRetrievalTrace | null) {
+  if (!assistantId) return;
+  try {
+    onAssistantTurnCommitted({ chatId, branchId, assistantMessageId: assistantId, settings, trace });
+  } catch {
+    // Character state is optional and must never fail a persisted reply.
+  }
 }
 
 export async function streamLlmResponse(params: {
@@ -153,7 +166,7 @@ export async function streamLlmResponse(params: {
   runtimeSystemPrompt?: string;
   liveAvatar?: LiveAvatarControlCapabilities;
 }) {
-  const { settings, providerId, modelId, samplerConfig, liveAvatar, timeline, ragSourcesForAssistant, apiMessages, config, inputTokens, contextWindowBudget, reservedOutputTokens } = await buildChatContext(params);
+  const { settings, providerId, modelId, samplerConfig, liveAvatar, timeline, ragSourcesForAssistant, characterTrace, apiMessages, config, inputTokens, contextWindowBudget, reservedOutputTokens } = await buildChatContext({ ...params, purpose: "generate" });
 
   if (!providerId || !modelId) {
     const lastUser = timeline.filter((message) => message.role === "user").pop();
@@ -320,7 +333,7 @@ export async function streamLlmResponse(params: {
           generationMeta.generationCompletedAt = now();
           generationMeta.generationStartedAt = new Date(Date.now() - generationMeta.generationStats.totalMs).toISOString();
         }
-        await persistAssistantTurn({
+        const toolAssistantId = await persistAssistantTurn({
           provider,
           chatId: params.chatId,
           branchId: params.branchId,
@@ -333,6 +346,7 @@ export async function streamLlmResponse(params: {
           generationMeta,
           liveAvatarControls: Boolean(liveAvatar)
         });
+        commitCharacterTurn(params.chatId, params.branchId, toolAssistantId, settings as Record<string, unknown>, characterTrace);
 
         params.res.write(`data: ${JSON.stringify({ type: "done", chatId: params.chatId })}\n\n`);
         if (typeof (params.res as Response & { flush?: () => void }).flush === "function") {
@@ -355,7 +369,7 @@ export async function streamLlmResponse(params: {
       signal: abortController.signal
     });
 
-    await persistAssistantTurn({
+    const assistantId = await persistAssistantTurn({
       provider,
       chatId: params.chatId,
       branchId: params.branchId,
@@ -373,6 +387,7 @@ export async function streamLlmResponse(params: {
       },
       liveAvatarControls: Boolean(liveAvatar)
     });
+    commitCharacterTurn(params.chatId, params.branchId, assistantId, settings as Record<string, unknown>, characterTrace);
 
     params.res.write(`data: ${JSON.stringify({ type: "done", chatId: params.chatId })}\n\n`);
     if (typeof (params.res as Response & { flush?: () => void }).flush === "function") {

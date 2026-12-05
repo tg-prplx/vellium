@@ -4,6 +4,7 @@ import { AvatarBadge } from "../../components/AvatarBadge";
 import { ModalShell } from "../../components/ModalShell";
 import { ThreePanelLayout, PanelTitle, Badge, EmptyState } from "../../components/Panels";
 import { PluginActionBar, PluginSlotMount } from "../plugins/PluginHost";
+import { CharacterEngineCard } from "../characterEngine/public";
 import { api, resolveApiAssetUrl } from "../../shared/api";
 import { useI18n } from "../../shared/i18n";
 import { getSceneLevelTranslationKey, type SceneLevelAxis } from "../../shared/sceneLevels";
@@ -3301,6 +3302,9 @@ export function ChatScreen() {
                 <p className="mt-1 text-[10px] text-text-tertiary">{t("inspector.pureChatAuthorNoteDisabled")}</p>
               )}
             </div>
+
+            <CharacterEngineCard chatId={activeChat?.id ?? null} branchId={activeBranchId} busy={chatGenerationBusy}
+              hidden={simpleModeActive && simpleInspectorSection !== "advanced"} pureChatMode={pureChatMode} />
 
             {!simpleModeActive && (
               <div>

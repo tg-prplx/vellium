@@ -1,6 +1,7 @@
 import { getContextConfig, saveContextConfig } from "./contextConfig.js";
 import { db, newId, now, roughTokenCount } from "../../db.js";
 import { resolveBranch, type MessageRow } from "./routeHelpers.js";
+import { copyEngineStateForFork, deleteEngineRowsForBranch, deleteEngineRowsForChat } from "../characterEngine/repository.js";
 
 /** Create a chat with its root branch, optional scene state and an optional
  * first assistant message, in one transaction. Callers decide the content. */
@@ -67,6 +68,7 @@ export function deleteChatCascade(chatId: string) {
   } catch {
     // Table might not exist in older databases.
   }
+  deleteEngineRowsForChat(chatId);
   db.prepare("DELETE FROM chats WHERE id = ?").run(chatId);
 }
 
@@ -132,6 +134,7 @@ export function deleteBranch(chatId: string, branchId: string): DeleteBranchResu
 
   db.transaction(() => {
     db.prepare("DELETE FROM messages WHERE chat_id = ? AND branch_id = ?").run(chatId, branchId);
+    deleteEngineRowsForBranch(chatId, branchId);
     db.prepare("DELETE FROM branches WHERE id = ? AND chat_id = ?").run(branchId, chatId);
   })();
 
@@ -181,6 +184,7 @@ export function forkBranch(chatId: string, parentMessageId: string, name?: strin
         row.generation_started_at || null, row.generation_completed_at || null, row.generation_duration_ms ?? null, row.rag_sources || "[]"
       );
     });
+    copyEngineStateForFork(chatId, parent.branch_id, branchId, idMap, parent.sort_order, sourceRows.map((row) => row.sort_order));
     const config = getContextConfig(chatId, parent.branch_id);
     const later = db.prepare("SELECT id FROM messages WHERE chat_id = ? AND branch_id = ? AND deleted = 0 AND role IN ('user', 'assistant') AND sort_order > ? LIMIT 1").get(chatId, parent.branch_id, parent.sort_order);
     saveContextConfig(chatId, branchId, { ...config,

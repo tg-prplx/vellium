@@ -2,7 +2,7 @@ import { createHash } from "crypto";
 import { db, isLocalhostUrl, newId, now, roughTokenCount } from "../db.js";
 import { getProviderRow } from "./providerStore.js";
 
-interface ProviderRow {
+export interface ProviderRow {
   id: string;
   base_url: string;
   api_key_cipher: string;
@@ -119,11 +119,11 @@ function sha256(input: string): string {
   return createHash("sha256").update(input).digest("hex");
 }
 
-function modelKey(providerId: string, model: string): string {
+export function modelKey(providerId: string, model: string): string {
   return `${providerId}:${model}`;
 }
 
-function encodeVector(vector: number[]): { blob: Buffer; norm: number } {
+export function encodeVector(vector: number[]): { blob: Buffer; norm: number } {
   const arr = new Float32Array(vector.length);
   let sum = 0;
   for (let i = 0; i < vector.length; i += 1) {
@@ -134,13 +134,13 @@ function encodeVector(vector: number[]): { blob: Buffer; norm: number } {
   return { blob: Buffer.from(arr.buffer), norm: Math.sqrt(sum) };
 }
 
-function decodeVector(blob: Buffer): Float32Array {
+export function decodeVector(blob: Buffer): Float32Array {
   const byteOffset = blob.byteOffset || 0;
   const byteLength = blob.byteLength || 0;
   return new Float32Array(blob.buffer.slice(byteOffset, byteOffset + byteLength));
 }
 
-function cosineSimilarity(a: Float32Array, b: Float32Array, aNorm: number, bNorm: number): number {
+export function cosineSimilarity(a: Float32Array, b: Float32Array, aNorm: number, bNorm: number): number {
   if (!aNorm || !bNorm || a.length !== b.length) return 0;
   let dot = 0;
   for (let i = 0; i < a.length; i += 1) {
@@ -155,7 +155,7 @@ function queryTerms(raw: string): string[] {
     .match(/[\p{L}\p{N}_-]{2,}/gu) ?? [];
 }
 
-function ftsQuery(raw: string): string {
+export function ftsQuery(raw: string): string {
   const terms = queryTerms(raw).slice(0, 12);
   if (terms.length === 0) return "";
   const escaped = terms.map((term) => term.replace(/"/g, "\"\""));
@@ -173,7 +173,7 @@ function normalizeEmbeddingRow(input: unknown): number[] | null {
   return out.length > 0 ? out : null;
 }
 
-async function requestEmbeddings(provider: ProviderRow, model: string, input: string[]): Promise<number[][]> {
+export async function requestEmbeddings(provider: ProviderRow, model: string, input: string[]): Promise<number[][]> {
   if (!input.length) return [];
   const baseUrl = normalizeBaseUrl(provider.base_url);
   const apiKey = String(provider.api_key_cipher || "").trim();
@@ -211,7 +211,7 @@ async function requestEmbeddings(provider: ProviderRow, model: string, input: st
   return valid;
 }
 
-async function embedTexts(provider: ProviderRow, model: string, input: string[]): Promise<number[][]> {
+export async function embedTexts(provider: ProviderRow, model: string, input: string[]): Promise<number[][]> {
   const batchSize = 24;
   const out: number[][] = [];
   for (let i = 0; i < input.length; i += batchSize) {
@@ -222,7 +222,7 @@ async function embedTexts(provider: ProviderRow, model: string, input: string[])
   return out;
 }
 
-function resolveEmbeddingProvider(settings: Record<string, unknown>): { provider: ProviderRow; model: string } | null {
+export function resolveEmbeddingProvider(settings: Record<string, unknown>): { provider: ProviderRow; model: string } | null {
   const providerId = String(settings.ragProviderId || settings.activeProviderId || "").trim();
   const model = String(settings.ragModel || "").trim();
   if (!providerId || !model) return null;

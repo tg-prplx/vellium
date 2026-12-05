@@ -14,6 +14,7 @@ import { normalizeSamplerPresets } from "../../src/shared/samplerPresets.js";
 import { maskSettingsSecrets, resolveDiscoverySecret, storeSettingsSecret } from "../services/settingsSecrets.js";
 import { resolveMcpEnv, sealAdapterHeaders, sealMcpServers, storedMcpEnvFor } from "../services/secretFields.js";
 import { checkComfyWorkflow, normalizeComfySettings } from "../services/comfyui.js";
+import { normalizeCharacterEngineSettings } from "../../src/shared/characterEngineSettings.js";
 
 const router = Router();
 
@@ -156,6 +157,7 @@ function getSettings() {
     ...stored,
     ...normalizeRuntimeTuningSettings(stored),
     ...normalizeComfySettings(stored),
+    characterEngine: normalizeCharacterEngineSettings(stored.characterEngine),
     checkForUpdates: stored.checkForUpdates !== false,
     rpReasoningEnabled: stored.rpReasoningEnabled === true,
     includeReasoningInContext: stored.includeReasoningInContext !== false,
@@ -457,6 +459,9 @@ router.patch("/", (req, res) => {
     ...patchData,
     ...runtimeTuning,
     ...normalizeComfySettings({ ...current, ...patchData }),
+    characterEngine: patchData.characterEngine === undefined
+      ? current.characterEngine
+      : normalizeCharacterEngineSettings(patchData.characterEngine, current.characterEngine),
     checkForUpdates: patchData.checkForUpdates === undefined
       ? current.checkForUpdates
       : patchData.checkForUpdates === true,

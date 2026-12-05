@@ -1,6 +1,7 @@
 export { resolveApiAssetUrl, type StreamCallbacks } from "./api/core";
 import { accountSettingsClient } from "./api/accountSettingsClient";
 import { agentClient } from "./api/agentClient";
+import { characterEngineClient } from "./api/characterEngineClient";
 import { chatClient } from "./api/chatClient";
 import { contentClient } from "./api/contentClient";
 import { dataClient } from "./api/dataClient";
@@ -19,6 +20,7 @@ export const api = {
   ...liveClient,
   ...pluginClient,
   ...chatClient,
+  ...characterEngineClient,
   ...contentClient,
   ...dataClient,
   ...novelClient,

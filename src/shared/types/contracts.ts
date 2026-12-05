@@ -1,6 +1,6 @@
 import type { ManagedBackendLlamaCppOptions } from "./managedBackends";
 import type { ApiParamPolicy } from "./apiParamPolicy";
-import type { ComfySettings } from "./comfy";
+import type { ComfySettings } from "./comfy"; import type { CharacterEngineAppSettings } from "./characterEngine";
 export type { ApiParamPolicy, KoboldApiParamPolicy, LlamaCppApiParamPolicy, OpenAiApiParamPolicy } from "./apiParamPolicy";
 export type Id = string;
 export type CensorshipMode = "Filtered" | "Unfiltered";
@@ -697,7 +697,7 @@ export interface PluginHostContext {
   grantedPermissions: string[];
   payload?: Record<string, unknown>;
 }
-export interface AppSettings extends ComfySettings {
+export interface AppSettings extends ComfySettings, CharacterEngineAppSettings {
   onboardingCompleted: boolean;
   checkForUpdates: boolean;
   /** @deprecated The Agents workspace is available only through the Legacy tab. */

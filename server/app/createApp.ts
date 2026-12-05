@@ -17,6 +17,7 @@ import liveRoutes from "../routes/live.js";
 import inochiAvatarRoutes from "../routes/inochiAvatars.js";
 import messageRoutes from "../routes/messages.js";
 import personaRoutes from "../routes/personas.js";
+import characterEngineRoutes from "../routes/characterEngine.js";
 import pluginRoutes from "../routes/plugins.js";
 import pluginRuntimeRoutes from "../routes/pluginRuntime.js";
 import providerRoutes from "../routes/providers.js";
@@ -302,6 +303,7 @@ function registerRoutes(app: express.Express) {
   app.use("/api/writer", writerRoutes);
   app.use("/api/novels", novelRoutes);
   app.use("/api/personas", personaRoutes);
+  app.use("/api/character-engine", characterEngineRoutes);
 }
 
 function registerFrontendStatic(app: express.Express) {
