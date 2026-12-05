@@ -143,6 +143,9 @@
       "npmRebuild": true,
       "verifyNativeBinaries": "warn"
     },
+    "toolsets": {
+      "nsis": "0.0.0"
+    },
     "mac": {
       "icon": "build/icon.icns",
       "asarIntegrityDigest": false,
