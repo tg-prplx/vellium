@@ -1,20 +1,6 @@
 /* Library screens, final layer. Pets and Characters share the Characters editor
    vocabulary (char-editor-*, characters-inspector-*); only pet-specific pieces live here. */
 
-/* Pets reuse the Characters workspace columns. */
-@media (min-width: 1280px) {
-  .pets-workspace { grid-template-columns: minmax(250px, 286px) minmax(0, 1fr) minmax(280px, 320px) !important; }
-}
-
-.pets-workspace > .panel-shell {
-  border-color: var(--color-border-subtle) !important;
-  border-radius: 12px !important;
-}
-
-.pets-library-actions { flex-wrap: nowrap; }
-.pets-toolbar-button { white-space: nowrap; }
-.pets-workspace .pets-library-item { display: flex; align-items: center; gap: 10px; transform: none !important; }
-
 .pet-editor-body { display: flex; flex-direction: column; gap: 4px; padding-bottom: 12px; }
 
 .pet-section-heading {
@@ -125,7 +111,7 @@
 .pet-desktop-state.is-on i { background: var(--color-success); }
 
 .pet-desktop-actions { display: flex; flex-wrap: wrap; gap: 6px; }
-.pet-desktop-actions .char-editor-btn { flex: 1 1 auto; justify-content: center; }
+.pet-desktop-actions .vellium-button { flex: 1 1 auto; justify-content: center; }
 .pet-desktop-field { display: grid; }
 .pet-desktop-field input[type="range"] { width: 100%; margin: 10px 0 4px; }
 
@@ -169,18 +155,12 @@
   height: 100%;
   min-height: 0;
   grid-template-columns: minmax(250px, 286px) minmax(0, 1fr) minmax(280px, 320px);
-  gap: 10px;
 }
 
 .charforge-layout > .panel-shell {
   display: flex;
   min-height: 0;
   flex-direction: column;
-  padding: 14px;
-  border-color: var(--color-border-subtle);
-  border-radius: 12px;
-  background: var(--color-bg-secondary);
-  box-shadow: none;
 }
 
 .charforge-library { padding: 12px !important; }
@@ -201,9 +181,6 @@
 .charforge-create-entry svg { width: 15px; height: 15px; }
 .charforge-create-entry:hover { border-color: var(--color-accent-border); color: var(--color-text-primary); background: var(--color-bg-hover); }
 .charforge-create-entry.is-active { border-style: solid; border-color: var(--color-accent-border); background: var(--color-accent-subtle); color: var(--color-text-primary); }
-
-.charforge-count { flex: 0 0 auto; color: var(--color-text-tertiary); font-size: 10px; font-variant-numeric: tabular-nums; }
-.charforge-list-scroll { display: flex; min-height: 0; flex: 1 1 auto; flex-direction: column; gap: 6px; overflow-y: auto; }
 
 .charforge-generator { display: flex; min-height: 0; flex-direction: column; gap: 12px; overflow-y: auto; }
 .charforge-generator-mark {

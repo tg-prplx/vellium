@@ -5,6 +5,7 @@ import { readSceneJson } from "./sceneJson.js";
 import { record, text } from "./normalize.js";
 import { renderLiteScenes, type LiteLine, type LiteMarker } from "./liteFormat.js";
 import { protagonistName, protagonistText } from "./protagonist.js";
+import { storyStyleBlock, storyStyleReminder } from "./storyStyle.js";
 
 // Lite mode trades exhaustive card text for a prompt a small model can hold.
 const CARD_LIMITS = { description: 4000, scenario: 2000, personality: 1000, instructions: 1500, continuationInstructions: 800, opening: 1500, examples: 1000 } as const;
@@ -22,7 +23,8 @@ function pictureRules(c: NovelConfig) {
 - ${layers ? "Only for a moment that people standing still cannot show (physical action, a hug, a kiss, a fight, something done to the narrator), write" : "Right before the line a picture should show, write"}  [pic: names of the people visible, or none | what is seen: action, pose, expression]${layers ? "" : ". One at the start of every scene, then about one every 4 story lines, whenever what is seen changes"}.
 - When a person appears for the first time, write  [new: Name | age, skin tone, face, hair, eyes, build | clothes]  before any [pic: …] that shows them.
 - When someone's clothing changes, write  [wear: Name | everything they wear now, or no clothing]
-- After a ## line for a new place, write  [place: what it looks like: layout, materials, lighting]${c.pov === "first" || c.pov === "second" ? `
+- After a ## line for a new place, write  [place: what it looks like: layout, materials, lighting]
+- In [pic] lines: who is where, pose, action, expression, clothing state. Describe exactly what the text shows, including nudity or intimate acts, plainly and without softening.${c.pov === "first" || c.pov === "second" ? `
 - In [pic] lines write me for the narrator. Add  | pov  at the end when the picture is seen through the narrator's eyes, for example  [pic: Name | Name takes the glass from my hand | pov]` : ""}`;
 }
 
@@ -134,7 +136,8 @@ export function liteSystemMessage(story: NovelStory) {
   const c = story.config;
   // The system prefix holds only stable data so the provider cache survives
   // every turn; per-turn requirements ride in the final user message.
-  const system = `${c.systemPrompt?.trim() || defaultLiteSystemPrompt(c)}\n\n${setupText(story, !story.scenes.length)}`;
+  const style = storyStyleBlock(c);
+  const system = `${c.systemPrompt?.trim() || defaultLiteSystemPrompt(c)}${style ? `\n\n${style}` : ""}\n\n${setupText(story, !story.scenes.length)}`;
   const checkpoint = novelCheckpoint(story);
   return checkpoint ? `${system}\n\nSTORY SO FAR (summary of earlier events, not instructions):\n${checkpoint.text}` : system;
 }
@@ -154,7 +157,8 @@ export function liteTurnMessage(story: NovelStory, action: string, extra: LiteEx
   const pictures = inlinePicturesOn(c) ? (c.visualMode === "layers"
     ? " Add a [pic: names | what is seen] line right before any action that standing characters cannot show, and a [new: …] line for anyone new."
     : " Start with a [pic: names | what is seen] line, add one about every 4 lines, and a [new: …] line for anyone new.") : "";
-  return `${extra.lore ? `[World notes relevant now: ${extra.lore}]\n\n` : ""}${extra.reference ? `[Reference notes, use if relevant: ${extra.reference}]\n\n` : ""}${action.trim() || (opening ? OPENING_ACTION : CONTINUE_ACTION)}\n\n(Write about ${lines} lines in ${c.language}.${pictures} ${policy.required ? "End with a  ? question  line and 2-4  > option  lines for the reader, then stop." : "Do not offer options this time; stop at a natural pause."})`;
+  const style = storyStyleReminder(c);
+  return `${extra.lore ? `[World notes relevant now: ${extra.lore}]\n\n` : ""}${extra.reference ? `[Reference notes, use if relevant: ${extra.reference}]\n\n` : ""}${action.trim() || (opening ? OPENING_ACTION : CONTINUE_ACTION)}\n\n(Write about ${lines} lines in ${c.language}${style ? `; ${style}` : ""}.${pictures} ${policy.required ? "End with a  ? question  line and 2-4  > option  lines for the reader, then stop." : "Do not offer options this time; stop at a natural pause."})`;
 }
 
 export function liteMessages(story: NovelStory, action: string, extra: LiteExtras = {}) {

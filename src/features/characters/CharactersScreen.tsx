@@ -6,7 +6,10 @@ import { isAbortError } from "../../shared/errors";
 import { reuseUnchangedItems } from "../../shared/dataCatalog";
 import { useDataCatalogRefresh } from "../../shared/useDataCatalogRefresh";
 import { AvatarBadge } from "../../components/AvatarBadge";
-import { Badge, EmptyState, PanelTitle, ThreePanelLayout } from "../../components/Panels";
+import { Badge, EmptyState, Notice, PanelTitle, ThreePanelLayout } from "../../components/Panels";
+import { Button } from "../../components/Button";
+import { IconButton } from "../../components/IconButton";
+import { SearchField } from "../../components/SearchField";
 import { ToggleSwitch } from "../../components/FormControls";
 import type {
   AgentHeroProfile,
@@ -903,7 +906,7 @@ export function CharactersScreen() {
 
   return (
     <ThreePanelLayout
-      className="characters-workspace"
+      className="characters-workspace library-workspace"
       leftClassName="characters-library-panel"
       centerClassName="characters-editor-panel"
       rightClassName="characters-inspector-panel"
@@ -913,48 +916,41 @@ export function CharactersScreen() {
       left={
         <>
           <PanelTitle
-            action={characters.length > 0 ? (
-              <button
-                aria-expanded={createPickerOpen}
-                onClick={() => { setCreatePickerOpen((prev) => !prev); setImportOpen(false); }}
-                className={`rounded-lg px-3 py-1.5 text-[11px] font-semibold transition-colors ${
-                  createPickerOpen
-                    ? "border border-border bg-bg-primary text-text-secondary hover:bg-bg-hover hover:text-text-primary"
-                    : "bg-accent text-text-inverse hover:bg-accent-hover"
-                }`}
-              >
-                {createPickerOpen ? t("chat.cancel") : `+ ${t("chat.new")}`}
-              </button>
-            ) : undefined}
+            count={characters.length || undefined}
+            action={(
+              <>
+                <IconButton
+                  size="sm"
+                  tone={importOpen ? "accent" : "neutral"}
+                  label={t("chars.import")}
+                  onClick={() => { setImportOpen((current) => !current); setCreatePickerOpen(false); }}
+                  icon={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M12 3v12m0 0l4-4m-4 4l-4-4M5 21h14" /></svg>}
+                />
+                <Button
+                  variant={createPickerOpen ? "secondary" : "primary"}
+                  aria-expanded={createPickerOpen}
+                  onClick={() => { setCreatePickerOpen((prev) => !prev); setImportOpen(false); }}
+                >
+                  {createPickerOpen ? t("chat.cancel") : `+ ${t("chat.new")}`}
+                </Button>
+              </>
+            )}
           >
             {t("chars.characters")}
           </PanelTitle>
 
           {characters.length > 0 ? (
-            <div className="mb-3 flex items-center justify-between gap-3 text-[11px] text-text-tertiary">
-              <span>{filteredCharacters.length}/{characters.length} {t("chars.countSuffix")}</span>
-              <span>{libraryQuery ? t("chars.reorderSearchDisabled") : reorderingCharacters ? t("chars.reorderSaving") : t("chars.reorderHint")}</span>
-            </div>
+            <SearchField
+              value={libraryQuery}
+              onChange={setLibraryQuery}
+              placeholder={t("chars.searchCharacters")}
+              clearLabel={t("chat.cancel")}
+              trailing={libraryQuery ? `${filteredCharacters.length}/${characters.length}` : undefined}
+            />
           ) : null}
 
-          {characters.length > 0 ? <label className="characters-library-search">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35m1.1-5.15a6.25 6.25 0 11-12.5 0 6.25 6.25 0 0112.5 0z" />
-            </svg>
-            <input
-              value={libraryQuery}
-              onChange={(event) => setLibraryQuery(event.target.value)}
-              placeholder={t("chars.searchCharacters")}
-            />
-            {libraryQuery ? (
-              <button type="button" onClick={() => setLibraryQuery("")} aria-label={t("chat.cancel")}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}><path strokeLinecap="round" d="M6 18L18 6M6 6l12 12" /></svg>
-              </button>
-            ) : null}
-          </label> : null}
-
           {createPickerOpen ? (
-            <div className="mb-3 rounded-[22px] border border-accent-border/45 bg-[radial-gradient(circle_at_top_left,color-mix(in_srgb,var(--color-accent-secondary)_16%,transparent),transparent_55%),var(--color-bg-primary)] p-3">
+            <div className="mb-3 rounded-xl bg-bg-primary p-3">
               <div className="text-[10px] font-semibold uppercase tracking-[0.12em] text-text-tertiary">{t("chat.new")}</div>
               <div className="mt-1 text-sm font-semibold text-text-primary">{t("chars.createChooseTitle")}</div>
               <div className="mt-1 text-xs leading-5 text-text-tertiary">{t("chars.createChooseDesc")}</div>
@@ -1001,58 +997,30 @@ export function CharactersScreen() {
             </div>
           ) : null}
 
-          {/* Import section */}
-          <div className={`characters-import ${importOpen ? "is-open" : ""}`}>
-            <button type="button" className="characters-import-trigger" aria-expanded={importOpen} onClick={() => { setImportOpen((current) => !current); setCreatePickerOpen(false); }}>
-              <span className="inline-flex items-center gap-2">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 3v12m0 0l4-4m-4 4l-4-4M5 21h14" />
-                </svg>
-                {t("chars.import")}
-              </span>
-              <svg className={importOpen ? "rotate-180" : ""} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-              </svg>
-            </button>
-            {importOpen ? <div className="characters-import-body">
-              <button onClick={loadSample} className="characters-import-sample">
-                {t("chars.loadSample")}
-              </button>
-            <textarea
-              value={importJson}
-              onChange={(e) => setImportJson(e.target.value)}
-              placeholder={t("chars.importJsonPlaceholder")}
-              className="h-20 w-full rounded-md border border-border bg-bg-secondary p-2 font-mono text-[10px] text-text-primary placeholder:text-text-tertiary"
-              spellCheck={false}
-            />
-            <div className="flex gap-1.5">
-              <button
-                onClick={handleImport}
-                className="flex-1 rounded-md bg-accent px-2 py-1.5 text-[11px] font-semibold text-text-inverse hover:bg-accent-hover"
-              >
-                {t("chars.importJSON")}
-              </button>
-              <button
-                onClick={() => jsonFileRef.current?.click()}
-                className="rounded-md border border-border px-2 py-1.5 text-[11px] font-medium text-text-secondary hover:bg-bg-hover"
-                title={t("chars.importFromFile")}
-              >
-                <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M7 16a4 4 0 01-.88-7.903A5 5 0 1115.9 6L16 6a5 5 0 011 9.9M15 13l-3-3m0 0l-3 3m3-3v12" />
-                </svg>
-              </button>
+          {importOpen ? (
+            <div className="characters-import-body mb-3 rounded-xl bg-bg-primary">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-text-primary">{t("chars.import")}</span>
+                <button type="button" onClick={loadSample} className="characters-import-sample">{t("chars.loadSample")}</button>
+              </div>
+              <textarea
+                value={importJson}
+                onChange={(e) => setImportJson(e.target.value)}
+                placeholder={t("chars.importJsonPlaceholder")}
+                className="ui-field h-20 w-full p-2 font-mono text-[11px]"
+                spellCheck={false}
+              />
+              <div className="flex gap-1.5">
+                <Button variant="primary" className="flex-1" onClick={handleImport}>{t("chars.importJSON")}</Button>
+                <Button onClick={() => jsonFileRef.current?.click()} title={t("chars.importFromFile")}>{t("chars.importFromFile")}</Button>
+              </div>
+              <input ref={jsonFileRef} type="file" accept=".json" onChange={handleFileImport} className="hidden" />
+              {importError ? <Notice tone="danger">{importError}</Notice> : null}
+              {importSuccess ? <Notice tone="success">{importSuccess}</Notice> : null}
             </div>
-            <input ref={jsonFileRef} type="file" accept=".json" onChange={handleFileImport} className="hidden" />
-            {importError && (
-              <div className="rounded-md border border-danger-border bg-danger-subtle px-2 py-1 text-[10px] text-danger">{importError}</div>
-            )}
-            {importSuccess && (
-              <div className="rounded-md border border-success-border bg-success-subtle px-2 py-1 text-[10px] text-success">{importSuccess}</div>
-            )}
-            </div> : null}
-          </div>
+          ) : null}
 
-          {characters.length > 0 || loading ? <CharacterLibraryList characters={characters} visibleCharacters={filteredCharacters} selectedId={selected?.id} loading={loading} queryActive={Boolean(libraryQuery.trim())} reordering={reorderingCharacters} avatarSrc={avatarSrc} onSelect={(character) => { setCreatePickerOpen(false); setSelected(character); }} onReorder={(sourceId, targetId) => { void reorderCharacters(sourceId, targetId); }} t={t} /> : null}
+          {characters.length > 0 || loading ? <CharacterLibraryList characters={characters} visibleCharacters={filteredCharacters} selectedId={selected?.id} loading={loading} queryActive={Boolean(libraryQuery.trim())} reordering={reorderingCharacters} avatarSrc={avatarSrc} onSelect={(character) => { setCreatePickerOpen(false); setSelected(character); }} onReorder={(sourceId, targetId) => { void reorderCharacters(sourceId, targetId); }} t={t} /> : <EmptyState compact title={t("chars.noChars")} />}
         </>
       }
       center={
@@ -1141,7 +1109,7 @@ export function CharactersScreen() {
                 </div>
               ) : null}
               <div className="char-editor-actions">
-                <button onClick={handleSave} disabled={savingCharacter || deletingCharacter} className="char-editor-btn is-primary">
+                <button onClick={handleSave} disabled={savingCharacter || deletingCharacter} className="vellium-button vellium-button-primary">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}><path strokeLinecap="round" strokeLinejoin="round" d="M5 4h12l2 2v14H5V4zm3 0v6h8V4M8 20v-6h8v6" /></svg>
                   {t("chat.save")}
                 </button>
@@ -1149,7 +1117,7 @@ export function CharactersScreen() {
                   <button
                     onClick={handleCreateAgentThread}
                     disabled={creatingAgentThread || !agentProfileDraft.enabled}
-                    className="char-editor-btn"
+                    className="vellium-button vellium-button-secondary"
                     title={!agentProfileDraft.enabled ? t("chars.enableAgentHeroFirst") : t("chars.createAgentWorkspace")}
                   >
                     {creatingAgentThread ? t("chars.creatingAgentWorkspace") : t("chars.createAgentWorkspace")}
@@ -1381,7 +1349,7 @@ export function CharactersScreen() {
                               <label className="char-editor-label mb-0!">{t("chars.agentSkills")}</label>
                               <button
                                 onClick={addHeroSkill}
-                                className="rounded-lg border border-border px-2.5 py-1.5 text-[11px] font-medium text-text-secondary hover:bg-bg-hover hover:text-text-primary"
+                                className="vellium-button vellium-button-secondary"
                               >
                                 + {t("agents.addSkill")}
                               </button>
@@ -1540,24 +1508,15 @@ export function CharactersScreen() {
             title={t("chars.noChars")}
             description={t("chars.noCharsDesc")}
             action={(
-              <div className="flex flex-wrap justify-center gap-2">
-                <button
-                  type="button"
-                  aria-expanded={createPickerOpen}
-                  onClick={() => { setCreatePickerOpen((current) => !current); setImportOpen(false); }}
-                  className={`rounded-lg px-3 py-2 text-xs font-semibold transition-colors ${createPickerOpen ? "border border-border text-text-secondary hover:bg-bg-hover" : "bg-accent text-text-inverse hover:bg-accent-hover"}`}
-                >
+              <>
+                <Button variant={createPickerOpen ? "secondary" : "primary"} aria-expanded={createPickerOpen}
+                  onClick={() => { setCreatePickerOpen((current) => !current); setImportOpen(false); }}>
                   {createPickerOpen ? t("chat.cancel") : t("chars.createCharacterCta")}
-                </button>
-                <button
-                  type="button"
-                  aria-expanded={importOpen}
-                  onClick={() => { setImportOpen((current) => !current); setCreatePickerOpen(false); }}
-                  className={`rounded-lg border border-border px-3 py-2 text-xs font-medium transition-colors ${importOpen ? "bg-bg-hover text-text-primary" : "text-text-secondary hover:bg-bg-hover"}`}
-                >
+                </Button>
+                <Button aria-expanded={importOpen} onClick={() => { setImportOpen((current) => !current); setCreatePickerOpen(false); }}>
                   {importOpen ? t("chat.cancel") : t("chars.import")}
-                </button>
-              </div>
+                </Button>
+              </>
             )}
           />
         ) : (
@@ -1604,7 +1563,7 @@ export function CharactersScreen() {
 
               <div className="mt-3 flex gap-2">
                 <button onClick={applyJsonToGui} disabled={!jsonValid || !selected}
-                  className="flex-1 rounded-lg border border-border px-3 py-2 text-xs font-medium text-text-secondary hover:bg-bg-hover disabled:opacity-40">
+                  className="vellium-button vellium-button-secondary flex-1">
                   {t("chars.jsonToGui")}
                 </button>
                 <button onClick={() => setJsonSyncDirection("gui")} disabled={!selected}

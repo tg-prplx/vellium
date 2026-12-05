@@ -190,7 +190,7 @@ describe.sequential("novel generation API", () => {
     try{
       const generated=await json(`/novels/${draft.id}/generate`,{revision:draft.revision});const offset=imageBodies.length;
       await json(`/novels/${draft.id}/images`,{revision:generated.revision});const graphs=imageBodies.slice(offset);expect(graphs).toHaveLength(2);
-      for(const graph of graphs){const prompt=String(graph["1"].inputs.text);expect(prompt).toContain("blue striped one-piece swimsuit");expect(prompt).toContain("white tiles, glass roof");expect(prompt).not.toMatch(/green bikini|golden sand|tropical beach|Watercolor|Photorealistic|Neon lighting/);expect(prompt.startsWith(DEFAULT_NOVEL_CONFIG.artStyle)).toBe(true);}
+      for(const graph of graphs){const prompt=String(graph["1"].inputs.text);expect(prompt).toContain("blue striped one-piece swimsuit");expect(prompt).toContain("white tiles, glass roof");expect(prompt).not.toMatch(/green bikini|golden sand|tropical beach|Watercolor|Photorealistic|Neon lighting/);expect(prompt.startsWith("masterpiece, best quality, score_7, newest, sensitive,")).toBe(true);}
       expect(graphs[0]["3"].inputs.seed).not.toBe(graphs[1]["3"].inputs.seed);
     }finally{replyOverride=undefined;}
   });

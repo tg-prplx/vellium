@@ -44,10 +44,10 @@ export function PetAppearancePanel({
               <strong>{tile.title}</strong>
               <span>{tile.hint}</span>
               <span className="pet-asset-actions">
-                <button type="button" className="char-editor-btn" onClick={tile.onUpload} disabled={uploading}>
+                <button type="button" className="vellium-button vellium-button-secondary" onClick={tile.onUpload} disabled={uploading}>
                   {uploading ? t("pets.assetUploading") : tile.upload}
                 </button>
-                {tile.set ? <button type="button" className="char-editor-btn" onClick={tile.onClear}>{t("pets.clearAsset")}</button> : null}
+                {tile.set ? <button type="button" className="vellium-button vellium-button-secondary" onClick={tile.onClear}>{t("pets.clearAsset")}</button> : null}
               </span>
             </div>
           </div>

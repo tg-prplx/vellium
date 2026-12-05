@@ -15,3 +15,8 @@ it("removes clothing from a mixed card description but keeps the person",()=>{
 it("normalises an empty outfit",()=>{
  expect(normalizeOutfit("Nothing")).toBe("no clothing"); expect(normalizeOutfit(" blue swimsuit ")).toBe("blue swimsuit");
 });
+it("detects clothing in English and Russian prose",async()=>{
+ const {mentionsClothing}=await import("./wardrobe.js");
+ for(const line of ["She takes off her jacket.","Мика снимает купальник.","Рина переодевается в платье.","He changed into a suit.","She is completely naked now."])expect(mentionsClothing(line)).toBe(true);
+ for(const line of ["Мика ухмыляется и садится на шезлонг.","She laughs at the sea."])expect(mentionsClothing(line)).toBe(false);
+});

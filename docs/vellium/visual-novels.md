@@ -474,3 +474,61 @@ earlier outfit.
   first time one of them appears. The strict schema accepts `look`.
 - Even with identical descriptions the image model varies proportions somewhat
   between seeds; a more specific build in the look reduces it.
+
+### Picture rating and outfit drift
+
+- **Rating tags.** Anima understands `safe`, `sensitive`, `nsfw` and
+  `explicit`; without one it drifts both ways. Each picture now gets the rating
+  its content implies (shot description and the outfits of the people in it;
+  `no clothing` is drawn as nude), inserted right after the quality tags.
+  Settings › Visuals › **Picture content** can cap it at "up to suggestive" or
+  "safe only"; the default lets each scene decide. A picture where anyone looks
+  underage is always rated `safe`. Picture lines and the follow-up are asked to
+  describe what the text shows plainly, without softening.
+- **Outfit drift.** A shot description that restates clothing ("Mika in her red
+  bikini laughs") loses that phrase when the outfit is anchored; the action
+  stays, and phrases that change clothing ("pulls her strap down") are kept. A
+  known outfit changes only when the prose around the cited line actually
+  mentions clothing (English or Russian), so a model rewording the outfit no
+  longer makes it drift between frames.
+- Head-count tags (`1girl`, `1boy`) now also read the short picture look.
+
+Tested on Anima 1.1 turbo: with a look and outfit anchored, the same character
+kept her swimsuit, hair, eyes and skin tone on four seeds even when the shot
+description named a different outfit.
+
+### Fixes from a live run on Gemma 12B
+
+- **Question without the `?` marker.** When the options are present but the
+  model wrote the question as an ordinary final line ending in "?", that line
+  becomes the question instead of staying in the story text.
+- **Visible narrator.** A picture that lists the narrator (`me`, `narrator`)
+  among the visible people is drawn from outside, with the protagonist in it;
+  only pictures that involve the narrator without showing them ("leans toward
+  me") are drawn through their eyes.
+- **Names across scripts.** Picture lines may name people in Latin letters
+  while the story uses Cyrillic ("Vera" / "Вера"). Names are matched through a
+  transliteration key, so pictures, clothing lookup and stage presence find the
+  same person.
+
+### Story style without editing the prompt
+
+Settings › Narrator has three controls; each adds a short rule to the system
+message on top of the default **or your own** system prompt, so the prompt never
+needs editing for them:
+
+- **Pacing** — Slow (linger on details and reactions; the plot moves a small
+  step per turn), Normal (no extra rule), Fast (skip routine moments; more
+  happens per turn).
+- **Openness** — As in the prompt (no extra rule), Restrained (non-graphic,
+  fade to black, brief violence), Sensual (vivid attraction and sensual detail
+  without graphic description), Explicit 18+ (sex and violence written fully and
+  directly, no fade-to-black or euphemisms). Sensual and Explicit always add that
+  all characters in romantic or sexual content are adults. Pictures are capped
+  by it too: Restrained keeps them suggestive at most, Sensual at `nsfw`.
+- **Character initiative** — Reactive, Normal (no extra rule), Proactive
+  (characters pursue their own goals and push the scene forward).
+
+The rules sit in the cached system message, so changing a control costs one
+re-read of the context on the next turn; each turn's message also carries a
+few-word reminder ("slow pace, explicit content allowed") for small models.

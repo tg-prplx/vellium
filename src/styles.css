@@ -32,5 +32,7 @@
 @import "./styles/settings-layout.css";
 @import "./styles/chat-context.css";
 @import "./styles/motion.css";
+/* Shared UI kit comes last so screen stylesheets cannot restyle shared controls. */
+@import "./styles/ui-kit.css";
 
 @import "./styles/novels.css";

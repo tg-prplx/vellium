@@ -40,64 +40,6 @@
 }
 
 /* Provider editing and saved profiles share one responsive, overflow-safe layout. */
-.settings-provider-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 16px;
-  min-width: 0;
-}
-
-.settings-provider-editor,
-.settings-provider-library-column {
-  min-width: 0;
-}
-
-.settings-provider-library-column {
-  display: grid;
-  align-content: start;
-  gap: 0;
-  border-bottom: 1px solid var(--color-border-subtle);
-}
-
-.settings-provider-library-column > .settings-section {
-  min-width: 0;
-  margin: 0;
-  padding: 14px 0;
-  border-bottom: 0;
-}
-
-.settings-provider-list {
-  display: grid;
-  max-height: min(320px, 42vh);
-  gap: 8px;
-  overflow: auto;
-  padding: 1px 4px 2px 1px;
-  scrollbar-gutter: stable;
-}
-
-.settings-provider-draft-summary {
-  min-width: 0;
-  padding: 14px 0 18px;
-  border-top: 1px solid var(--color-border-subtle);
-}
-
-.settings-provider-draft-summary .settings-section-header {
-  margin-bottom: 12px;
-}
-
-.settings-provider-summary-title {
-  overflow-wrap: anywhere;
-  color: var(--color-text-primary);
-  font-size: 14px;
-  font-weight: 600;
-}
-
-@media (min-width: 1280px) {
-  .settings-provider-layout {
-    grid-template-columns: minmax(0, 1fr) minmax(260px, 320px);
-    align-items: stretch;
-  }
-}
 
 /* The Simple Mode thread header keeps the same shape with or without wallpaper. */
 .chat-simple-thread-chrome {

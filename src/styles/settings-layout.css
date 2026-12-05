@@ -1,11 +1,12 @@
 /* Settings, final layer.
-   One container per section, flat rows separated by hairlines inside it, quiet headings.
-   No card-in-card: the page header is plain text and rows are never boxed individually. */
+   One container per group, flat rows separated by hairlines inside it, quiet sentence-case
+   headings. No card-in-card: the page header is plain text and rows are never boxed. */
 
-/* Page header: plain title and status, no panel chrome. */
+/* Page header: plain title and description, no panel chrome. */
 .settings-workbench-header {
-  margin-bottom: 6px;
-  padding: 2px 0 10px;
+  display: block;
+  margin-bottom: 4px;
+  padding: 0 0 8px;
   border: 0;
   border-radius: 0;
   background: transparent;
@@ -13,44 +14,33 @@
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-.settings-workbench-kicker { display: none; }
-.settings-workbench-title { font-size: 22px; font-weight: 600; letter-spacing: -0.02em; }
-.settings-workbench-desc { margin-top: 6px; font-size: 13px; color: var(--color-text-tertiary); }
-.settings-workbench-pill { min-height: 28px; padding: 0 10px; font-size: 12px; font-weight: 500; background: var(--color-bg-secondary); }
+.settings-workbench-title { margin: 0; color: var(--color-text-primary); font-size: var(--text-page-title); font-weight: 600; letter-spacing: -0.015em; }
+.settings-workbench-desc { margin-top: 4px; color: var(--color-text-tertiary); font-size: 13px; line-height: 1.5; }
 
-/* One in-page navigation, kept in reach while scrolling. */
-.settings-workbench-chip-row {
-  position: sticky;
-  top: 0;
-  z-index: 6;
-  margin: 0 -28px 20px;
-  padding: 4px 28px 0;
-  background: var(--color-bg-primary);
-}
-.settings-workbench-chip { min-height: 38px; padding: 0 12px; font-size: 13px; }
-
-/* Section container */
-.settings-content-inner > .space-y-4 > .settings-section,
-.settings-content-inner > .space-y-4 > div > .settings-section {
+/* Group container: one quiet surface per group, no outline. */
+.settings-group {
   margin: 0;
-  padding: 16px 20px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 12px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--panel-radius);
   background: var(--color-bg-secondary);
 }
-.settings-content-inner > .space-y-4 > .settings-section.border-danger-border { border-color: var(--color-danger-border); }
+.settings-group.border-danger-border { border-color: var(--color-danger-border); }
+/* Nested stacks (provider page, legacy, managed backends) keep the same rhythm as the page stack. */
+* + .settings-group { margin-top: 16px; }
 
+.settings-group .settings-section-title,
 .settings-content-inner .settings-section-title {
-  margin: 0 0 14px;
-  color: var(--color-text-secondary);
-  font-size: 12px;
+  margin: 0;
+  color: var(--color-text-primary);
+  font-size: var(--text-section-title);
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  letter-spacing: -0.005em;
+  line-height: 1.35;
+  text-transform: none;
 }
-.settings-content-inner .settings-section-header { margin-bottom: 14px; }
-.settings-content-inner .settings-section-header .settings-section-title { margin-bottom: 4px; }
-.settings-content-inner .settings-section-desc { font-size: 12px; line-height: 1.5; }
+.settings-group .settings-section-desc,
+.settings-content-inner .settings-section-desc { color: var(--color-text-tertiary); font-size: 12px; line-height: 1.5; }
 
 /* Flat rows: hairline separators instead of a box per row. */
 .settings-section .settings-toggle-row {
@@ -78,22 +68,6 @@
   background: var(--color-bg-primary);
 }
 
-/* The wallpaper studio is already inside a section container. */
-.settings-section > .settings-wallpaper-studio { padding: 0; border: 0; border-radius: 0; background: transparent; }
-.settings-section > .settings-wallpaper-studio .settings-wallpaper-title {
-  color: var(--color-text-secondary);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-}
-
-.settings-field-narrow { max-width: 360px; }
-
-/* Sidebar: lighter chrome around the status and help blocks. */
-.settings-sidebar-status { border-color: var(--color-border-subtle); }
-.settings-sidebar-footer { margin-top: auto; }
-
 /* Toggle grids (scene fields, parameter forwarding): rows separated by hairlines, no boxes. */
 .settings-section .grid:has(> .settings-toggle-row) { row-gap: 0; column-gap: 28px; }
 .settings-section .grid > .settings-toggle-row { min-height: 46px; padding: 10px 0; border-top: 1px solid var(--color-border-subtle); }
@@ -105,7 +79,6 @@
 .settings-field-group .settings-toggle-row { min-height: 42px; }
 
 /* ── Settings groups and rows (SettingsGroup / SettingRow) ── */
-.settings-content-inner > .space-y-4 > .settings-group { padding: 0; }
 .settings-group-header {
   display: flex;
   align-items: flex-start;
@@ -213,27 +186,25 @@
 }
 .settings-group-body > .settings-theme-grid .settings-theme-preview { height: 84px; }
 
-/* Wallpaper: preview on the left, its description and controls on the right. */
-.settings-section > .settings-wallpaper-studio {
-  grid-template-columns: minmax(260px, 420px) minmax(0, 1fr);
-  column-gap: 28px;
-  row-gap: 14px;
-  align-items: start;
+/* Wallpaper: the preview with its actions beside it; the sliders are ordinary rows below. */
+.settings-group-block.settings-wallpaper-studio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 16px;
+  padding: 4px 0 14px;
+  border-top: 0;
+  border-radius: 0;
+  background: transparent;
 }
-.settings-section > .settings-wallpaper-studio > * { grid-column: 2; }
-.settings-section > .settings-wallpaper-studio > .settings-wallpaper-preview { grid-column: 1; grid-row: 1 / span 8; }
-.settings-section > .settings-wallpaper-studio > .settings-wallpaper-actions { justify-content: flex-start; }
-.settings-section > .settings-wallpaper-studio > .settings-wallpaper-controls { grid-template-columns: minmax(0, 1fr); }
-@media (max-width: 1100px) {
-  .settings-section > .settings-wallpaper-studio { grid-template-columns: minmax(0, 1fr); }
-  .settings-section > .settings-wallpaper-studio > *,
-  .settings-section > .settings-wallpaper-studio > .settings-wallpaper-preview { grid-column: 1; grid-row: auto; }
-}
+.settings-wallpaper-studio > .settings-wallpaper-preview { width: min(100%, 360px); flex: 0 0 auto; }
+.settings-wallpaper-studio > .settings-wallpaper-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-start; }
+.settings-wallpaper-theme-footer { display: flex; width: 100%; align-items: center; justify-content: flex-end; gap: 12px; }
 
 /* Space between section containers: the section rule resets margins, so the stack owns the gap. */
 .settings-content-inner > .space-y-4 { display: flex; flex-direction: column; gap: 16px; }
 .settings-content-inner > .space-y-4 > * { margin-top: 0 !important; margin-bottom: 0 !important; }
-.settings-content-inner > .space-y-4 > .settings-provider-layout { gap: 16px; }
+
 .settings-prompt-stack { display: grid; gap: 6px; padding: 2px 0 14px; }
 .settings-group-note.is-warning { margin: 0 0 4px; padding: 8px 12px; border: 1px solid var(--color-warning-border); border-radius: 8px; background: var(--color-warning-subtle); color: var(--color-warning); }
 .settings-group-body > .settings-group-note:first-child { border-top: 0; }
@@ -243,3 +214,97 @@
 .settings-group-body > .settings-group-block:first-child { border-top: 0; padding-top: 2px; }
 .settings-group-note.is-error { color: var(--color-danger); }
 .settings-group-note.is-success { color: var(--color-success); }
+
+/* ── Sidebar ── */
+.settings-sidebar-model {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 6px;
+  padding: 8px 10px;
+  border-radius: var(--control-radius);
+  background: var(--color-bg-primary);
+  text-align: left;
+  transition: background-color var(--motion-fast) ease;
+}
+.settings-sidebar-model:hover { background: var(--color-bg-hover); }
+.settings-sidebar-model-dot { width: 8px; height: 8px; flex: 0 0 auto; border-radius: 50%; background: var(--color-warning); box-shadow: 0 0 0 3px var(--color-warning-subtle); }
+.settings-sidebar-model.is-ready .settings-sidebar-model-dot { background: var(--color-success); box-shadow: 0 0 0 3px var(--color-success-subtle); }
+.settings-sidebar-model-name { display: block; overflow: hidden; color: var(--color-text-primary); font-size: 12px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.settings-sidebar-model-provider { display: block; overflow: hidden; color: var(--color-text-tertiary); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+
+.settings-nav-group-label { padding: 14px 10px 4px; font-size: 11px; font-weight: 600; letter-spacing: 0; text-transform: none; }
+.settings-nav-item { min-height: 32px; border: 0; font-size: 13px; }
+.settings-nav-item.is-active { border-color: transparent; background: var(--color-bg-hover); color: var(--color-text-primary); }
+.settings-nav-item.is-active .settings-nav-icon { color: var(--color-accent); }
+
+.settings-nav-sections { display: grid; gap: 1px; margin: 2px 0 6px 18px; padding-left: 10px; border-left: 1px solid var(--color-border-subtle); }
+.settings-nav-section {
+  overflow: hidden;
+  padding: 5px 8px;
+  border-radius: 6px;
+  color: var(--color-text-tertiary);
+  font-size: 12px;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.settings-nav-section:hover { background: var(--color-bg-hover); color: var(--color-text-primary); }
+
+.settings-sidebar-footer {
+  margin-top: auto;
+  padding: 10px 10px 2px;
+  border-top: 1px solid var(--color-border-subtle);
+  color: var(--color-text-tertiary);
+  font-size: 11px;
+  line-height: 1.45;
+}
+.settings-sidebar-footer:empty { display: none; }
+.settings-sidebar-footer.is-success { color: var(--color-success); }
+.settings-sidebar-footer.is-error { color: var(--color-danger); }
+
+/* ── AI & Models ── */
+.settings-provider-row .setting-row-label { gap: 8px; }
+.settings-provider-row-meta { display: flex; min-width: 0; flex-wrap: wrap; gap: 4px 12px; }
+.settings-provider-row-meta > span + span::before { content: none; }
+.settings-provider-row .setting-row-control { justify-content: flex-end; }
+.settings-provider-row.setting-row { grid-template-columns: minmax(0, 1fr) auto; }
+
+/* Provider dialog: preset gallery, then the form. */
+.settings-preset-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.settings-preset-card {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: 12px;
+  background: var(--color-bg-primary);
+  text-align: left;
+  transition: border-color var(--motion-fast) ease, background-color var(--motion-fast) ease;
+}
+.settings-preset-card:hover { border-color: var(--color-accent-border); background: var(--color-bg-hover); }
+.settings-preset-card:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.settings-preset-card-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.settings-preset-card-title { color: var(--color-text-primary); font-size: 13px; font-weight: 600; }
+.settings-preset-card-desc { color: var(--color-text-tertiary); font-size: 12px; line-height: 1.45; }
+.settings-preset-card-url { overflow: hidden; margin-top: auto; color: var(--color-text-tertiary); font-family: var(--font-mono, ui-monospace, monospace); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+
+.settings-provider-form { display: grid; gap: 14px; }
+.settings-provider-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 14px; }
+.settings-provider-form-grid > .is-wide { grid-column: 1 / -1; }
+@media (max-width: 720px) { .settings-provider-form-grid { grid-template-columns: minmax(0, 1fr); } }
+.settings-provider-models { display: grid; gap: 8px; padding: 12px; border-radius: var(--control-radius); background: var(--color-bg-primary); }
+.settings-provider-models-title { color: var(--color-text-secondary); font-size: 12px; font-weight: 600; }
+.settings-provider-models-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.settings-provider-models .settings-group-note { padding: 0; border: 0; }
+.settings-provider-advanced { border-top: 1px solid var(--color-border-subtle); padding-top: 12px; }
+.settings-provider-advanced > summary { cursor: pointer; color: var(--color-text-secondary); font-size: 12px; font-weight: 600; user-select: none; }
+.settings-provider-advanced[open] > summary { color: var(--color-text-primary); }
+.settings-provider-advanced-body { display: grid; gap: 14px; padding-top: 12px; }
+.settings-provider-advanced-body > .setting-row { border-top: 0; padding: 0; min-height: 0; }
+
+/* Repeated items inside a group (plugins, MCP servers, managed backends). */
+.settings-group-block > .settings-item-card + .settings-item-card { margin-top: 0; }

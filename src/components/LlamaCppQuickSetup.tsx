@@ -151,25 +151,21 @@ export function LlamaCppQuickSetup({ compact = false, onConfigured }: LlamaCppQu
   }
 
   if (!window.electronAPI?.discoverLlamaCpp) {
-    return <p className="text-xs text-text-tertiary">{t("llamaCpp.desktopOnly")}</p>;
+    return <p className="ui-notice is-info">{t("llamaCpp.desktopOnly")}</p>;
   }
 
   const endpoint = discovery?.endpointCandidates[0];
   const readyToConfigure = Boolean(executable && modelPath);
-  const runtimeTone = runtime?.status === "running"
-    ? "border-success-border bg-success-subtle text-success"
-    : runtime?.status === "error"
-      ? "border-danger-border bg-danger-subtle text-danger"
-      : "border-warning-border bg-warning-subtle text-warning";
+  const runtimeTone = runtime?.status === "running" ? "is-success" : runtime?.status === "error" ? "is-danger" : "is-warning";
 
   return (
     <section className={`llama-quick-setup ${compact ? "is-compact" : ""}`}>
       <div className="llama-quick-header">
         <div>
-          <div className="text-sm font-semibold text-text-primary">{t("llamaCpp.title")}</div>
-          <p className="mt-1 text-[11px] leading-relaxed text-text-tertiary">{t("llamaCpp.description")}</p>
+          <div className="ui-card-title">{t("llamaCpp.title")}</div>
+          <p className="ui-card-desc">{t("llamaCpp.description")}</p>
         </div>
-        <button type="button" className="llama-quick-rescan" disabled={busy} onClick={() => void discover()}>
+        <button type="button" className="vellium-button vellium-button-secondary" disabled={busy} onClick={() => void discover()}>
           {busy ? t("llamaCpp.scanning") : t("llamaCpp.rescan")}
         </button>
       </div>
@@ -191,7 +187,7 @@ export function LlamaCppQuickSetup({ compact = false, onConfigured }: LlamaCppQu
             <strong>{t("llamaCpp.runningFound")}</strong>
             <span>{endpoint.baseUrl} · {endpoint.models[0] || t("llamaCpp.modelUnknown")}</span>
           </div>
-          <button type="button" disabled={busy} onClick={() => void useRunningEndpoint()}>{t("llamaCpp.useRunning")}</button>
+          <button type="button" className="vellium-button vellium-button-secondary" disabled={busy} onClick={() => void useRunningEndpoint()}>{t("llamaCpp.useRunning")}</button>
         </div>
       ) : null}
 
@@ -209,25 +205,25 @@ export function LlamaCppQuickSetup({ compact = false, onConfigured }: LlamaCppQu
         <label>
           <span>{t("llamaCpp.runtime")}</span>
           <div className="llama-quick-field-row">
-            <select value={executable} onChange={(event) => setExecutable(event.target.value)}>
+            <select className="ui-field" value={executable} onChange={(event) => setExecutable(event.target.value)}>
               <option value="">{t("llamaCpp.runtimeNotFound")}</option>
               {discovery?.executableCandidates.map((item) => <option key={item.path} value={item.path}>{item.path}</option>)}
               {executable && !discovery?.executableCandidates.some((item) => item.path === executable) ? <option value={executable}>{executable}</option> : null}
             </select>
-            <button type="button" onClick={() => void pickExecutable()}>{t("llamaCpp.choose")}</button>
+            <button type="button" className="vellium-button vellium-button-secondary" onClick={() => void pickExecutable()}>{t("llamaCpp.choose")}</button>
           </div>
         </label>
         <label>
           <span>{t("llamaCpp.model")}</span>
           <div className="llama-quick-field-row">
-            <select value={modelPath} onChange={(event) => setModelPath(event.target.value)}>
+            <select className="ui-field" value={modelPath} onChange={(event) => setModelPath(event.target.value)}>
               <option value="">{t("llamaCpp.modelNotFound")}</option>
               {discovery?.modelCandidates.map((item) => (
                 <option key={item.path} value={item.path}>{item.name} · {formatBytes(item.sizeBytes)}</option>
               ))}
               {modelPath && !discovery?.modelCandidates.some((item) => item.path === modelPath) ? <option value={modelPath}>{modelPath}</option> : null}
             </select>
-            <button type="button" onClick={() => void pickModel()}>{t("llamaCpp.choose")}</button>
+            <button type="button" className="vellium-button vellium-button-secondary" onClick={() => void pickModel()}>{t("llamaCpp.choose")}</button>
           </div>
           {selectedModel ? <small>{selectedModel.path}</small> : null}
         </label>
@@ -236,13 +232,13 @@ export function LlamaCppQuickSetup({ compact = false, onConfigured }: LlamaCppQu
       {!readyToConfigure && discovery && !endpoint ? (
         <p className="llama-quick-guidance">{t("llamaCpp.nothingFound")}</p>
       ) : null}
-      {error ? <p className="llama-quick-error" role="alert">{error}</p> : null}
+      {error ? <p className="ui-notice is-danger" role="alert">{error}</p> : null}
 
       <div className="llama-quick-actions">
         {runtime?.status === "running" ? (
-          <button type="button" className="secondary" onClick={() => void window.electronAPI?.stopManagedBackend(DETECTED_LLAMA_BACKEND_ID)}>{t("llamaCpp.stop")}</button>
+          <button type="button" className="vellium-button vellium-button-secondary" onClick={() => void window.electronAPI?.stopManagedBackend(DETECTED_LLAMA_BACKEND_ID)}>{t("llamaCpp.stop")}</button>
         ) : null}
-        <button type="button" className="primary" disabled={!readyToConfigure || busy} onClick={() => void configureManaged()}>
+        <button type="button" className="vellium-button vellium-button-primary" disabled={!readyToConfigure || busy} onClick={() => void configureManaged()}>
           {runtime?.status === "error" ? t("llamaCpp.retry") : t("llamaCpp.configureAndStart")}
         </button>
       </div>

@@ -3,6 +3,10 @@ import { api } from "../../shared/api";
 import { useI18n } from "../../shared/i18n";
 import type { AppSettings } from "../../shared/types/contracts";
 import { AgentsScreen } from "../agents/public";
+import { Button } from "../../components/Button";
+import { ToggleSwitch } from "../../components/FormControls";
+import { Notice } from "../../components/Panels";
+import { SettingRow, SettingsGroup } from "../../components/SettingRow";
 
 type LegacyView = "overview" | "agents";
 
@@ -60,18 +64,10 @@ export function LegacyScreen({
 
   if (view === "agents" && settings?.agentsEnabled) {
     return (
-      <div className={embedded ? "flex min-h-[680px] flex-col overflow-hidden rounded-2xl border border-border" : "flex h-full min-h-0 flex-col"}>
+      <div className={embedded ? "flex min-h-[680px] flex-col overflow-hidden rounded-[var(--panel-radius)] bg-bg-secondary" : "flex h-full min-h-0 flex-col"}>
         <div className="flex items-center justify-between gap-3 border-b border-border-subtle bg-bg-secondary px-4 py-2">
-          <button
-            type="button"
-            onClick={() => setView("overview")}
-            className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text-secondary hover:bg-bg-hover"
-          >
-            ← {t("legacy.back")}
-          </button>
-          <span className="rounded-full border border-warning-border bg-warning-subtle px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-warning">
-            {t("legacy.badge")}
-          </span>
+          <Button variant="ghost" onClick={() => setView("overview")}>← {t("legacy.back")}</Button>
+          <span className="ui-badge is-warning">{t("legacy.badge")}</span>
         </div>
         <div className="min-h-0 flex-1">
           <AgentsScreen
@@ -86,66 +82,44 @@ export function LegacyScreen({
   const legacyInterfaceEnabled = settings?.alternateSimpleMode === false;
 
   return (
-    <div className={embedded ? "" : "h-full overflow-y-auto p-4 md:p-6"}>
-      <div className="mx-auto max-w-5xl">
-        <div className="rounded-2xl border border-warning-border bg-warning-subtle p-5">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-xl font-semibold text-text-primary">{t("legacy.title")}</h1>
-            <span className="rounded-full border border-warning-border bg-bg-primary px-2 py-1 text-[10px] font-semibold uppercase tracking-[0.08em] text-warning">
-              {t("legacy.badge")}
-            </span>
-          </div>
-          <p className="mt-2 max-w-3xl text-sm leading-relaxed text-text-secondary">{t("legacy.description")}</p>
-        </div>
+    <div className={embedded ? "space-y-4" : "h-full space-y-4 overflow-y-auto p-4 md:p-6"}>
+      <Notice tone="warning" title={t("legacy.title")}>{t("legacy.description")}</Notice>
 
-        <div className="mt-5 grid gap-4 md:grid-cols-2">
-          <section className="rounded-2xl border border-border bg-bg-secondary p-5">
-            <div className="text-base font-semibold text-text-primary">{t("legacy.agents")}</div>
-            <p className="mt-2 min-h-10 text-xs leading-relaxed text-text-tertiary">{t("legacy.agentsDesc")}</p>
-            <label className="mt-5 flex items-center justify-between gap-4 rounded-xl border border-border-subtle bg-bg-primary px-3 py-3">
-              <span className="text-sm font-medium text-text-secondary">{t("legacy.agentsEnable")}</span>
-              <input
-                type="checkbox"
-                checked={settings?.agentsEnabled === true}
-                disabled={!settings || saving === "agents"}
-                onChange={(event) => void updateLegacySetting("agents", { agentsEnabled: event.target.checked })}
-              />
-            </label>
-            <button
-              type="button"
-              disabled={!settings?.agentsEnabled}
-              onClick={() => setView("agents")}
-              className="mt-4 w-full rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-text-inverse hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-50"
-            >
-              {t("legacy.agentsOpen")}
-            </button>
-          </section>
+      <SettingsGroup
+        title={t("legacy.agents")}
+        description={t("legacy.agentsDesc")}
+        actions={(
+          <Button variant="primary" disabled={!settings?.agentsEnabled} onClick={() => setView("agents")}>
+            {t("legacy.agentsOpen")}
+          </Button>
+        )}
+      >
+        <SettingRow toggle label={t("legacy.agentsEnable")} disabled={!settings || saving === "agents"}>
+          <ToggleSwitch
+            ariaLabel={t("legacy.agentsEnable")}
+            checked={settings?.agentsEnabled === true}
+            disabled={!settings || saving === "agents"}
+            onChange={(event) => void updateLegacySetting("agents", { agentsEnabled: event.target.checked })}
+          />
+        </SettingRow>
+      </SettingsGroup>
 
-          <section className="rounded-2xl border border-border bg-bg-secondary p-5">
-            <div className="text-base font-semibold text-text-primary">{t("legacy.interface")}</div>
-            <p className="mt-2 min-h-10 text-xs leading-relaxed text-text-tertiary">{t("legacy.interfaceDesc")}</p>
-            <label className="mt-5 flex items-center justify-between gap-4 rounded-xl border border-border-subtle bg-bg-primary px-3 py-3">
-              <span className="text-sm font-medium text-text-secondary">
-                {legacyInterfaceEnabled ? t("legacy.interfaceEnable") : t("legacy.simpleActive")}
-              </span>
-              <input
-                type="checkbox"
-                checked={legacyInterfaceEnabled}
-                disabled={!settings || saving === "interface"}
-                onChange={(event) => void updateLegacySetting("interface", {
-                  alternateSimpleMode: !event.target.checked
-                })}
-              />
-            </label>
-          </section>
-        </div>
+      <SettingsGroup title={t("legacy.interface")} description={t("legacy.interfaceDesc")}>
+        <SettingRow
+          toggle
+          label={legacyInterfaceEnabled ? t("legacy.interfaceEnable") : t("legacy.simpleActive")}
+          disabled={!settings || saving === "interface"}
+        >
+          <ToggleSwitch
+            ariaLabel={t("legacy.interface")}
+            checked={legacyInterfaceEnabled}
+            disabled={!settings || saving === "interface"}
+            onChange={(event) => void updateLegacySetting("interface", { alternateSimpleMode: !event.target.checked })}
+          />
+        </SettingRow>
+      </SettingsGroup>
 
-        {status ? (
-          <div className="mt-4 rounded-xl border border-border-subtle bg-bg-secondary px-4 py-3 text-xs text-text-secondary">
-            {status}
-          </div>
-        ) : null}
-      </div>
+      {status ? <p className="settings-group-note" role="status">{status}</p> : null}
     </div>
   );
 }

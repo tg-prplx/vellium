@@ -1,28 +1,34 @@
-import { StatusMessage } from "./FormControls";
-import type { SettingsCategory, SettingsCategoryNavItem } from "../config";
+import type { TranslationKey } from "../../../shared/i18n";
+import type { SettingsCategory, SettingsCategoryNavItem, SettingsSectionLink } from "../config";
 
 interface SettingsSidebarProps {
   activeProviderName: string;
   activeModel: string;
   activeCategory: SettingsCategory;
   categoryNav: SettingsCategoryNavItem[];
+  sections: SettingsSectionLink[];
   statusText: string;
   statusVariant: "info" | "success" | "error";
   onCategoryChange: (category: SettingsCategory) => void;
-  onDangerZoneClick: () => void;
+  onSectionClick: (sectionId: string) => void;
   onOpenSearch: () => void;
-  t: (key: any) => string;
+  t: (key: TranslationKey) => string;
 }
 
+/**
+ * Settings navigation: search, the current model, categories, and the sections of the open
+ * category (so long pages stay navigable without a second in-page menu).
+ */
 export function SettingsSidebar({
   activeProviderName,
   activeModel,
   activeCategory,
   categoryNav,
+  sections,
   statusText,
   statusVariant,
   onCategoryChange,
-  onDangerZoneClick,
+  onSectionClick,
   onOpenSearch,
   t
 }: SettingsSidebarProps) {
@@ -30,19 +36,31 @@ export function SettingsSidebar({
   const advancedCategories = categoryNav.filter((category) => category.group === "advanced");
 
   function renderCategory(category: SettingsCategoryNavItem) {
+    const active = activeCategory === category.id;
     return (
-      <button
-        key={category.id}
-        type="button"
-        onClick={() => onCategoryChange(category.id)}
-        className={`settings-nav-item ${activeCategory === category.id ? "is-active" : ""}`}
-        title={category.description}
-      >
-        <svg className="settings-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5} aria-hidden="true">
-          <path strokeLinecap="round" strokeLinejoin="round" d={category.icon} />
-        </svg>
-        <span className="min-w-0 flex-1 truncate">{category.label}</span>
-      </button>
+      <div key={category.id}>
+        <button
+          type="button"
+          onClick={() => onCategoryChange(category.id)}
+          className={`settings-nav-item ${active ? "is-active" : ""}`}
+          aria-current={active ? "page" : undefined}
+          title={category.description}
+        >
+          <svg className="settings-nav-icon" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.6} aria-hidden="true">
+            <path strokeLinecap="round" strokeLinejoin="round" d={category.icon} />
+          </svg>
+          <span className="min-w-0 flex-1 truncate">{category.label}</span>
+        </button>
+        {active && sections.length > 1 ? (
+          <div className="settings-nav-sections">
+            {sections.map((section) => (
+              <button key={section.id} type="button" className="settings-nav-section" onClick={() => onSectionClick(section.id)}>
+                {section.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
     );
   }
 
@@ -56,43 +74,28 @@ export function SettingsSidebar({
         <kbd>⌘⇧P</kbd>
       </button>
 
-      <div className="settings-sidebar-status">
-        <div className="mb-2 text-[10px] font-semibold uppercase tracking-[0.08em] text-text-tertiary">
-          {t("settings.currentSetup")}
-        </div>
-        <div className="space-y-1.5">
-          <div className="rounded-lg border border-border-subtle bg-bg-primary px-2.5 py-1.5">
-            <div className="text-[9px] uppercase tracking-[0.06em] text-text-tertiary">{t("settings.provider")}</div>
-            <div className="truncate text-xs font-semibold text-text-primary">{activeProviderName || "—"}</div>
-          </div>
-          <div className="rounded-lg border border-border-subtle bg-bg-primary px-2.5 py-1.5">
-            <div className="text-[9px] uppercase tracking-[0.06em] text-text-tertiary">{t("chat.model")}</div>
-            <div className="truncate text-xs font-semibold text-text-primary">{activeModel || "—"}</div>
-          </div>
-        </div>
-      </div>
+      <button
+        type="button"
+        className={`settings-sidebar-model ${activeModel ? "is-ready" : "is-missing"}`}
+        onClick={() => onCategoryChange("connection")}
+        title={t("settings.activeModel")}
+      >
+        <span className="settings-sidebar-model-dot" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="settings-sidebar-model-name">{activeModel || t("settings.noActiveModel")}</span>
+          {activeProviderName ? <span className="settings-sidebar-model-provider">{activeProviderName}</span> : null}
+        </span>
+      </button>
 
-      <nav className="settings-sidebar-nav">
+      <nav className="settings-sidebar-nav" aria-label={t("settings.settingsLabel")}>
         <div className="settings-nav-group-label">{t("settings.mainSettings")}</div>
         {mainCategories.map(renderCategory)}
         <div className="settings-nav-group-label">{t("settings.advancedSettings")}</div>
         {advancedCategories.map(renderCategory)}
-        <div className="settings-nav-divider" />
-        <button
-          type="button"
-          onClick={onDangerZoneClick}
-          className="settings-nav-item"
-          style={{ color: "var(--color-danger)" }}
-        >
-          <svg className="h-4 w-4 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.5}>
-            <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
-          </svg>
-          <span>{t("settings.dangerZone")}</span>
-        </button>
       </nav>
 
-      <div className="settings-sidebar-footer">
-        <StatusMessage text={statusText} variant={statusVariant} />
+      <div className={`settings-sidebar-footer is-${statusVariant}`} role="status" aria-live="polite">
+        {statusText}
       </div>
     </aside>
   );

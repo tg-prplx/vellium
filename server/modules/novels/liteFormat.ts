@@ -74,6 +74,14 @@ export function parseLiteText(raw: string, knownNames: string[] = []): LiteBatch
     current.lines.push({ speaker, text });
   }
   flush();
+  // Options without a "? " line: a final narration line ending in "?" is the question.
+  if (choices.length >= 2 && !question && scenes.length) {
+    const lines = scenes[scenes.length - 1].lines, last = lines[lines.length - 1];
+    if (last && !last.speaker && /[?？]\s*$/.test(last.text) && last.text.length <= 300) {
+      question = last.text; lines.pop();
+      if (!lines.length) scenes.pop();
+    }
+  }
   if (!scenes.length) throw new Error("The model returned no story text");
   // Lines after the last story line still describe it.
   const last = Math.min(scenes.length, MAX_SCENES) - 1;

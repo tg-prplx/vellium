@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ThreePanelLayout, PanelTitle, EmptyState } from "../../components/Panels";
+import { ThreePanelLayout, PanelTitle, EmptyState, Notice } from "../../components/Panels";
+import { Button } from "../../components/Button";
 import { api } from "../../shared/api";
 import { useI18n } from "../../shared/i18n";
 import type { RagCollection, RagDocument } from "../../shared/types/contracts";
@@ -182,7 +183,7 @@ export function KnowledgeScreen() {
 
   return (
     <ThreePanelLayout
-      className="knowledge-workspace"
+      className="knowledge-workspace library-workspace"
       leftClassName="knowledge-library-panel"
       centerClassName="knowledge-editor-panel"
       rightClassName="knowledge-help-panel"
@@ -191,36 +192,33 @@ export function KnowledgeScreen() {
       left={
         <>
           <PanelTitle
-            action={collections.length > 0 ? (
-              <button
-                onClick={() => { void createCollection(); }}
-                disabled={mutatingCollection}
-                className="knowledge-primary-action rounded-md bg-accent px-2.5 py-1 text-[11px] font-semibold text-text-inverse hover:bg-accent-hover"
-              >
-                + {t("chat.new")}
-              </button>
-            ) : undefined}
+            count={collections.length || undefined}
+            action={<Button variant="primary" onClick={() => { void createCollection(); }} disabled={mutatingCollection}>+ {t("chat.new")}</Button>}
           >
             {t("knowledge.title")}
           </PanelTitle>
           {loading ? (
             <div className="text-xs text-text-tertiary">{t("knowledge.loading")}</div>
           ) : collections.length === 0 ? (
-            <EmptyState title={t("knowledge.emptyTitle")} description={t("knowledge.emptyDesc")} />
+            <EmptyState compact title={t("knowledge.emptyTitle")} />
           ) : (
-            <div className="space-y-1">
+            <div className="ui-list">
               {collections.map((collection) => (
                 <button
                   key={collection.id}
+                  type="button"
                   onClick={() => setSelectedId(collection.id)}
-                  className={`knowledge-collection-item ${
-                    selectedId === collection.id
-                      ? "is-active"
-                      : ""
-                  }`}
+                  className={`ui-list-item${selectedId === collection.id ? " is-active" : ""}`}
                 >
-                  <div className="truncate text-sm font-medium text-text-primary">{collection.name}</div>
-                  <div className="mt-0.5 text-[11px] text-text-tertiary">{collection.scope}</div>
+                  <span className="ui-list-item-icon" aria-hidden="true">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V7z" />
+                    </svg>
+                  </span>
+                  <span className="ui-list-item-body">
+                    <span className="ui-list-item-title block">{collection.name}</span>
+                    <span className="ui-list-item-meta block">{collection.scope}</span>
+                  </span>
                 </button>
               ))}
             </div>
@@ -323,36 +321,31 @@ export function KnowledgeScreen() {
           </div>
         ) : (
           <EmptyState
-            title={t("knowledge.selectCollection")}
-            description={t("knowledge.selectCollectionDesc")}
+            title={collections.length ? t("knowledge.selectCollection") : t("knowledge.emptyTitle")}
+            description={collections.length ? t("knowledge.selectCollectionDesc") : t("knowledge.emptyDesc")}
             action={collections.length === 0 && (
-              <button
-                type="button"
-                onClick={() => { void createCollection(); }}
-                disabled={mutatingCollection}
-                className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-text-inverse hover:bg-accent-hover disabled:opacity-40"
-              >
+              <Button variant="primary" onClick={() => { void createCollection(); }} disabled={mutatingCollection}>
                 {t("knowledge.createCollection")}
-              </button>
+              </Button>
             )}
           />
         )
       }
       right={
-        <div className="knowledge-help-content space-y-4 text-xs text-text-secondary">
+        <>
           <PanelTitle>{t("knowledge.howItWorks")}</PanelTitle>
-          <div className="border-b border-border-subtle pb-3 leading-relaxed">
-            <div className="font-medium text-text-primary">{t("knowledge.howItWorksLexical")}</div>
-            <div className="mt-1">{t("knowledge.howItWorksLexicalDesc")}</div>
+          <div className="ui-help-list">
+            <div className="ui-help-card">
+              <div className="ui-help-card-title">{t("knowledge.howItWorksLexical")}</div>
+              <div className="ui-help-card-text">{t("knowledge.howItWorksLexicalDesc")}</div>
+            </div>
+            <div className="ui-help-card">
+              <div className="ui-help-card-title">{t("knowledge.howItWorksVector")}</div>
+              <div className="ui-help-card-text">{t("knowledge.howItWorksVectorDesc")}</div>
+            </div>
+            {status ? <Notice>{status}</Notice> : null}
           </div>
-          <div className="leading-relaxed">
-            <div className="font-medium text-text-primary">{t("knowledge.howItWorksVector")}</div>
-            <div className="mt-1">{t("knowledge.howItWorksVectorDesc")}</div>
-          </div>
-          {status && (
-            <div className="rounded-lg border border-border-subtle bg-bg-primary p-3 text-[11px] text-text-tertiary">{status}</div>
-          )}
-        </div>
+        </>
       }
     />
   );

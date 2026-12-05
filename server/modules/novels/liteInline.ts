@@ -3,6 +3,7 @@ import type { NovelStory } from "../../../src/shared/types/novels.js";
 import type { LiteBatch, LiteMarker } from "./liteFormat.js";
 import { nameList, type DirectorPlan } from "./liteDirector.js";
 import { normalizeOutfit } from "./wardrobe.js";
+import { matchesPerson, sameName } from "./names.js";
 import { hasPictureLook, knownOutfit } from "./looks.js";
 import { inferCamera, isViewerWord, protagonistCharacter } from "./protagonist.js";
 import { text } from "./normalize.js";
@@ -36,7 +37,7 @@ export function inlinePlan(story: NovelStory, batch: LiteBatch, count: number, p
   return plan;
 }
 
-const same = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+const same = sameName;
 /** Inline lines win; the director fills what they missed. */
 export function mergePlans(inline: DirectorPlan, directed: DirectorPlan | null): DirectorPlan {
   if (!directed) return inline;
@@ -68,7 +69,7 @@ export function sparseScenes(story: NovelStory, count: number, plan: DirectorPla
 export function peopleToDescribe(story: NovelStory, count: number, plan: DirectorPlan, layers: boolean) {
   const hero = protagonistCharacter(story);
   const given = (name: string) => plan.people.some((p) => same(p.name, name) && p.look);
-  const find = (name: string) => story.memory.characters.find((c) => same(c.name, name) || same(c.name.split(/\s+/)[0], name) || same(c.name, name.split(/\s+/)[0]))
+  const find = (name: string) => story.memory.characters.find((c) => matchesPerson(name, c.name))
     || (hero && (same(hero.name, name) || isViewerWord(name)) ? hero : undefined);
   const needed = layers
     ? story.scenes.slice(-count).flatMap((scene) => scene.lines.map((line) => line.speaker.trim()))

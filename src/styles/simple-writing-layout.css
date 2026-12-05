@@ -174,24 +174,6 @@
   border-bottom: 1px solid var(--color-border-subtle);
 }
 
-.writing-library-search {
-  width: 100%;
-  min-height: 35px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 10px;
-  padding: 0 10px;
-  outline: none;
-  color: var(--color-text-primary);
-  background: color-mix(in srgb, var(--color-bg-primary) 68%, transparent);
-  font-size: 11px;
-  transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
-}
-
-.writing-library-search:focus {
-  border-color: var(--color-accent-border);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-accent) 10%, transparent);
-}
-
 .writing-library-import,
 .writing-control-panel {
   border: 1px solid color-mix(in srgb, var(--color-border) 76%, transparent);

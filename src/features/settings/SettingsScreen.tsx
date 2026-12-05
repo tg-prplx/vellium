@@ -3,7 +3,6 @@ import { isPluginDevAutoRefreshEnabled, PluginSlotMount, setPluginDevAutoRefresh
 import { api } from "../../shared/api";
 import { useI18n } from "../../shared/i18n";
 import { triggerBlobDownload } from "../../shared/download";
-import { PROVIDER_PRESETS, type ProviderPreset } from "../../shared/providerPresets";
 import { pickLoadedModelId } from "../../shared/modelSelection";
 import { useDataCatalogRefresh } from "../../shared/useDataCatalogRefresh";
 import { buildManagedBackendCommand, defaultManagedBackendConfig, defaultManagedBackendLlamaCppOptions, normalizeManagedBackends, parseManagedBackendCommand, resolveManagedBackendBaseUrl } from "../../shared/managedBackends";
@@ -11,9 +10,12 @@ import type { ApiParamPolicy, AppSettings, ManagedBackendConfig, ManagedBackendL
 import { FieldLabel, InputField, SelectField, TextareaField, ToggleSwitch } from "./components/FormControls";
 import { ModalShell } from "../../components/ModalShell";
 import { IconButton } from "../../components/IconButton";
+import { Button } from "../../components/Button";
+import { EmptyState, Notice } from "../../components/Panels";
 import { SettingsSidebar } from "./components/SettingsSidebar";
 import { ManagedBackendsSettings } from "./components/ManagedBackendsSettings";
-import { LlamaCppEndpointSettings } from "./components/LlamaCppEndpointSettings";
+import { ProviderSettings } from "./components/ProviderSettings";
+import { ProviderEditorModal, type ProviderEditorStep } from "./components/ProviderEditorModal";
 import { LlamaCppQuickSetup } from "../../components/LlamaCppQuickSetup";
 import { WallpaperThemePanel } from "./components/WallpaperThemePanel";
 import { RuntimeTuningSettings } from "./components/RuntimeTuningSettings";
@@ -28,54 +30,8 @@ import { LegacyScreen } from "../legacy/public";
 import { buildSettingsNavigation, DEFAULT_PROMPT_STACK, DEFAULT_SCENE_FIELD_VISIBILITY, PROMPT_STACK_COLORS, type SettingsCategory } from "./config";
 import { buildPluginPermissionDraft, buildPluginSettingsDraft, hasHighRiskPluginPermissions, normalizeApiParamPolicy, normalizePromptStack, pluginPermissionDescription, pluginPermissionTone, promptBlockLabel, scrollToSettingsSection, sanitizePluginSettingsFieldValue } from "./utils";
 import { useInitialSettingsNavigation } from "./hooks/useInitialSettingsNavigation";
-import { useLlamaCppEndpointEditor } from "./hooks/useLlamaCppEndpointEditor";
+import { useProviderDraft } from "./hooks/useProviderDraft";
 import { applyWallpaperThemePalette, clearWallpaperTheme, generateWallpaperThemePalette, isWallpaperThemeEnabled, readWallpaperThemePalette, setWallpaperThemeEnabled, storeWallpaperThemePalette } from "../../shared/wallpaperTheme";
-function isLocalProviderEndpoint(url: string): boolean {
-  try {
-    const parsed = new URL(url);
-    const hostname = parsed.hostname.replace(/^\[|\]$/g, "").toLowerCase();
-    if (hostname === "localhost" || hostname.endsWith(".local")) return true;
-    if (hostname === "::1" || hostname.startsWith("fc") || hostname.startsWith("fd") || hostname.startsWith("fe80:")) {
-      return true;
-    }
-
-    const parts = hostname.split(".").map((segment) => Number(segment));
-    if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
-      return false;
-    }
-
-    return parts[0] === 10
-      || parts[0] === 127
-      || parts[0] === 0
-      || (parts[0] === 192 && parts[1] === 168)
-      || (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31)
-      || (parts[0] === 169 && parts[1] === 254);
-  } catch {
-    return false;
-  }
-}
-
-function resolveProviderPresetKey(provider: Pick<ProviderProfile, "id" | "baseUrl" | "providerType">): string {
-  const normalizedType = provider.providerType === "koboldcpp" || provider.providerType === "custom"
-    ? provider.providerType
-    : "openai";
-  const preset = PROVIDER_PRESETS.find((item) => (
-    item.defaultId === provider.id
-    || (item.baseUrl === provider.baseUrl && item.providerType === normalizedType)
-  ));
-  if (preset) return preset.key;
-  if (normalizedType === "koboldcpp") return "koboldcpp";
-  if (normalizedType === "custom") return "custom";
-  return "custom";
-}
-
-function parseManualModels(raw: string): string[] {
-  return raw
-    .split(/\r?\n|,/)
-    .map((item) => item.trim())
-    .filter(Boolean);
-}
-
 function clampInteger(raw: string, fallback: number, min: number, max: number): number {
   const parsed = Number(raw);
   if (!Number.isFinite(parsed)) return fallback;
@@ -119,28 +75,6 @@ async function prepareSimpleModeWallpaper(file: File, t: (key: any) => string): 
   }
 }
 
-type SettingsActionIconName = "add" | "refresh" | "edit" | "test" | "save" | "models" | "activate" | "voice" | "tour";
-
-function SettingsActionIcon({ name }: { name: SettingsActionIconName }) {
-  const paths: Record<SettingsActionIconName, string> = {
-    add: "M12 5v14M5 12h14",
-    refresh: "M20 7v5h-5M4 17v-5h5M18.4 9A7 7 0 006.2 6.2L4 9m16 6l-2.2 2.8A7 7 0 015.6 15",
-    edit: "M4 20h4l10.5-10.5a2.12 2.12 0 00-3-3L5 17v3zM13.5 8.5l3 3",
-    test: "M9 3h6m-5 0v5l-5 9a2 2 0 001.75 3h10.5A2 2 0 0019 17l-5-9V3M7.5 15h9",
-    save: "M5 4h12l2 2v14H5V4zm3 0v6h8V4M8 20v-6h8v6",
-    models: "M12 3l8 4-8 4-8-4 8-4zm8 9l-8 4-8-4m16 5l-8 4-8-4",
-    activate: "M5 12h13m-5-5l5 5-5 5",
-    voice: "M12 3a3 3 0 00-3 3v6a3 3 0 006 0V6a3 3 0 00-3-3zm-6 9a6 6 0 0012 0M12 18v3m-3 0h6",
-    tour: "M12 3l1.7 4.3L18 9l-4.3 1.7L12 15l-1.7-4.3L6 9l4.3-1.7L12 3zm6 11l.8 2.2L21 17l-2.2.8L18 20l-.8-2.2L15 17l2.2-.8L18 14z"
-  };
-
-  return (
-    <svg className="settings-action-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
-      <path strokeLinecap="round" strokeLinejoin="round" d={paths[name]} />
-    </svg>
-  );
-}
-
 export function SettingsScreen({
   initialCategory,
   initialSectionId,
@@ -177,11 +111,6 @@ export function SettingsScreen({
   const [selectedProviderId, setSelectedProviderId] = useState("");
   const [selectedModelId, setSelectedModelId] = useState("");
 
-  const [selectedPresetKey, setSelectedPresetKey] = useState("openai");
-  const selectedPreset = useMemo(
-    () => PROVIDER_PRESETS.find((p) => p.key === selectedPresetKey) ?? PROVIDER_PRESETS[0],
-    [selectedPresetKey]
-  );
   const pluginThemes = useMemo(() => {
     return plugins
       .flatMap((plugin) => plugin.themes.map((theme) => ({
@@ -212,45 +141,20 @@ export function SettingsScreen({
   const managedBackends = useMemo(() => normalizeManagedBackends(settings?.managedBackends), [settings?.managedBackends]);
   const managedBackendStateMap = useMemo(() => new Map(managedBackendStates.map((item) => [item.backendId, item])), [managedBackendStates]);
 
-  const [providerId, setProviderId] = useState(selectedPreset.defaultId);
-  const [providerName, setProviderName] = useState(selectedPreset.defaultName);
-  const [providerBaseUrl, setProviderBaseUrl] = useState(selectedPreset.baseUrl);
-  const [providerApiKey, setProviderApiKey] = useState("");
-  const [providerProxyUrl, setProviderProxyUrl] = useState("");
-  const [providerLocalOnly, setProviderLocalOnly] = useState(selectedPreset.localOnly);
-  const [providerType, setProviderType] = useState<"openai" | "koboldcpp" | "custom">(selectedPreset.providerType);
-  const [providerAdapterId, setProviderAdapterId] = useState("");
-  const [providerManualModels, setProviderManualModels] = useState("");
-  const editingProvider = useMemo(
-    () => providers.find((provider) => provider.id === providerId) ?? null,
-    [providers, providerId]
-  );
-  const selectedProviderProfile = useMemo(
-    () => providers.find((provider) => provider.id === selectedProviderId) ?? null,
-    [providers, selectedProviderId]
-  );
-  const llamaCppEditor = useLlamaCppEndpointEditor({
-    baseUrl: providerBaseUrl,
-    apiKey: providerApiKey,
-    fullLocalOnly: providerLocalOnly,
-    editingProvider,
+  const [providerEditor, setProviderEditor] = useState<{ mode: "add" | "edit"; step: ProviderEditorStep } | null>(null);
+  const providerDraft = useProviderDraft({
+    providers,
     t,
-    showResult
+    showResult,
+    runAction: runSettingsAction,
+    onSaved: (saved, list) => {
+      setProviders(list);
+      if (!settingsRef.current?.activeProviderId) setSelectedProviderId(saved.id);
+    },
+    onPresetApplied: (preset) => {
+      if (preset.key === "openai") void patchApiParamPolicy({ openai: { sendSampler: false } });
+    }
   });
-  const draftManualModels = useMemo(() => parseManualModels(providerManualModels), [providerManualModels]);
-  const draftProviderIsLocalEndpoint = useMemo(
-    () => isLocalProviderEndpoint(providerBaseUrl.trim()),
-    [providerBaseUrl]
-  );
-  const showExternalProviderWarning = providerLocalOnly && Boolean(providerBaseUrl.trim()) && !draftProviderIsLocalEndpoint;
-  const providerStats = useMemo(() => {
-    const local = providers.filter((provider) => provider.fullLocalOnly || isLocalProviderEndpoint(provider.baseUrl)).length;
-    return {
-      total: providers.length,
-      local,
-      remote: Math.max(providers.length - local, 0)
-    };
-  }, [providers]);
 
   const [activeCategory, setActiveCategory] = useState<SettingsCategory>("connection");
   const [mcpServersDraft, setMcpServersDraft] = useState<McpServerConfig[]>([]);
@@ -375,12 +279,6 @@ export function SettingsScreen({
       showResult(error instanceof Error ? error.message : String(error), "error");
     } finally { setSettingsActionBusy(false); }
   }
-  function getProviderTypeLabel(type?: ProviderProfile["providerType"] | "openai" | "koboldcpp" | "custom") {
-    if (type === "koboldcpp") return t("settings.providerTypeKobold");
-    if (type === "custom") return t("settings.providerTypeCustom");
-    return t("settings.providerTypeOpenAi");
-  }
-
   async function openPluginSettings(plugin: PluginDescriptor) {
     if (plugin.settingsFields.length === 0) return;
     setPluginSettingsPlugin(plugin);
@@ -478,37 +376,18 @@ export function SettingsScreen({
     }
   }
 
-  function applyPresetToForm(preset: ProviderPreset) {
-    setSelectedPresetKey(preset.key);
-    setProviderId(preset.defaultId);
-    setProviderName(preset.defaultName);
-    setProviderBaseUrl(preset.baseUrl);
-    setProviderProxyUrl("");
-    setProviderLocalOnly(preset.localOnly);
-    setProviderType(preset.providerType);
-    setProviderAdapterId("");
-    setProviderManualModels("");
-    llamaCppEditor.reset();
-    if (preset.key === "openai") {
-      void patchApiParamPolicy({ openai: { sendSampler: false } });
+  function openProviderEditor(provider?: ProviderProfile) {
+    setProviderResult("");
+    if (provider) {
+      providerDraft.loadProfile(provider);
+      setProviderEditor({ mode: "edit", step: "form" });
+    } else {
+      setProviderEditor({ mode: "add", step: "presets" });
     }
-    showResult(`${t("settings.presetApplied")}: ${preset.label}`, "info");
   }
 
-  function loadProviderIntoForm(profile: ProviderProfile) {
-    setSelectedPresetKey(resolveProviderPresetKey(profile));
-    setProviderId(profile.id);
-    setProviderName(profile.name);
-    setProviderBaseUrl(profile.baseUrl);
-    setProviderApiKey("");
-    setProviderProxyUrl(profile.proxyUrl || "");
-    setProviderLocalOnly(Boolean(profile.fullLocalOnly));
-    setProviderType(profile.providerType === "koboldcpp" || profile.providerType === "custom" ? profile.providerType : "openai");
-    setProviderAdapterId(profile.adapterId || "");
-    setProviderManualModels(Array.isArray(profile.manualModels) ? profile.manualModels.join("\n") : "");
-    llamaCppEditor.loadProfile(profile);
-    setSelectedProviderId(profile.id);
-    showResult(`${t("settings.providerLoadedIntoEditor")}: ${profile.name}`, "info");
+  async function saveProviderDraft() {
+    if (await providerDraft.save()) setProviderEditor(null);
   }
 
   async function patch(next: Partial<AppSettings>) {
@@ -807,77 +686,6 @@ export function SettingsScreen({
     });
   }
   useDataCatalogRefresh(["providers"], () => { api.providerList().then(setProviders).catch(() => undefined); });
-  function refreshProviders() { void runSettingsAction(async () => setProviders(await api.providerList())); }
-  async function saveProvider() {
-    if (settingsActionBusy) return;
-    if (!providerId.trim() || !providerName.trim() || !providerBaseUrl.trim()) {
-      showResult(t("settings.fillProviderRequired"), "error");
-      return;
-    }
-    if (providerType === "custom" && !providerAdapterId.trim()) {
-      showResult(t("settings.fillAdapterRequired"), "error");
-      return;
-    }
-    await runSettingsAction(async () => {
-      const saved = await api.providerUpsert({ id: providerId.trim(), name: providerName.trim(), baseUrl: providerBaseUrl.trim(),
-        apiKey: providerApiKey.trim() || "local-key", proxyUrl: providerProxyUrl.trim() || null,
-        fullLocalOnly: providerLocalOnly, providerType,
-        adapterId: providerType === "custom" ? providerAdapterId.trim() || null : null, manualModels: draftManualModels,
-        llamaCppManagementEnabled: providerType === "openai" && llamaCppEditor.enabled
-      });
-      setProviders(await api.providerList());
-      setSelectedProviderId(saved.id);
-      showResult(`${t("settings.providerSaved")}: ${saved.name}`, "success");
-    });
-  }
-  function buildProviderDraftPayload() {
-    return {
-      baseUrl: providerBaseUrl.trim(),
-      apiKey: providerApiKey.trim() || "local-key",
-      fullLocalOnly: providerLocalOnly,
-      providerType,
-      adapterId: providerType === "custom" ? providerAdapterId.trim() || null : null,
-      manualModels: draftManualModels
-    };
-  }
-
-  async function quickAddPreset() {
-    if (settingsActionBusy) return;
-    applyPresetToForm(selectedPreset);
-    await runSettingsAction(async () => {
-      await api.providerUpsert({ id: selectedPreset.defaultId, name: selectedPreset.defaultName, baseUrl: selectedPreset.baseUrl,
-        apiKey: providerApiKey.trim() || (selectedPreset.localOnly ? "local-key" : ""),
-        proxyUrl: null, fullLocalOnly: selectedPreset.localOnly, providerType: selectedPreset.providerType, adapterId: null,
-        llamaCppManagementEnabled: false
-      });
-      setProviders(await api.providerList()); setSelectedProviderId(selectedPreset.defaultId);
-      showResult(`${t("settings.presetProviderAdded")}: ${selectedPreset.label}`, "success");
-    });
-  }
-
-  async function testProvider() {
-    if (!providerBaseUrl.trim()) {
-      showResult(t("settings.fillProviderRequired"), "error");
-      return;
-    }
-    try {
-      const result = await api.providerPreviewTest(buildProviderDraftPayload());
-      if (!result.ok) {
-        showResult(result.error || t("settings.providerBlockedOrInvalid"), "error");
-        return;
-      }
-      const llamaStatus = providerType === "openai" ? await llamaCppEditor.refresh(false).catch(() => null) : null;
-      showResult(
-        llamaStatus?.detected
-          ? `${t("settings.connectionCheckOk")} · llama.cpp: ${t(`settings.llamaApiState.${llamaStatus.state}` as any)}`
-          : t("settings.connectionCheckOk"),
-        "success"
-      );
-    } catch (error) {
-      showResult(error instanceof Error ? error.message : String(error), "error");
-    }
-  }
-
   async function loadModels() {
     if (!selectedProviderId) { showResult(t("settings.selectProviderFirst"), "error"); return; }
     try {
@@ -889,24 +697,6 @@ export function SettingsScreen({
         list.length ? "success" : "info"
       );
     } catch (error) { showResult(`${t("settings.loadModelsFailed")}: ${error instanceof Error ? error.message : String(error)}`, "error"); }
-  }
-
-  async function loadDraftModels() {
-    if (!providerBaseUrl.trim()) {
-      showResult(t("settings.fillProviderRequired"), "error");
-      return;
-    }
-    try {
-      const list = await api.providerPreviewModels(buildProviderDraftPayload());
-      setModels(list);
-      setSelectedModelId((prev) => pickLoadedModelId(list, prev));
-      showResult(
-        list.length ? `${t("settings.modelsLoaded")}: ${list.length}` : t("settings.noModelsReturned"),
-        list.length ? "success" : "info"
-      );
-    } catch (error) {
-      showResult(`${t("settings.loadModelsFailed")}: ${error instanceof Error ? error.message : String(error)}`, "error");
-    }
   }
 
   async function loadCompressModels() {
@@ -1291,12 +1081,6 @@ export function SettingsScreen({
   const { categoryNav, categorySections } = useMemo(() => buildSettingsNavigation(t), [t]);
 
   const activeCategoryConfig = categoryNav.find((item) => item.id === activeCategory) ?? categoryNav[0];
-  const draftHasApiKey = Boolean(providerApiKey.trim()) || Boolean(editingProvider?.apiKeyMasked);
-  const canTestProvider = Boolean(providerBaseUrl.trim());
-  const primaryActionClass = "inline-flex items-center justify-center gap-1.5 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-text-inverse hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60";
-  const secondaryActionClass = "inline-flex items-center justify-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-medium text-text-secondary hover:bg-bg-hover disabled:cursor-not-allowed disabled:opacity-60";
-  const subtleChipClass = "inline-flex items-center rounded-md border border-border-subtle bg-bg-primary px-2 py-1 text-[10px] font-medium text-text-secondary";
-  const insetPanelClass = "rounded-lg border border-border-subtle bg-bg-primary";
   const autosaveProps = { commitMode: "debounced" as const, debounceMs: 420 };
   const autosaveVariant = settingsSaveState === "error" ? "error" : settingsSaveState === "saved" ? "success" : "info";
   const autosaveText = settingsSaveState === "saving"
@@ -1305,7 +1089,7 @@ export function SettingsScreen({
       ? t("settings.autosaveSaved")
       : settingsSaveState === "error"
         ? t("settings.autosaveError")
-        : t("settings.autosaveHint");
+        : t("settings.autosaveShort");
 
   if (!settings) {
     return <div className="flex h-full items-center justify-center"><div className="text-sm text-text-tertiary">{t("settings.loading")}</div></div>;
@@ -1318,433 +1102,41 @@ export function SettingsScreen({
         activeModel={settings.activeModel || ""}
         activeCategory={activeCategory}
         categoryNav={categoryNav}
+        sections={categorySections[activeCategory]}
         statusText={providerResult || autosaveText}
         statusVariant={providerResult ? resultVariant : autosaveVariant}
         onCategoryChange={setActiveCategory}
-        onDangerZoneClick={() => {
-          setActiveCategory("tools");
-          window.setTimeout(() => scrollToSettingsSection("settings-danger-zone"), 0);
-        }}
+        onSectionClick={scrollToSettingsSection}
         onOpenSearch={() => window.dispatchEvent(new CustomEvent("open-settings-search"))}
         t={t}
       />
 
       <div className="settings-content-area">
         <div className="settings-content-inner">
-          <div className="settings-workbench-header">
-            <div>
-              <div className="settings-workbench-kicker">{t("settings.settingsLabel")}</div>
-              <h1 className="settings-workbench-title">{activeCategoryConfig.label}</h1>
-              <p className="settings-workbench-desc">
-                {activeCategoryConfig.description}
-              </p>
-            </div>
-            <div className="settings-workbench-meta">
-              <span className="settings-workbench-pill">{activeProvider?.name || t("settings.provider")}</span>
-              <span className="settings-workbench-pill">{settings.activeModel || t("settings.selectModel")}</span>
-            </div>
-          </div>
-          <div className="settings-workbench-chip-row">
-            {categorySections[activeCategory].map((section) => (
-              <button
-                key={section.id}
-                onClick={() => scrollToSettingsSection(section.id)}
-                className="settings-workbench-chip"
-              >
-                {section.label}
-              </button>
-            ))}
-          </div>
+          <header className="settings-workbench-header">
+            <h1 className="settings-workbench-title">{activeCategoryConfig.label}</h1>
+            <p className="settings-workbench-desc">{activeCategoryConfig.description}</p>
+          </header>
 
-          {/* ===== CONNECTION ===== */}
           {activeCategory === "connection" && (
-            <div className="space-y-4">
-              <div id="settings-quick-presets" className="settings-section scroll-mt-24">
-                <div className="settings-section-header">
-                  <div>
-                    <div className="settings-section-title">{t("settings.quickPresets")}</div>
-                    <p className="settings-section-desc">{t("settings.quickPresetsDescConnection")}</p>
-                  </div>
-                </div>
-                <div className="grid gap-4 xl:grid-cols-[minmax(0,1.1fr)_280px]">
-                  <div>
-                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-                      {PROVIDER_PRESETS.map((preset) => (
-                        <button
-                          key={preset.key}
-                          onClick={() => applyPresetToForm(preset)}
-                          className={`rounded-lg border p-3 text-left transition-colors ${
-                            selectedPresetKey === preset.key
-                              ? "border-accent-border bg-accent-subtle"
-                              : "border-border-subtle bg-bg-primary hover:bg-bg-hover"
-                          }`}
-                        >
-                          <div className="text-xs font-semibold text-text-primary">{preset.label}</div>
-                          <div className="mt-1 text-[10px] leading-relaxed text-text-tertiary">{preset.description}</div>
-                          <div className="mt-2 text-[10px] text-text-tertiary">{preset.baseUrl}</div>
-                        </button>
-                      ))}
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      <button onClick={quickAddPreset} disabled={settingsActionBusy} className={primaryActionClass}>
-                        <SettingsActionIcon name="add" />
-                        {t("settings.quickAdd")}
-                      </button>
-                      <button onClick={refreshProviders} disabled={settingsActionBusy} className={secondaryActionClass}>
-                        <SettingsActionIcon name="refresh" />
-                        {t("settings.refresh")}
-                      </button>
-                    </div>
-                  </div>
-
-                  <div className={`${insetPanelClass} p-3`}>
-                    <div className="text-[11px] font-medium text-text-secondary">{t("settings.activeRouting")}</div>
-                    <div className="mt-2 text-sm font-semibold text-text-primary">
-                      {activeProvider?.name || t("settings.activeRoutingEmpty")}
-                    </div>
-                    <div className="mt-1 break-all text-[11px] leading-relaxed text-text-tertiary">
-                      {activeProvider?.baseUrl || t("settings.connectionOverviewDesc")}
-                    </div>
-                    <div className="settings-provider-counts" aria-label={t("settings.providerCount")}>
-                      <span><strong>{providerStats.total}</strong> {t("settings.providerCount")}</span>
-                      <span><strong>{providerStats.local}</strong> {t("settings.localEndpoints")}</span>
-                      <span><strong>{providerStats.remote}</strong> {t("settings.remoteEndpoints")}</span>
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {activeProvider && <span className={subtleChipClass}>{getProviderTypeLabel(activeProvider.providerType)}</span>}
-                      {settings.activeModel && <span className={subtleChipClass}>{settings.activeModel}</span>}
-                      {settings.fullLocalMode && <span className={subtleChipClass}>{t("settings.fullLocalMode")}</span>}
-                    </div>
-                    <div className="mt-3 flex flex-wrap gap-2">
-                      {activeProvider && (
-                        <button onClick={() => loadProviderIntoForm(activeProvider)} className={secondaryActionClass}>
-                          <SettingsActionIcon name="edit" />
-                          {t("chat.edit")}
-                        </button>
-                      )}
-                      <button onClick={testProvider} disabled={!canTestProvider} className={secondaryActionClass}>
-                        <SettingsActionIcon name="test" />
-                        {t("settings.test")}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="settings-provider-layout">
-                <div id="settings-manual-provider" className="settings-section settings-provider-editor scroll-mt-24">
-                  <div className="settings-section-header">
-                    <div>
-                      <div className="settings-section-title">{t("settings.manualConfig")}</div>
-                      <p className="settings-section-desc">{t("settings.providerEditorDesc")}</p>
-                    </div>
-                  </div>
-                  <div className="space-y-4">
-                    <div className="grid gap-3 md:grid-cols-2">
-                      <div>
-                        <FieldLabel>{t("settings.providerId")}</FieldLabel>
-                        <InputField value={providerId} onChange={setProviderId} placeholder={t("settings.providerIdPlaceholder")} />
-                      </div>
-                      <div>
-                        <FieldLabel>{t("settings.providerName")}</FieldLabel>
-                        <InputField value={providerName} onChange={setProviderName} placeholder={t("settings.providerNamePlaceholder")} />
-                      </div>
-                    </div>
-                    <div>
-                      <FieldLabel>{t("settings.baseUrl")}</FieldLabel>
-                      <InputField value={providerBaseUrl} onChange={setProviderBaseUrl} placeholder={t("settings.baseUrlPlaceholder")} />
-                    </div>
-                    <div className="grid gap-3 md:grid-cols-2">
-                      <div>
-                        <FieldLabel>{t("settings.providerType")}</FieldLabel>
-                        <SelectField value={providerType} onChange={(v) => setProviderType(v as "openai" | "koboldcpp" | "custom")}>
-                          <option value="openai">{t("settings.providerTypeOpenAi")}</option>
-                          <option value="koboldcpp">{t("settings.providerTypeKobold")}</option>
-                          <option value="custom">{t("settings.providerTypeCustom")}</option>
-                        </SelectField>
-                      </div>
-                      <div>
-                        <FieldLabel>{providerType === "custom" ? t("settings.adapterId") : t("settings.apiKey")}</FieldLabel>
-                        {providerType === "custom" ? (
-                          <InputField value={providerAdapterId} onChange={setProviderAdapterId} placeholder={t("settings.adapterIdPlaceholder")} />
-                        ) : (
-                          <InputField value={providerApiKey} onChange={setProviderApiKey} placeholder={selectedPreset.apiKeyHint} />
-                        )}
-                      </div>
-                    </div>
-                    <details className="settings-provider-advanced">
-                      <summary>{t("settings.providerAdvancedOptions")}</summary>
-                      <div className="settings-provider-advanced-body">
-                        <div className="grid gap-3 md:grid-cols-2">
-                          {providerType === "custom" && (
-                            <div>
-                              <FieldLabel>{t("settings.apiKey")}</FieldLabel>
-                              <InputField value={providerApiKey} onChange={setProviderApiKey} placeholder={selectedPreset.apiKeyHint} />
-                            </div>
-                          )}
-                          <div className={providerType === "custom" ? "" : "md:col-span-2"}>
-                            <FieldLabel>{t("settings.proxyUrl")}</FieldLabel>
-                            <InputField value={providerProxyUrl} onChange={setProviderProxyUrl} placeholder={t("settings.proxyUrlPlaceholder")} />
-                          </div>
-                        </div>
-                        <div>
-                          <div className="mb-1.5 flex items-center justify-between gap-3">
-                            <FieldLabel>{t("settings.providerManualFallback")}</FieldLabel>
-                            <span className="text-[11px] text-text-tertiary">{draftManualModels.length}</span>
-                          </div>
-                          <textarea
-                            value={providerManualModels}
-                            onChange={(e) => setProviderManualModels(e.target.value)}
-                            placeholder={"gpt-4.1\nmy-local-model\nclaude-sonnet"}
-                            rows={4}
-                            className="w-full rounded-lg border border-border bg-bg-primary px-3 py-2 text-sm text-text-primary placeholder:text-text-tertiary outline-hidden transition focus:border-accent"
-                          />
-                          <div className="mt-1 text-[11px] text-text-tertiary">{t("settings.providerManualFallbackDesc")}</div>
-                        </div>
-                        <label className="settings-toggle-row cursor-pointer">
-                          <div className="min-w-0">
-                            <div className="text-sm font-medium text-text-primary">{t("settings.localOnly")}</div>
-                            <div className="mt-0.5 text-[11px] text-text-tertiary">{t("settings.fullLocalDesc")}</div>
-                          </div>
-                          <ToggleSwitch checked={providerLocalOnly} onChange={(e) => setProviderLocalOnly(e.target.checked)} />
-                        </label>
-                        {showExternalProviderWarning && (
-                          <div className="rounded-lg border border-danger-border bg-danger-subtle px-3 py-2 text-xs text-danger">
-                            {t("settings.localOnlyExternalWarning")}
-                          </div>
-                        )}
-                        {providerType === "openai" ? (
-                          <LlamaCppEndpointSettings
-                            enabled={llamaCppEditor.enabled}
-                            busy={llamaCppEditor.busy}
-                            status={llamaCppEditor.status}
-                            canManageModels={Boolean(
-                              editingProvider
-                              && editingProvider.baseUrl.trim().replace(/\/+$/, "") === providerBaseUrl.trim().replace(/\/+$/, "")
-                              && editingProvider.llamaCppManagementEnabled
-                            )}
-                            onEnabledChange={llamaCppEditor.setEnabled}
-                            onRefresh={async () => { await llamaCppEditor.refresh(); }}
-                            onLoadModel={(model) => llamaCppEditor.changeModel(model, true)}
-                            onUnloadModel={(model) => llamaCppEditor.changeModel(model, false)}
-                            t={t}
-                          />
-                        ) : null}
-                      </div>
-                    </details>
-                    <div className="flex flex-wrap gap-2">
-                      <button onClick={saveProvider} disabled={settingsActionBusy} className={primaryActionClass}><SettingsActionIcon name="save" />{t("settings.saveProvider")}</button>
-                      <button onClick={testProvider} disabled={!canTestProvider} className={secondaryActionClass}><SettingsActionIcon name="test" />{t("settings.test")}</button>
-                      <button onClick={loadDraftModels} disabled={!canTestProvider} className={secondaryActionClass}><SettingsActionIcon name="refresh" />{t("settings.refresh")}</button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="settings-provider-library-column">
-                  <div className="settings-section">
-                    <div className="settings-section-header">
-                      <div>
-                        <div className="settings-section-title">{t("settings.providerLibrary")}</div>
-                        <p className="settings-section-desc">{t("settings.providerLibraryDesc")}</p>
-                      </div>
-                    </div>
-                    {providers.length > 0 ? (
-                      <div className="settings-provider-list">
-                        {providers.map((provider) => {
-                          const isEditing = provider.id === providerId;
-                          const isActive = provider.id === settings.activeProviderId;
-                          return (
-                            <button
-                              key={provider.id}
-                              onClick={() => loadProviderIntoForm(provider)}
-                              className={`w-full rounded-lg border p-3 text-left transition-colors ${
-                                isEditing
-                                  ? "border-accent-border bg-accent-subtle"
-                                  : isActive
-                                    ? "border-border bg-bg-primary"
-                                    : "border-border-subtle bg-bg-primary hover:bg-bg-hover"
-                              }`}
-                            >
-                              <div className="flex min-w-0 items-start justify-between gap-2">
-                                <div className="min-w-0">
-                                  <div className="truncate text-xs font-semibold text-text-primary">{provider.name}</div>
-                                  <div className="mt-0.5 truncate text-[10px] text-text-tertiary">{provider.id}</div>
-                                </div>
-                                {isActive && <span className={`${subtleChipClass} shrink-0`}>{t("settings.activeModelSet")}</span>}
-                              </div>
-                              <div className="mt-2 break-all text-[10px] leading-relaxed text-text-tertiary">{provider.baseUrl}</div>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    ) : (
-                      <div className={`${insetPanelClass} px-3 py-2 text-xs text-text-tertiary`}>
-                        {t("settings.providerLibraryHint")}
-                      </div>
-                    )}
-                  </div>
-
-                  <div className="settings-provider-draft-summary">
-                    <div className="settings-section-header">
-                      <div>
-                        <div className="settings-provider-summary-title">{providerName || t("settings.provider")}</div>
-                      </div>
-                    </div>
-                    <div className="space-y-2">
-                      <div className="flex items-center justify-between gap-3 text-xs text-text-secondary">
-                        <span>{t("settings.providerType")}</span>
-                        <span className="text-text-primary">{getProviderTypeLabel(providerType)}</span>
-                      </div>
-                      <div className="flex items-center justify-between gap-3 text-xs text-text-secondary">
-                        <span>{t("settings.apiKey")}</span>
-                        <span className="text-text-primary">{draftHasApiKey ? t("chat.enable") : "—"}</span>
-                      </div>
-                      <div className="flex items-center justify-between gap-3 text-xs text-text-secondary">
-                        <span>{t("settings.providerManualFallback")}</span>
-                        <span className="text-text-primary">{draftManualModels.length || "—"}</span>
-                      </div>
-                      <div className="flex items-center justify-between gap-3 text-xs text-text-secondary">
-                        <span>{t("settings.localOnly")}</span>
-                        <span className="text-text-primary">{providerLocalOnly ? t("chat.enable") : t("chat.disable")}</span>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_280px]">
-                <div id="settings-active-model" className="settings-section scroll-mt-24">
-                  <div className="settings-section-header">
-                    <div>
-                      <div className="settings-section-title">{t("settings.activeModel")}</div>
-                      <p className="settings-section-desc">{t("settings.activeModelDesc")}</p>
-                    </div>
-                  </div>
-                  <div className="space-y-3">
-                    <div>
-                      <FieldLabel>{t("settings.provider")}</FieldLabel>
-                      <SelectField value={selectedProviderId} onChange={setSelectedProviderId} disabled={settingsActionBusy}>
-                        <option value="">{t("settings.selectProvider")}</option>
-                        {providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                      </SelectField>
-                      {selectedProviderId && selectedProviderId !== settings.activeProviderId && (
-                        <p className="mt-1.5 text-[11px] text-warning">{t("settings.providerNotActiveHint")}</p>
-                      )}
-                    </div>
-                    <div>
-                      <div className="mb-1.5 flex items-center justify-between">
-                        <FieldLabel>{t("chat.model")}</FieldLabel>
-                        <button onClick={loadModels} disabled={!selectedProviderId} className={secondaryActionClass}>
-                          <SettingsActionIcon name="models" />
-                          {t("settings.loadModels")}
-                        </button>
-                      </div>
-                      <SelectField value={selectedModelId} onChange={(value) => { void applyActiveModel(value); }} disabled={!selectedProviderId || settingsActionBusy}>
-                        <option value="">{t("settings.selectModel")}</option>
-                        {models.map((m) => <option key={m.id} value={m.id}>{m.label || m.id}</option>)}
-                      </SelectField>
-                    </div>
-                    <div className="text-[11px] text-text-tertiary">
-                      {models.length ? `${t("settings.modelsLoaded")}: ${models.length}` : t("settings.noModelsReturned")}
-                      {selectedProviderProfile?.baseUrl ? ` • ${selectedProviderProfile.baseUrl}` : ""}
-                    </div>
-                    <div className={`${insetPanelClass} flex items-center gap-2 px-3 py-2 text-xs`}>
-                      <span className={`h-2 w-2 shrink-0 rounded-full ${settings.activeModel ? "bg-success" : "bg-warning"}`} aria-hidden="true" />
-                      <span className="text-text-tertiary">{t("settings.activeModelInUse")}:</span>
-                      <span className="min-w-0 truncate font-medium text-text-primary">
-                        {settings.activeModel
-                          ? `${providers.find((p) => p.id === settings.activeProviderId)?.name || settings.activeProviderId || ""} / ${settings.activeModel}`
-                          : t("chat.noModel")}
-                      </span>
-                    </div>
-                  </div>
-                </div>
-
-                <div id="settings-runtime-mode" className="settings-section scroll-mt-24">
-                  <div className="settings-section-header">
-                    <div>
-                      <div className="settings-section-title">{t("settings.runtimeMode")}</div>
-                      <p className="settings-section-desc">{t("settings.runtimeModeDesc")}</p>
-                    </div>
-                  </div>
-                  <div className="space-y-3">
-                    <div className="settings-toggle-row">
-                      <div className="min-w-0">
-                        <div className="text-sm font-medium text-text-primary">{t("settings.fullLocalMode")}</div>
-                        <div className="mt-0.5 text-[11px] text-text-tertiary">{t("settings.fullLocalDesc")}</div>
-                      </div>
-                      <ToggleSwitch checked={settings.fullLocalMode === true} onChange={(e) => patch({ fullLocalMode: e.target.checked })} />
-                    </div>
-                    <div className={`${insetPanelClass} px-3 py-2 text-[11px] leading-relaxed text-text-tertiary`}>
-                      {settings.fullLocalMode ? t("settings.activeRoutingLocalMode") : t("settings.activeRoutingRemoteMode")}
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid gap-4 xl:grid-cols-2">
-                <div id="settings-translation-model" className="settings-section scroll-mt-24">
-                  <div className="settings-section-header">
-                    <div>
-                      <div className="settings-section-title">{t("settings.translateModel")}</div>
-                      <p className="settings-section-desc">{t("settings.translateModelDesc")}</p>
-                    </div>
-                  </div>
-                  <div className="space-y-3">
-                    <div>
-                      <FieldLabel>{t("settings.provider")}</FieldLabel>
-                      <SelectField value={settings.translateProviderId || ""} onChange={(v) => { void patch({ translateProviderId: v || null, translateModel: null }); }}>
-                        <option value="">({t("settings.activeModel")})</option>
-                        {providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                      </SelectField>
-                    </div>
-                    {settings.translateProviderId && (
-                      <div>
-                        <div className="mb-1.5 flex items-center justify-between">
-                          <FieldLabel>{t("chat.model")}</FieldLabel>
-                          <button onClick={() => void loadTranslateModels(settings.translateProviderId)} className={secondaryActionClass}>
-                            <SettingsActionIcon name="models" />
-                            {t("settings.loadModels")}
-                          </button>
-                        </div>
-                        <SelectField value={settings.translateModel || ""} onChange={(v) => patch({ translateModel: v || null })}>
-                          <option value="">({t("settings.activeModel")})</option>
-                          {translateModels.map((m) => <option key={m.id} value={m.id}>{m.label || m.id}</option>)}
-                        </SelectField>
-                      </div>
-                    )}
-                  </div>
-                </div>
-
-                <div id="settings-compress-model" className="settings-section scroll-mt-24">
-                  <div className="settings-section-header">
-                    <div>
-                      <div className="settings-section-title">{t("settings.compressModel")}</div>
-                      <p className="settings-section-desc">{t("settings.compressModelDesc")}</p>
-                    </div>
-                  </div>
-                  <div className="space-y-3">
-                    <div>
-                      <FieldLabel>{t("settings.compressProvider")}</FieldLabel>
-                      <SelectField value={settings.compressProviderId || ""} onChange={(v) => { patch({ compressProviderId: v || null }); }}>
-                        <option value="">({t("settings.activeModel")})</option>
-                        {providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-                      </SelectField>
-                    </div>
-                    {settings.compressProviderId && (
-                      <div>
-                        <FieldLabel>{t("chat.model")}</FieldLabel>
-                        <SelectField value={settings.compressModel || ""} onChange={(v) => patch({ compressModel: v || null })}>
-                          <option value="">({t("settings.activeModel")})</option>
-                          {compressModels.map((m) => <option key={m.id} value={m.id}>{m.label || m.id}</option>)}
-                        </SelectField>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-
-            </div>
+            <ProviderSettings
+              settings={settings}
+              providers={providers}
+              selectedProviderId={selectedProviderId}
+              selectedModelId={selectedModelId}
+              models={models}
+              translateModels={translateModels}
+              compressModels={compressModels}
+              busy={settingsActionBusy}
+              onSelectProvider={setSelectedProviderId}
+              onApplyModel={(modelId) => { void applyActiveModel(modelId); }}
+              onLoadModels={() => { void loadModels(); }}
+              onLoadTranslateModels={() => { void loadTranslateModels(settings.translateProviderId); }}
+              onAddProvider={() => openProviderEditor()}
+              onEditProvider={openProviderEditor}
+              onPatch={(next) => { void patch(next); }}
+              t={t}
+            />
           )}
           {activeCategory === "voice" && (
             <div className="space-y-4">
@@ -1869,135 +1261,88 @@ export function SettingsScreen({
                   )}
               </SettingsGroup>
 
-              <div id="settings-wallpaper" className="settings-section scroll-mt-24">
-                  <div className="settings-wallpaper-studio">
-                    <div className="settings-wallpaper-copy">
-                      <div>
-                        <div className="settings-wallpaper-title">{t("settings.wallpaperTitle")}</div>
-                        <p className="settings-wallpaper-desc">{t("settings.wallpaperDesc")}</p>
-                      </div>
-                      <span className={`settings-wallpaper-state ${settings.simpleModeWallpaper ? "is-active" : ""}`}>
-                        {settings.simpleModeWallpaper ? t("settings.wallpaperActive") : t("settings.wallpaperDefault")}
-                      </span>
-                    </div>
-
-                    <div
-                      className={`settings-wallpaper-preview ${settings.simpleModeWallpaper ? "has-image" : ""}`}
-                    >
-                      {settings.simpleModeWallpaper ? (
-                        <>
-                          <div
-                            className="settings-wallpaper-preview-image"
-                            style={{
-                              backgroundImage: `url(${JSON.stringify(settings.simpleModeWallpaper)})`,
-                              backgroundPosition: settings.simpleModeWallpaperPosition,
-                              filter: `blur(${settings.simpleModeWallpaperBlur}px)`,
-                              transform: `scale(${1 + Math.min(24, settings.simpleModeWallpaperBlur) / 180})`
-                            }}
-                          />
-                          <div
-                            className="settings-wallpaper-preview-dim"
-                            style={{ opacity: settings.simpleModeWallpaperDim }}
-                          />
-                        </>
-                      ) : null}
-                      <div className="settings-wallpaper-preview-ui">
-                        <span />
-                        <div>
-                          <i />
-                          <i />
-                        </div>
-                      </div>
-                      <div className="settings-wallpaper-preview-label">Simple Mode</div>
-                    </div>
-
-                    <div className="settings-wallpaper-actions">
-                      <button
-                        type="button"
-                        onClick={() => wallpaperInputRef.current?.click()}
-                        className={primaryActionClass}
-                      >
-                        {settings.simpleModeWallpaper ? t("settings.wallpaperReplace") : t("settings.wallpaperChoose")}
-                      </button>
-                      {settings.simpleModeWallpaper ? (
-                        <IconButton
-                          label={t("settings.wallpaperRemove")}
-                          onClick={() => { void handleWallpaperRemove(); }}
-                          tone="danger"
-                          icon={(
-                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
-                              <path strokeLinecap="round" strokeLinejoin="round" d="M4 7h16M9 7V4h6v3m-8 0 1 13h8l1-13M10 11v5m4-5v5" />
-                            </svg>
-                          )}
-                        />
-                      ) : null}
-                      <input
-                        ref={wallpaperInputRef}
-                        type="file"
-                        accept="image/png,image/jpeg,image/webp,image/gif"
-                        className="hidden"
-                        onChange={(event) => { void handleWallpaperFile(event.target.files?.[0] || null); }}
-                      />
-                    </div>
-
+              <SettingsGroup
+                id="settings-wallpaper"
+                title={t("settings.wallpaperTitle")}
+                description={t("settings.wallpaperDesc")}
+                actions={(
+                  <span className={`ui-badge ${settings.simpleModeWallpaper ? "is-accent" : ""}`}>
+                    {settings.simpleModeWallpaper ? t("settings.wallpaperActive") : t("settings.wallpaperDefault")}
+                  </span>
+                )}
+              >
+                <div className="settings-group-block settings-wallpaper-studio">
+                  <div className={`settings-wallpaper-preview ${settings.simpleModeWallpaper ? "has-image" : ""}`}>
                     {settings.simpleModeWallpaper ? (
                       <>
-                      <WallpaperThemePanel
-                        enabled={wallpaperThemeEnabled}
-                        generating={wallpaperThemeGenerating}
-                        palette={wallpaperThemePalette}
-                        secondaryActionClass={secondaryActionClass}
-                        onToggle={handleWallpaperThemeToggle}
-                        onRegenerate={() => { void regenerateWallpaperTheme(); }}
-                        t={t}
-                      />
-                      <div className="settings-wallpaper-controls">
-                        <div>
-                          <div className="mb-1.5 flex items-center justify-between">
-                            <FieldLabel>{t("settings.wallpaperDim")}</FieldLabel>
-                            <span className="text-xs text-text-tertiary">{Math.round(settings.simpleModeWallpaperDim * 100)}%</span>
-                          </div>
-                          <input
-                            type="range"
-                            min={0.15}
-                            max={0.9}
-                            step={0.05}
-                            value={settings.simpleModeWallpaperDim}
-                            onChange={(event) => queueWallpaperPatch({ simpleModeWallpaperDim: Number(event.target.value) })}
-                            className="w-full"
-                          />
-                        </div>
-                        <div>
-                          <div className="mb-1.5 flex items-center justify-between">
-                            <FieldLabel>{t("settings.wallpaperBlur")}</FieldLabel>
-                            <span className="text-xs text-text-tertiary">{Math.round(settings.simpleModeWallpaperBlur)} px</span>
-                          </div>
-                          <input
-                            type="range"
-                            min={0}
-                            max={24}
-                            step={1}
-                            value={settings.simpleModeWallpaperBlur}
-                            onChange={(event) => queueWallpaperPatch({ simpleModeWallpaperBlur: Number(event.target.value) })}
-                            className="w-full"
-                          />
-                        </div>
-                        <div>
-                          <FieldLabel>{t("settings.wallpaperPosition")}</FieldLabel>
-                          <SelectField
-                            value={settings.simpleModeWallpaperPosition}
-                            onChange={(value) => void patch({ simpleModeWallpaperPosition: value as AppSettings["simpleModeWallpaperPosition"] })}
-                          >
-                            <option value="top">{t("settings.wallpaperPositionTop")}</option>
-                            <option value="center">{t("settings.wallpaperPositionCenter")}</option>
-                            <option value="bottom">{t("settings.wallpaperPositionBottom")}</option>
-                          </SelectField>
-                        </div>
-                      </div>
+                        <div
+                          className="settings-wallpaper-preview-image"
+                          style={{
+                            backgroundImage: `url(${JSON.stringify(settings.simpleModeWallpaper)})`,
+                            backgroundPosition: settings.simpleModeWallpaperPosition,
+                            filter: `blur(${settings.simpleModeWallpaperBlur}px)`,
+                            transform: `scale(${1 + Math.min(24, settings.simpleModeWallpaperBlur) / 180})`
+                          }}
+                        />
+                        <div className="settings-wallpaper-preview-dim" style={{ opacity: settings.simpleModeWallpaperDim }} />
                       </>
                     ) : null}
+                    <div className="settings-wallpaper-preview-ui">
+                      <span />
+                      <div>
+                        <i />
+                        <i />
+                      </div>
+                    </div>
+                    <div className="settings-wallpaper-preview-label">Simple Mode</div>
                   </div>
-              </div>
+                  <div className="settings-wallpaper-actions">
+                    <Button variant="primary" onClick={() => wallpaperInputRef.current?.click()}>
+                      {settings.simpleModeWallpaper ? t("settings.wallpaperReplace") : t("settings.wallpaperChoose")}
+                    </Button>
+                    {settings.simpleModeWallpaper ? (
+                      <Button variant="danger" onClick={() => { void handleWallpaperRemove(); }}>{t("settings.wallpaperRemove")}</Button>
+                    ) : null}
+                    <input
+                      ref={wallpaperInputRef}
+                      type="file"
+                      accept="image/png,image/jpeg,image/webp,image/gif"
+                      className="hidden"
+                      onChange={(event) => { void handleWallpaperFile(event.target.files?.[0] || null); }}
+                    />
+                  </div>
+                </div>
+                {settings.simpleModeWallpaper ? (
+                  <>
+                    <SettingRow label={t("settings.wallpaperDim")}>
+                      <SettingSlider ariaLabel={t("settings.wallpaperDim")} min={0.15} max={0.9} step={0.05} value={settings.simpleModeWallpaperDim}
+                        format={(value) => `${Math.round(value * 100)}%`} onChange={(value) => queueWallpaperPatch({ simpleModeWallpaperDim: value })} />
+                    </SettingRow>
+                    <SettingRow label={t("settings.wallpaperBlur")}>
+                      <SettingSlider ariaLabel={t("settings.wallpaperBlur")} min={0} max={24} step={1} value={settings.simpleModeWallpaperBlur}
+                        format={(value) => `${Math.round(value)} px`} onChange={(value) => queueWallpaperPatch({ simpleModeWallpaperBlur: value })} />
+                    </SettingRow>
+                    <SettingRow label={t("settings.wallpaperPosition")}>
+                      <SelectField
+                        value={settings.simpleModeWallpaperPosition}
+                        onChange={(value) => void patch({ simpleModeWallpaperPosition: value as AppSettings["simpleModeWallpaperPosition"] })}
+                      >
+                        <option value="top">{t("settings.wallpaperPositionTop")}</option>
+                        <option value="center">{t("settings.wallpaperPositionCenter")}</option>
+                        <option value="bottom">{t("settings.wallpaperPositionBottom")}</option>
+                      </SelectField>
+                    </SettingRow>
+                    <WallpaperThemePanel
+                      enabled={wallpaperThemeEnabled}
+                      generating={wallpaperThemeGenerating}
+                      palette={wallpaperThemePalette}
+                      onToggle={handleWallpaperThemeToggle}
+                      onRegenerate={() => { void regenerateWallpaperTheme(); }}
+                      t={t}
+                    />
+                  </>
+                ) : null}
+              </SettingsGroup>
 
               <SettingsGroup id="settings-text-language" title={t("settings.textAndLanguage")}>
                 <SettingRow label={t("settings.textSize")}>
@@ -2019,10 +1364,7 @@ export function SettingsScreen({
                   <ToggleSwitch ariaLabel={t("settings.checkForUpdates")} checked={settings.checkForUpdates !== false} onChange={(e) => { void patch({ checkForUpdates: e.target.checked }); }} />
                 </SettingRow>
                 <SettingRow toggle label={t("settings.welcomeTour")} description={t("settings.welcomeTourDesc")}>
-                  <button type="button" className={secondaryActionClass} onClick={() => window.dispatchEvent(new Event("welcome-tour-start"))}>
-                    <SettingsActionIcon name="tour" />
-                    {t("settings.welcomeTourStart")}
-                  </button>
+                  <Button onClick={() => window.dispatchEvent(new Event("welcome-tour-start"))}>{t("settings.welcomeTourStart")}</Button>
                 </SettingRow>
               </SettingsGroup>
             </div>
@@ -2274,7 +1616,7 @@ export function SettingsScreen({
               </SettingsGroup>
 
               <SettingsGroup id="settings-prompt-stack" title={t("inspector.promptStack")} description={t("settings.promptStackDesc")}
-                actions={<button type="button" onClick={() => void savePromptStack(DEFAULT_PROMPT_STACK)} className={secondaryActionClass}>{t("settings.promptStackReset")}</button>}>
+                actions={<Button onClick={() => void savePromptStack(DEFAULT_PROMPT_STACK)}>{t("settings.promptStackReset")}</Button>}>
                 <div className="settings-prompt-stack">
                   {orderedPromptStack.map((block) => (
                     <div key={block.id} draggable
@@ -2358,13 +1700,12 @@ export function SettingsScreen({
                 ))}
               </SettingsGroup>
 
-              <div id="settings-plugins" className="settings-section scroll-mt-24">
-                <div className="mb-3 flex items-center justify-between gap-3">
-                  <div>
-                    <div className="settings-section-title mb-0">{t("settings.plugins")}</div>
-                    <p className="mt-1 text-[10px] text-text-tertiary">{t("settings.pluginsDesc")}</p>
-                  </div>
-                  <div className="flex items-center gap-2">
+              <SettingsGroup
+                id="settings-plugins"
+                title={t("settings.plugins")}
+                description={t("settings.pluginsDesc")}
+                actions={(
+                  <>
                     <input
                       ref={pluginInstallInputRef}
                       type="file"
@@ -2376,86 +1717,64 @@ export function SettingsScreen({
                         void installPluginfile(file);
                       }}
                     />
-                    <button
-                      onClick={() => pluginInstallInputRef.current?.click()}
-                      disabled={pluginInstallBusy}
-                      className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text-secondary hover:bg-bg-hover disabled:cursor-not-allowed disabled:opacity-60"
-                    >
-                      {t("settings.installPluginfile")}
-                    </button>
-                    <button
+                    <Button onClick={() => pluginInstallInputRef.current?.click()} disabled={pluginInstallBusy}>{t("settings.installPluginfile")}</Button>
+                    <Button
                       onClick={() => { void refreshPlugins({ force: true }).then(() => showResult(t("settings.pluginsReloaded"), "success")).catch((err) => showResult(String(err), "error")); }}
                       disabled={pluginsLoading}
-                      className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text-secondary hover:bg-bg-hover disabled:cursor-not-allowed disabled:opacity-60"
                     >
                       {t("settings.reloadPlugins")}
-                    </button>
-                    <button
-                      onClick={() => {
-                        const path = pluginCatalog?.pluginsDir || "";
-                        if (!path) return;
-                        if (!navigator.clipboard?.writeText) {
-                          showResult(path, "info");
-                          return;
-                        }
-                        void navigator.clipboard.writeText(path)
-                          .then(() => showResult(t("settings.pluginsDirCopied"), "success"))
-                          .catch(() => showResult(path, "info"));
-                      }}
-                      disabled={!pluginCatalog?.pluginsDir}
-                      className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text-secondary hover:bg-bg-hover disabled:opacity-60"
-                    >
-                      {t("settings.copyPluginsDir")}
-                    </button>
-                  </div>
-                </div>
-                <div className="mb-3 grid gap-3 md:grid-cols-2">
-                  <div className="rounded-lg border border-border-subtle bg-bg-primary px-3 py-2">
-                    <div className="text-[10px] uppercase tracking-[0.06em] text-text-tertiary">{t("settings.pluginsDir")}</div>
-                    <div className="mt-1 break-all text-xs text-text-primary">{pluginCatalog?.pluginsDir || "—"}</div>
-                  </div>
-                  <div className="rounded-lg border border-border-subtle bg-bg-primary px-3 py-2">
-                    <div className="text-[10px] uppercase tracking-[0.06em] text-text-tertiary">{t("settings.pluginSdk")}</div>
-                    <div className="mt-1 break-all text-xs text-text-primary">{pluginCatalog?.sdkUrl || "/api/plugins/sdk.js"}</div>
-                  </div>
-                  <div className="rounded-lg border border-border-subtle bg-bg-primary px-3 py-2 md:col-span-2">
-                    <div className="text-[10px] uppercase tracking-[0.06em] text-text-tertiary">{t("settings.bundledPluginsDir")}</div>
-                    <div className="mt-1 break-all text-xs text-text-primary">{pluginCatalog?.bundledPluginsDir || "—"}</div>
-                  </div>
-                </div>
-                <div className="mb-3">
-                  <div className="settings-toggle-row">
-                    <div className="min-w-0">
-                      <div className="text-sm font-medium text-text-primary">{t("settings.pluginDevAutoRefresh")}</div>
-                      <div className="mt-0.5 text-[11px] text-text-tertiary">{t("settings.pluginDevAutoRefreshDesc")}</div>
-                    </div>
-                    <ToggleSwitch checked={pluginDevAutoRefresh} onChange={(e) => {
-                      const next = e.target.checked;
-                      setPluginDevAutoRefresh(next);
-                      setPluginDevAutoRefreshEnabled(next);
-                    }} />
-                  </div>
-                </div>
+                    </Button>
+                  </>
+                )}
+              >
+                <SettingRow label={t("settings.pluginsDir")} description={<span className="break-all">{pluginCatalog?.pluginsDir || "—"}</span>}>
+                  <Button
+                    onClick={() => {
+                      const path = pluginCatalog?.pluginsDir || "";
+                      if (!path) return;
+                      if (!navigator.clipboard?.writeText) {
+                        showResult(path, "info");
+                        return;
+                      }
+                      void navigator.clipboard.writeText(path)
+                        .then(() => showResult(t("settings.pluginsDirCopied"), "success"))
+                        .catch(() => showResult(path, "info"));
+                    }}
+                    disabled={!pluginCatalog?.pluginsDir}
+                  >
+                    {t("settings.copyPluginsDir")}
+                  </Button>
+                </SettingRow>
+                <SettingRow label={t("settings.pluginSdk")} description={<span className="break-all">{pluginCatalog?.sdkUrl || "/api/plugins/sdk.js"}</span>}>
+                  <span />
+                </SettingRow>
+                <SettingRow label={t("settings.bundledPluginsDir")} description={<span className="break-all">{pluginCatalog?.bundledPluginsDir || "—"}</span>}>
+                  <span />
+                </SettingRow>
+                <SettingRow toggle label={t("settings.pluginDevAutoRefresh")} description={t("settings.pluginDevAutoRefreshDesc")}>
+                  <ToggleSwitch ariaLabel={t("settings.pluginDevAutoRefresh")} checked={pluginDevAutoRefresh} onChange={(e) => {
+                    const next = e.target.checked;
+                    setPluginDevAutoRefresh(next);
+                    setPluginDevAutoRefreshEnabled(next);
+                  }} />
+                </SettingRow>
+                <div className="settings-group-block">
                 {pluginsLoading ? (
-                  <div className="rounded-lg border border-border-subtle bg-bg-primary px-3 py-2 text-xs text-text-tertiary">{t("settings.loading")}</div>
+                  <Notice>{t("settings.loading")}</Notice>
                 ) : pluginError ? (
-                  <div className="rounded-lg border border-danger-border bg-danger-subtle px-3 py-2 text-xs text-danger">
-                    {t("settings.pluginsLoadFailed")}: {pluginError}
-                  </div>
+                  <Notice tone="danger">{t("settings.pluginsLoadFailed")}: {pluginError}</Notice>
                 ) : plugins.length === 0 ? (
-                  <div className="rounded-lg border border-border-subtle bg-bg-primary px-3 py-2 text-xs text-text-tertiary">{t("settings.noPluginsFound")}</div>
+                  <Notice>{t("settings.noPluginsFound")}</Notice>
                 ) : (
                   <div className="space-y-2">
                     {plugins.map((plugin) => (
-                      <div key={plugin.id} className="rounded-lg border border-border-subtle bg-bg-primary p-3">
+                      <div key={plugin.id} className="settings-item-card">
                         <div className="flex items-start justify-between gap-3">
                           <div className="min-w-0">
                             <div className="flex items-center gap-2">
                               <div className="truncate text-sm font-semibold text-text-primary">{plugin.name}</div>
-                              <span className="rounded-md border border-border-subtle bg-bg-secondary px-1.5 py-0.5 text-[10px] text-text-secondary">v{plugin.version}</span>
-                              <span className="rounded-md border border-border-subtle bg-bg-secondary px-1.5 py-0.5 text-[10px] text-text-secondary">
-                                {plugin.source === "bundled" ? t("settings.pluginBundled") : t("settings.pluginUser")}
-                              </span>
+                              <span className="ui-badge">v{plugin.version}</span>
+                              <span className="ui-badge">{plugin.source === "bundled" ? t("settings.pluginBundled") : t("settings.pluginUser")}</span>
                             </div>
                             <div className="mt-1 text-[11px] text-text-tertiary">{plugin.description || t("settings.pluginsNoDescription")}</div>
                             <div className="mt-2 text-[10px] text-text-tertiary">
@@ -2482,9 +1801,7 @@ export function SettingsScreen({
                               </div>
                             </div>
                             {hasHighRiskPluginPermissions(plugin.requestedPermissions) && (
-                              <div className="mt-2 rounded-lg border border-danger-border bg-danger-subtle px-2.5 py-2 text-[11px] text-danger">
-                                {t("settings.pluginHighTrustWarning")}
-                              </div>
+                              <div className="mt-2"><Notice tone="danger">{t("settings.pluginHighTrustWarning")}</Notice></div>
                             )}
                             {plugin.actions.length > 0 && (
                               <div className="mt-2">
@@ -2549,63 +1866,59 @@ export function SettingsScreen({
                     ))}
                   </div>
                 )}
-              </div>
-
-              <div id="settings-tools-mcp-functions" className={`settings-section scroll-mt-24 ${toolCallingLocked ? "opacity-60" : ""}`}>
-                <div className="mb-3 flex items-center justify-between">
-                  <div className="settings-section-title mb-0">{t("settings.mcpFunctions")}</div>
-                  <button onClick={() => void discoverMcpFunctions()} disabled={mcpDiscoveryLoading || toolCallingLocked}
-                    className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text-secondary hover:bg-bg-hover disabled:opacity-60">
-                    {mcpDiscoveryLoading ? t("settings.mcpLoadingFunctions") : t("settings.mcpLoadFunctions")}
-                  </button>
                 </div>
-                <p className="mb-3 text-[10px] text-text-tertiary">{t("settings.mcpFunctionsDesc")}</p>
+              </SettingsGroup>
+
+              <SettingsGroup
+                id="settings-tools-mcp-functions"
+                title={t("settings.mcpFunctions")}
+                description={t("settings.mcpFunctionsDesc")}
+                actions={(
+                  <Button onClick={() => void discoverMcpFunctions()} disabled={mcpDiscoveryLoading || toolCallingLocked}>
+                    {mcpDiscoveryLoading ? t("settings.mcpLoadingFunctions") : t("settings.mcpLoadFunctions")}
+                  </Button>
+                )}
+              >
                 {discoveredToolsByServer.length === 0 ? (
-                  <div className="rounded-lg border border-border-subtle bg-bg-primary px-3 py-2 text-xs text-text-tertiary">{t("settings.mcpNoFunctions")}</div>
-                ) : (
-                  <div className="space-y-2">
-                    {discoveredToolsByServer.map((group) => (
-                      <div key={group.serverId} className="rounded-lg border border-border-subtle bg-bg-primary p-2">
-                        <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-text-tertiary">{group.serverName}</div>
-                        <div className="space-y-1.5">
-                          {group.tools.map((tool) => {
-                            const enabled = toolStates[tool.callName] !== false;
-                            return (
-                              <label key={tool.callName} className="flex items-center justify-between gap-2 rounded-md border border-border-subtle bg-bg-secondary px-2 py-1.5">
-                                <div className="min-w-0">
-                                  <div className="truncate text-xs font-medium text-text-primary">{tool.toolName}</div>
-                                  <div className="truncate text-[10px] text-text-tertiary">{tool.callName}</div>
-                                </div>
-                                <ToggleSwitch checked={enabled} disabled={toolCallingLocked} onChange={(e) => { void setToolEnabled(tool.callName, e.target.checked); }} />
-                              </label>
-                            );
-                          })}
-                        </div>
-                      </div>
+                  <EmptyState compact title={t("settings.mcpNoFunctions")} />
+                ) : discoveredToolsByServer.map((group) => (
+                  <div key={group.serverId}>
+                    <h4 className="settings-subheading">{group.serverName}</h4>
+                    {group.tools.map((tool) => (
+                      <SettingRow key={tool.callName} toggle label={tool.toolName} description={tool.callName} disabled={toolCallingLocked}>
+                        <ToggleSwitch ariaLabel={tool.toolName} checked={toolStates[tool.callName] !== false} disabled={toolCallingLocked}
+                          onChange={(e) => { void setToolEnabled(tool.callName, e.target.checked); }} />
+                      </SettingRow>
                     ))}
                   </div>
-                )}
-              </div>
+                ))}
+              </SettingsGroup>
 
-              <div id="settings-tools-mcp" className="settings-section scroll-mt-24">
-                <div className="settings-section-title">{t("settings.mcpServers")}</div>
-                <p className="mb-3 text-[10px] text-text-tertiary">{t("settings.mcpServersDesc")}</p>
-                <div className="mb-3 settings-field-group">
-                  <FieldLabel>{t("settings.mcpImportSource")}</FieldLabel>
-                  <textarea value={mcpImportSource} onChange={(e) => setMcpImportSource(e.target.value)}
-                    className="h-20 w-full rounded-lg border border-border bg-bg-primary px-3 py-2 text-xs leading-relaxed text-text-primary placeholder:text-text-tertiary"
-                    placeholder={t("settings.mcpImportPlaceholder")} />
-                  <button onClick={() => void importMcpServers()} disabled={mcpImportLoading}
-                    className="mt-2 rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text-secondary hover:bg-bg-hover disabled:opacity-60">
-                    {mcpImportLoading ? t("settings.mcpImporting") : t("settings.mcpImport")}
-                  </button>
-                </div>
-                <div className="space-y-3">
+              <SettingsGroup
+                id="settings-tools-mcp"
+                title={t("settings.mcpServers")}
+                description={t("settings.mcpServersDesc")}
+                actions={(
+                  <>
+                    <Button onClick={addMcpServer}>{t("settings.mcpAdd")}</Button>
+                    <Button variant="primary" onClick={saveMcpServers} disabled={!mcpDirty}>{t("settings.mcpSave")}</Button>
+                  </>
+                )}
+              >
+                <SettingRow wide label={t("settings.mcpImportSource")}>
+                  <TextareaField value={mcpImportSource} onChange={setMcpImportSource} rows={3} placeholder={t("settings.mcpImportPlaceholder")} />
+                  <div className="mt-2">
+                    <Button onClick={() => void importMcpServers()} disabled={mcpImportLoading}>
+                      {mcpImportLoading ? t("settings.mcpImporting") : t("settings.mcpImport")}
+                    </Button>
+                  </div>
+                </SettingRow>
+                <div className="settings-group-block space-y-3">
                   {mcpServersDraft.map((server, index) => {
                     const rowKey = server.id || `mcp-row-${index}`;
                     const testResult = mcpTestResults[rowKey];
                     return (
-                      <div key={rowKey} className="rounded-lg border border-border-subtle bg-bg-primary p-3">
+                      <div key={rowKey} className="settings-item-card">
                         <div className="mb-2 grid grid-cols-2 gap-2">
                           <div><FieldLabel>{t("settings.mcpId")}</FieldLabel><InputField value={server.id} onChange={(v) => updateMcpServer(server.id, { id: v })} /></div>
                           <div><FieldLabel>{t("settings.mcpName")}</FieldLabel><InputField value={server.name} onChange={(v) => updateMcpServer(server.id, { name: v })} /></div>
@@ -2619,52 +1932,37 @@ export function SettingsScreen({
                             <FieldLabel>{t("settings.mcpTimeout")}</FieldLabel>
                             <input type="number" min={1000} max={120000} value={server.timeoutMs}
                               onChange={(e) => { const v = Number(e.target.value); updateMcpServer(server.id, { timeoutMs: Number.isFinite(v) ? Math.max(1000, Math.min(120000, Math.floor(v))) : 15000 }); }}
-                              className="w-full rounded-lg border border-border bg-bg-primary px-3 py-2 text-sm text-text-primary" />
+                              className="ui-field w-full px-3 py-2 text-sm" />
                           </div>
                           <div className="flex items-end">
-                            <label className="flex w-full items-center justify-between rounded-lg border border-border-subtle bg-bg-secondary px-3 py-2.5">
+                            <label className="flex w-full items-center justify-between rounded-lg bg-bg-tertiary px-3 py-2">
                               <span className="text-xs font-medium text-text-secondary">{t("settings.mcpEnabled")}</span>
                               <ToggleSwitch checked={server.enabled} onChange={(e) => updateMcpServer(server.id, { enabled: e.target.checked })} />
                             </label>
                           </div>
                         </div>
-                        <div><FieldLabel>{t("settings.mcpEnv")}</FieldLabel><textarea value={server.env || ""} onChange={(e) => updateMcpServer(server.id, { env: e.target.value })} className="h-20 w-full rounded-lg border border-border bg-bg-primary px-3 py-2 text-xs leading-relaxed text-text-primary placeholder:text-text-tertiary" /></div>
+                        <div><FieldLabel>{t("settings.mcpEnv")}</FieldLabel><TextareaField value={server.env || ""} onChange={(v) => updateMcpServer(server.id, { env: v })} rows={3} /></div>
                         <div className="mt-2 flex gap-2">
-                          <button onClick={() => void testMcpServer(server, rowKey)} disabled={testingMcpId === rowKey}
-                            className="rounded-lg border border-border px-3 py-1.5 text-xs font-medium text-text-secondary hover:bg-bg-hover disabled:opacity-60">
+                          <Button onClick={() => void testMcpServer(server, rowKey)} disabled={testingMcpId === rowKey}>
                             {testingMcpId === rowKey ? t("settings.mcpTesting") : t("settings.mcpTest")}
-                          </button>
-                          <button onClick={() => removeMcpServer(server.id)} className="rounded-lg border border-danger-border px-3 py-1.5 text-xs font-medium text-danger hover:bg-danger-subtle">{t("settings.mcpRemove")}</button>
+                          </Button>
+                          <Button variant="danger" onClick={() => removeMcpServer(server.id)}>{t("settings.mcpRemove")}</Button>
                         </div>
                         {testResult && (
-                          <div className={`mt-2 rounded-lg border px-3 py-2 text-xs ${testResult.ok ? "border-success-border bg-success-subtle text-success" : "border-danger-border bg-danger-subtle text-danger"}`}>
-                            <div className="font-medium">{testResult.ok ? t("settings.mcpTestOk") : t("settings.mcpTestFail")}</div>
-                            {testResult.ok
-                              ? <div className="mt-1">{t("settings.mcpToolsFound")}: {testResult.tools.length}{testResult.tools.length > 0 && <span className="ml-1 text-text-secondary">{testResult.tools.map((tool) => tool.name).join(", ")}</span>}</div>
-                              : <div className="mt-1">{testResult.error || "Unknown error"}</div>}
+                          <div className="mt-2">
+                            <Notice tone={testResult.ok ? "success" : "danger"} title={testResult.ok ? t("settings.mcpTestOk") : t("settings.mcpTestFail")}>
+                              {testResult.ok
+                                ? <>{t("settings.mcpToolsFound")}: {testResult.tools.length}{testResult.tools.length > 0 ? ` · ${testResult.tools.map((tool) => tool.name).join(", ")}` : ""}</>
+                                : testResult.error || "Unknown error"}
+                            </Notice>
                           </div>
                         )}
                       </div>
                     );
                   })}
                 </div>
-                <div className="mt-3 flex gap-2">
-                  <button onClick={addMcpServer} className="rounded-lg border border-border px-3 py-2 text-xs font-medium text-text-secondary hover:bg-bg-hover">{t("settings.mcpAdd")}</button>
-                  <button onClick={saveMcpServers} disabled={!mcpDirty} className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-text-inverse hover:bg-accent-hover disabled:opacity-60">{t("settings.mcpSave")}</button>
-                </div>
-              </div>
+              </SettingsGroup>
 
-              <div id="settings-danger-zone" className="settings-section scroll-mt-24 border-danger-border">
-                <div className="settings-section-title">{t("settings.dangerZone")}</div>
-                <p className="mb-3 text-[10px] text-text-tertiary">{t("settings.dangerZoneDesc")}</p>
-                <button
-                  onClick={() => void reset()}
-                  disabled={settingsActionBusy}
-                  className="w-full rounded-lg border border-danger-border px-3 py-2 text-sm font-medium text-danger hover:bg-danger-subtle"
-                >
-                  {t("settings.resetAll")}
-                </button>
-              </div>
 
               <PluginSlotMount slotId="settings.bottom" />
             </div>
@@ -2673,6 +1971,11 @@ export function SettingsScreen({
           {activeCategory === "data" && (
             <div className="space-y-4">
               <DataSettings />
+              <SettingsGroup id="settings-danger-zone" tone="danger" title={t("settings.dangerZone")} description={t("settings.dangerZoneDesc")}>
+                <SettingRow label={t("settings.resetAll")} description={t("settings.resetAllDesc")}>
+                  <Button variant="danger" onClick={() => void reset()} disabled={settingsActionBusy}>{t("settings.resetAll")}</Button>
+                </SettingRow>
+              </SettingsGroup>
             </div>
           )}
 
@@ -2684,6 +1987,20 @@ export function SettingsScreen({
                 onInitialAgentThreadHandled={onInitialLegacyAgentThreadHandled}
               />
             </div>
+          )}
+
+          {isActive && providerEditor && (
+            <ProviderEditorModal
+              mode={providerEditor.mode}
+              step={providerEditor.step}
+              draft={providerDraft}
+              busy={settingsActionBusy}
+              status={providerResult ? { text: providerResult, variant: resultVariant } : null}
+              onStepChange={(step) => { setProviderResult(""); setProviderEditor((current) => current ? { ...current, step } : current); }}
+              onClose={() => setProviderEditor(null)}
+              onSave={() => { void saveProviderDraft(); }}
+              t={t}
+            />
           )}
 
           {isActive && pluginPermissionsPlugin && (

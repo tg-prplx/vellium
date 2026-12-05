@@ -56,7 +56,7 @@ export function UpdateNotification() {
           </p>
           <button
             type="button"
-            className="mt-3 rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-text-inverse transition-opacity hover:opacity-90"
+            className="vellium-button vellium-button-primary mt-3"
             onClick={openRelease}
           >
             {t("updates.openRelease")}

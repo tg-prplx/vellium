@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ThreePanelLayout, PanelTitle, EmptyState } from "../../components/Panels";
+import { Button } from "../../components/Button";
+import { IconButton } from "../../components/IconButton";
 import { api } from "../../shared/api";
 import { useI18n } from "../../shared/i18n";
 import { buildFilenameBase, triggerBlobDownload } from "../../shared/download";
@@ -270,7 +272,7 @@ export function LorebooksScreen() {
 
   return (
     <ThreePanelLayout
-      className="lore-workspace"
+      className="lore-workspace library-workspace"
       leftClassName="lore-library-panel"
       centerClassName="lore-editor-panel"
       rightClassName="lore-help-panel"
@@ -279,8 +281,9 @@ export function LorebooksScreen() {
       left={
         <>
           <PanelTitle
+            count={lorebooks.length || undefined}
             action={
-              <div className="flex items-center gap-1.5">
+              <>
                 <input
                   ref={importInputRef}
                   type="file"
@@ -293,23 +296,14 @@ export function LorebooksScreen() {
                     void importWorldInfoFile(file);
                   }}
                 />
-                <button
+                <IconButton
+                  size="sm"
+                  label={t("lore.importWorldInfo")}
                   onClick={() => importInputRef.current?.click()}
-                  className="rounded-lg border border-border-subtle px-2.5 py-1.5 text-[11px] font-medium text-text-secondary transition-colors hover:border-border hover:bg-bg-hover"
-                  title={t("lore.importWorldInfo")}
-                >
-                  <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-                  </svg>
-                </button>
-                <button
-                  onClick={() => { void createLorebook(); }}
-                  disabled={mutating}
-                  className="rounded-lg bg-accent px-3 py-1.5 text-[11px] font-semibold text-text-inverse shadow-xs hover:bg-accent-hover"
-                >
-                  + {t("chat.new")}
-                </button>
-              </div>
+                  icon={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>}
+                />
+                <Button variant="primary" onClick={() => { void createLorebook(); }} disabled={mutating}>+ {t("chat.new")}</Button>
+              </>
             }
           >
             {t("tab.lorebooks")}
@@ -321,34 +315,25 @@ export function LorebooksScreen() {
               {t("lore.loading")}
             </div>
           ) : lorebooks.length === 0 ? (
-            <EmptyState title={t("lore.emptyTitle")} description={t("lore.emptyDesc")} />
+            <EmptyState compact title={t("lore.emptyTitle")} />
           ) : (
-            <div className="space-y-1">
+            <div className="ui-list">
               {lorebooks.map((book) => (
                 <button
                   key={book.id}
+                  type="button"
                   onClick={() => setSelectedId(book.id)}
-                  className={`lore-library-item ${
-                    selectedId === book.id
-                      ? "is-active"
-                      : ""
-                  }`}
+                  className={`ui-list-item${selectedId === book.id ? " is-active" : ""}`}
                 >
-                  <div className="flex items-center gap-2.5">
-                    <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[10px] font-bold ${
-                      selectedId === book.id
-                        ? "bg-accent text-text-inverse"
-                        : "bg-bg-tertiary text-text-tertiary"
-                    }`}>
-                      <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                        <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-                      </svg>
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-medium text-text-primary">{book.name}</div>
-                      <div className="mt-0.5 text-[10px] text-text-tertiary">{book.entries.length} {t("lore.entriesCount")}</div>
-                    </div>
-                  </div>
+                  <span className="ui-list-item-icon" aria-hidden="true">
+                    <svg fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={1.8}>
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
+                    </svg>
+                  </span>
+                  <span className="ui-list-item-body">
+                    <span className="ui-list-item-title block">{book.name}</span>
+                    <span className="ui-list-item-meta block">{book.entries.length} {t("lore.entriesCount")}</span>
+                  </span>
                 </button>
               ))}
             </div>
@@ -541,52 +526,43 @@ export function LorebooksScreen() {
           </div>
         ) : (
           <EmptyState
-            title={t("lore.selectTitle")}
-            description={t("lore.selectDesc")}
+            title={lorebooks.length ? t("lore.selectTitle") : t("lore.emptyTitle")}
+            description={lorebooks.length ? t("lore.selectDesc") : t("lore.emptyDesc")}
             action={lorebooks.length === 0 && (
-              <button
-                type="button"
-                onClick={() => { void createLorebook(); }}
-                disabled={mutating}
-                className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-text-inverse hover:bg-accent-hover disabled:opacity-40"
-              >
+              <Button variant="primary" onClick={() => { void createLorebook(); }} disabled={mutating}>
                 {t("lore.createBook")}
-              </button>
+              </Button>
             )}
           />
         )
       }
       right={
-        <div className="lore-help-content space-y-3 text-xs text-text-secondary">
+        <>
           <PanelTitle>{t("lore.howItWorks")}</PanelTitle>
-          <div className="lore-help-card rounded-xl border border-border-subtle bg-bg-primary p-3.5 leading-relaxed">
-            <div className="mb-1 flex items-center gap-1.5 font-medium text-text-primary">
-              <svg className="h-3.5 w-3.5 text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-              </svg>
-              {t("lore.supportedFields")}
+          <div className="ui-help-list">
+            <div className="ui-help-card">
+              <div className="ui-help-card-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                {t("lore.supportedFields")}
+              </div>
+              <div className="ui-help-card-text">{t("lore.supportedFieldsDesc")}</div>
             </div>
-            <div className="text-text-tertiary">{t("lore.supportedFieldsDesc")}</div>
-          </div>
-          <div className="lore-help-card rounded-xl border border-border-subtle bg-bg-primary p-3.5 leading-relaxed">
-            <div className="mb-1 flex items-center gap-1.5 font-medium text-text-primary">
-              <svg className="h-3.5 w-3.5 text-warning" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" />
-              </svg>
-              {t("lore.triggerLogic")}
+            <div className="ui-help-card">
+              <div className="ui-help-card-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg>
+                {t("lore.triggerLogic")}
+              </div>
+              <div className="ui-help-card-text">{t("lore.triggerLogicDesc")}</div>
             </div>
-            <div className="text-text-tertiary">{t("lore.triggerLogicDesc")}</div>
-          </div>
-          <div className="lore-help-card rounded-xl border border-border-subtle bg-bg-primary p-3.5 leading-relaxed">
-            <div className="mb-1 flex items-center gap-1.5 font-medium text-text-primary">
-              <svg className="h-3.5 w-3.5 text-success" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
-              </svg>
-              {t("lore.importSource")}
+            <div className="ui-help-card">
+              <div className="ui-help-card-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
+                {t("lore.importSource")}
+              </div>
+              <div className="ui-help-card-text">{t("lore.importSourceDesc")} <code>character_book</code>.</div>
             </div>
-            <div className="text-text-tertiary">{t("lore.importSourceDesc")} <code className="rounded bg-bg-tertiary px-1 py-0.5 text-[10px] font-medium text-text-secondary">character_book</code>.</div>
           </div>
-        </div>
+        </>
       }
     />
   );

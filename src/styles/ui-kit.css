@@ -1,0 +1,368 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Vellium UI kit — the single home of shared surfaces and controls.
+
+   Every screen builds from these pieces: panels (ThreePanelLayout), panel headers
+   (PanelTitle), buttons (Button / .vellium-button), icon buttons (IconButton),
+   notices (Notice) and empty states (EmptyState). Feature stylesheets may lay
+   pieces out, but must not restyle them; add a variant here instead.
+
+   Colors always come from theme variables so plugin and light themes keep working.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+:root {
+  --control-height: 36px;
+  --control-height-compact: 30px;
+  --control-radius: 9px;
+  --panel-radius: 14px;
+  --surface-gap: 12px;
+  --panel-padding: 14px;
+  --text-page-title: 20px;
+  --text-section-title: 14px;
+  --text-panel-title: 13px;
+}
+
+/* ── Panels ─────────────────────────────────────────────────────────────── */
+.panel-shell,
+.ui-panel-shell {
+  border: 0;
+  border-radius: var(--panel-radius);
+  background: var(--color-bg-secondary);
+  box-shadow: none;
+}
+
+.three-panel-layout { gap: var(--surface-gap); }
+
+/* Library screens (Characters, LoreBooks, Knowledge, Pets, Character Forge) share one grid. */
+@media (min-width: 1280px) {
+  .library-workspace { grid-template-columns: minmax(250px, 286px) minmax(0, 1fr) minmax(280px, 320px); }
+  .library-workspace.is-two-column { grid-template-columns: minmax(250px, 286px) minmax(0, 1fr); }
+}
+.library-workspace { gap: var(--surface-gap); }
+.library-workspace > .panel-shell { padding: var(--panel-padding); }
+
+/* ── Panel header ───────────────────────────────────────────────────────── */
+.panel-header {
+  display: flex;
+  min-height: var(--control-height-compact);
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.panel-header-title {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 8px;
+  color: var(--color-text-primary);
+  font-size: var(--text-panel-title);
+  font-weight: 650;
+  letter-spacing: -0.005em;
+}
+.panel-header-title > span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.panel-header-count {
+  color: var(--color-text-tertiary);
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.panel-header-actions { display: flex; flex: 0 0 auto; align-items: center; gap: 6px; }
+
+/* ── Buttons ────────────────────────────────────────────────────────────── */
+.vellium-button {
+  display: inline-flex;
+  min-height: var(--control-height-compact);
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: var(--control-radius);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-tertiary);
+  box-shadow: none;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background-color var(--motion-fast) ease,
+    border-color var(--motion-fast) ease,
+    color var(--motion-fast) ease,
+    transform var(--motion-fast) var(--motion-soft);
+}
+.vellium-button svg { width: 14px; height: 14px; flex: 0 0 auto; }
+.vellium-button:hover:not(:disabled) { color: var(--color-text-primary); background: var(--color-bg-hover); }
+.vellium-button:active:not(:disabled) { transform: scale(0.98); }
+.vellium-button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.vellium-button:disabled { cursor: not-allowed; opacity: 0.46; }
+
+.vellium-button-lg { min-height: var(--control-height); padding: 0 16px; font-size: 13px; }
+.vellium-button-block { width: 100%; }
+
+.vellium-button-primary { color: var(--color-text-inverse); background: var(--color-accent); }
+.vellium-button-primary:hover:not(:disabled) { color: var(--color-text-inverse); background: var(--color-accent-hover); }
+
+.vellium-button-secondary { color: var(--color-text-secondary); background: var(--color-bg-tertiary); }
+
+.vellium-button-ghost { background: transparent; }
+.vellium-button-ghost:hover:not(:disabled) { background: var(--color-bg-hover); }
+
+.vellium-button-danger { border-color: var(--color-danger-border); color: var(--color-danger); background: var(--color-danger-subtle); }
+.vellium-button-danger:hover:not(:disabled) {
+  color: var(--color-danger);
+  background: color-mix(in srgb, var(--color-danger) 18%, transparent);
+}
+
+/* ── Icon buttons ───────────────────────────────────────────────────────── */
+.ui-icon-button {
+  display: inline-grid;
+  flex: 0 0 auto;
+  place-items: center;
+  border: 1px solid transparent;
+  border-radius: var(--control-radius);
+  color: var(--color-text-secondary);
+  background: transparent;
+  box-shadow: none;
+  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
+}
+.ui-icon-button.is-sm { width: var(--control-height-compact); height: var(--control-height-compact); }
+.ui-icon-button.is-md { width: var(--control-height); height: var(--control-height); }
+.ui-icon-button svg { width: 16px; height: 16px; }
+.ui-icon-button:hover:not(:disabled) { color: var(--color-text-primary); background: var(--color-bg-hover); }
+.ui-icon-button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+.ui-icon-button.is-accent { color: var(--color-accent); background: var(--color-accent-subtle); }
+.ui-icon-button.is-danger { color: var(--color-danger); }
+.ui-icon-button.is-danger:hover:not(:disabled) { color: var(--color-danger); background: var(--color-danger-subtle); }
+.ui-icon-button:disabled { cursor: not-allowed; opacity: 0.42; }
+
+/* ── Fields ─────────────────────────────────────────────────────────────── */
+.ui-field:hover:not(:disabled):not(:focus) { border-color: var(--color-border-strong); }
+.ui-field:focus {
+  border-color: var(--color-accent);
+  outline: none;
+  box-shadow: 0 0 0 3px var(--color-accent-subtle);
+}
+.ui-field:disabled { cursor: not-allowed; opacity: 0.55; }
+
+/* ── Notices ────────────────────────────────────────────────────────────── */
+.ui-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--control-radius);
+  color: var(--color-text-secondary);
+  background: var(--color-bg-primary);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.ui-notice-icon { width: 16px; height: 16px; flex: 0 0 auto; margin-top: 1px; }
+.ui-notice-body { min-width: 0; flex: 1 1 auto; }
+.ui-notice-title { color: var(--color-text-primary); font-weight: 600; }
+.ui-notice-title + .ui-notice-text { margin-top: 2px; }
+.ui-notice-action { flex: 0 0 auto; align-self: center; }
+.ui-notice.is-warning { border-color: var(--color-warning-border); background: var(--color-warning-subtle); }
+.ui-notice.is-warning .ui-notice-icon { color: var(--color-warning); }
+.ui-notice.is-danger { border-color: var(--color-danger-border); background: var(--color-danger-subtle); }
+.ui-notice.is-danger .ui-notice-icon,
+.ui-notice.is-danger .ui-notice-title { color: var(--color-danger); }
+.ui-notice.is-success { border-color: var(--color-success-border); background: var(--color-success-subtle); }
+.ui-notice.is-success .ui-notice-icon { color: var(--color-success); }
+.ui-notice.is-info .ui-notice-icon { color: var(--color-accent); }
+
+/* ── Cards: a nested surface inside a panel or settings group ─────────────── */
+.ui-card,
+.settings-item-card {
+  display: block;
+  padding: var(--panel-padding);
+  border-radius: calc(var(--panel-radius) - 2px);
+  background: var(--color-bg-primary);
+}
+.ui-card.is-compact { padding: 12px; }
+.ui-card-title { color: var(--color-text-primary); font-size: var(--text-section-title); font-weight: 600; line-height: 1.35; }
+.ui-card-desc { margin-top: 3px; color: var(--color-text-tertiary); font-size: 12px; line-height: 1.5; }
+
+/* ── Empty states ───────────────────────────────────────────────────────── */
+.ui-empty-state {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 40px 16px;
+  text-align: center;
+}
+.ui-empty-state-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 6px;
+  place-items: center;
+  border-radius: 12px;
+  color: var(--color-text-tertiary);
+  background: var(--color-bg-tertiary);
+}
+.ui-empty-state-icon svg { width: 18px; height: 18px; }
+.ui-empty-state-title { color: var(--color-text-primary); font-size: 13px; font-weight: 600; }
+.ui-empty-state-desc { max-width: 280px; color: var(--color-text-tertiary); font-size: 12px; line-height: 1.5; }
+.ui-empty-state-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+.ui-empty-state.is-compact { flex: 0 0 auto; padding: 24px 12px; }
+
+/* ── Badges ─────────────────────────────────────────────────────────────── */
+.ui-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  color: var(--color-text-secondary);
+  background: var(--color-bg-tertiary);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.45;
+  white-space: nowrap;
+}
+.ui-badge.is-accent { color: var(--color-accent); background: var(--color-accent-subtle); }
+.ui-badge.is-success { color: var(--color-success); background: var(--color-success-subtle); }
+.ui-badge.is-warning { color: var(--color-warning); background: var(--color-warning-subtle); }
+.ui-badge.is-danger { color: var(--color-danger); background: var(--color-danger-subtle); }
+
+/* ── Help cards (right-hand "how it works" panels) ──────────────────────── */
+.ui-help-list { display: flex; flex-direction: column; gap: 8px; }
+.ui-help-card {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--color-bg-primary);
+}
+.ui-help-card-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--color-text-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+.ui-help-card-title svg { width: 14px; height: 14px; color: var(--color-accent); }
+.ui-help-card-text { margin-top: 6px; color: var(--color-text-tertiary); font-size: 12px; line-height: 1.55; }
+.ui-help-card-text code {
+  padding: 1px 5px;
+  border-radius: 5px;
+  color: var(--color-text-secondary);
+  background: var(--color-bg-tertiary);
+  font-size: 11px;
+}
+
+/* ── Search field (SearchField) ─────────────────────────────────────────── */
+.ui-search-field {
+  display: flex;
+  flex: 0 0 auto;
+  min-height: 34px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 0 10px;
+  border: 1px solid transparent;
+  border-radius: var(--control-radius);
+  color: var(--color-text-tertiary);
+  /* Tinted rather than a fixed surface colour so it reads on panels and on the page alike. */
+  background: color-mix(in srgb, var(--color-text-primary) 6%, transparent);
+  transition: border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
+}
+.ui-search-field:focus-within { border-color: var(--color-accent-border); box-shadow: 0 0 0 3px var(--color-accent-subtle); }
+.ui-search-field > svg { width: 14px; height: 14px; flex: 0 0 auto; }
+.ui-search-field input {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 0;
+  border: 0;
+  outline: 0;
+  color: var(--color-text-primary);
+  background: transparent;
+  font-size: 12px;
+}
+.ui-search-field input:focus { outline: none; box-shadow: none; }
+.ui-search-field-trailing { flex: 0 0 auto; color: var(--color-text-tertiary); font-size: 11px; font-variant-numeric: tabular-nums; }
+.ui-search-field button {
+  display: grid;
+  width: 22px;
+  height: 22px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 6px;
+}
+.ui-search-field button:hover { color: var(--color-text-primary); background: var(--color-bg-hover); }
+.ui-search-field button svg { width: 12px; height: 12px; }
+
+/* ── List items (library lists) ─────────────────────────────────────────── */
+.ui-list {
+  display: flex;
+  min-height: 0;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  overflow-y: auto;
+}
+.ui-list-item {
+  position: relative;
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 10px;
+  color: var(--color-text-secondary);
+  background: transparent;
+  text-align: left;
+  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease, opacity var(--motion-fast) ease;
+}
+.ui-list-item:hover { color: var(--color-text-primary); background: var(--color-bg-hover); }
+.ui-list-item.is-active { color: var(--color-text-primary); background: var(--color-accent-subtle); }
+.ui-list-item.is-active::before {
+  position: absolute;
+  top: 10px;
+  bottom: 10px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 3px 3px 0;
+  background: var(--color-accent);
+  content: "";
+}
+.ui-list-item:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+.ui-list-item[draggable="true"] { cursor: grab; }
+.ui-list-item.is-dragging { cursor: grabbing; opacity: 0.45; }
+.ui-list-item.is-drop-target { box-shadow: inset 0 2px 0 var(--color-accent); }
+.ui-list-item-icon {
+  display: grid;
+  width: 30px;
+  height: 30px;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 9px;
+  color: var(--color-text-tertiary);
+  background: var(--color-bg-tertiary);
+}
+.ui-list-item-icon svg { width: 15px; height: 15px; }
+.ui-list-item.is-active .ui-list-item-icon { color: var(--color-accent); background: var(--color-bg-secondary); }
+.ui-list-item-body { min-width: 0; flex: 1 1 auto; }
+.ui-list-item-title { overflow: hidden; color: inherit; font-size: 13px; font-weight: 550; text-overflow: ellipsis; white-space: nowrap; }
+.ui-list-item-meta { margin-top: 1px; overflow: hidden; color: var(--color-text-tertiary); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.ui-list-item-handle {
+  display: grid;
+  width: 22px;
+  height: 28px;
+  flex: 0 0 22px;
+  place-items: center;
+  border-radius: 7px;
+  color: var(--color-text-tertiary);
+  opacity: 0;
+  transition: opacity var(--motion-fast) ease;
+}
+.ui-list-item-handle svg { width: 16px; height: 16px; }
+.ui-list-item:hover .ui-list-item-handle,
+.ui-list-item:focus-visible .ui-list-item-handle { opacity: 1; }

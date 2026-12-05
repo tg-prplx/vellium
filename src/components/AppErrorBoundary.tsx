@@ -42,7 +42,7 @@ export class AppErrorBoundary extends Component<AppErrorBoundaryProps, AppErrorB
             </button>
             <button
               type="button"
-              className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-text-inverse hover:bg-accent-hover"
+              className="vellium-button vellium-button-primary"
               onClick={() => window.location.reload()}
             >
               Reload

@@ -114,7 +114,7 @@ export function ThreePanelLayout({
 
   if (hideRight) {
     return wrapMobileLayout(
-      <div className={`${rootClass} grid-cols-1 gap-4 ${twoColumnLayoutClassName}`.trim()} data-mobile-panel={mobileTabs ? mobilePanel : undefined}>
+      <div className={`${rootClass} is-two-column grid-cols-1 gap-4 ${twoColumnLayoutClassName}`.trim()} data-mobile-panel={mobileTabs ? mobilePanel : undefined}>
         {panelBackdrop}
         <aside ref={leftPanelRef} id={leftId} aria-label={leftAriaLabel} data-mobile-pane="left" className={`panel-shell ui-panel-shell flex min-h-0 min-w-0 flex-col p-4 ${leftClassName}`.trim()}>{left}</aside>
         <section data-mobile-pane="center" className={`panel-shell ui-panel-shell flex min-h-0 min-w-0 flex-col p-4 ${centerClassName}`.trim()}>{center}</section>
@@ -132,11 +132,15 @@ export function ThreePanelLayout({
   );
 }
 
-export function PanelTitle({ children, action }: PropsWithChildren<{ action?: ReactNode }>) {
+/** Header of a panel: title, optional item count, and the panel's actions on the right. */
+export function PanelTitle({ children, action, count }: PropsWithChildren<{ action?: ReactNode; count?: number }>) {
   return (
-    <div className="mb-4 flex items-center justify-between">
-      <h2 className="text-[11px] font-semibold uppercase tracking-[0.08em] text-text-tertiary">{children}</h2>
-      {action}
+    <div className="panel-header">
+      <h2 className="panel-header-title">
+        <span>{children}</span>
+        {typeof count === "number" ? <span className="panel-header-count">{count}</span> : null}
+      </h2>
+      {action ? <div className="panel-header-actions">{action}</div> : null}
     </div>
   );
 }
@@ -150,27 +154,49 @@ export function PanelCloseButton({ label, onClick }: { label: string; onClick: (
 }
 
 export function Badge({ children, variant = "default" }: PropsWithChildren<{ variant?: "default" | "accent" | "warning" | "danger" | "success" }>) {
-  const styles = {
-    default: "bg-bg-tertiary text-text-secondary",
-    accent: "bg-accent-subtle text-accent",
-    warning: "bg-warning-subtle text-warning",
-    danger: "bg-danger-subtle text-danger",
-    success: "bg-success-subtle text-success"
-  };
+  return <span className={`ui-badge badge-pop${variant === "default" ? "" : ` is-${variant}`}`}>{children}</span>;
+}
 
+export function EmptyState({ title, description, action, icon, compact = false }: {
+  title: string;
+  description?: string;
+  action?: ReactNode;
+  icon?: ReactNode;
+  compact?: boolean;
+}) {
   return (
-    <span className={`badge-pop inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-medium ${styles[variant]}`}>
-      {children}
-    </span>
+    <div className={`ui-empty-state empty-state-float${compact ? " is-compact" : ""}`}>
+      {icon ? <div className="ui-empty-state-icon" aria-hidden="true">{icon}</div> : null}
+      <div className="ui-empty-state-title">{title}</div>
+      {description ? <div className="ui-empty-state-desc">{description}</div> : null}
+      {action ? <div className="ui-empty-state-actions">{action}</div> : null}
+    </div>
   );
 }
 
-export function EmptyState({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
+const NOTICE_ICONS = {
+  info: "M12 16v-4m0-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z",
+  success: "M5 13l4 4L19 7",
+  warning: "M12 9v3.5m0 3.5h.01M10.3 4.2L2.6 17.5A2 2 0 004.3 20.5h15.4a2 2 0 001.7-3L13.7 4.2a2 2 0 00-3.4 0z",
+  danger: "M12 9v3.5m0 3.5h.01M10.3 4.2L2.6 17.5A2 2 0 004.3 20.5h15.4a2 2 0 001.7-3L13.7 4.2a2 2 0 00-3.4 0z"
+} as const;
+
+/** Inline message inside a panel or settings group: hints, warnings, unavailable features. */
+export function Notice({ tone = "info", title, children, action }: PropsWithChildren<{
+  tone?: keyof typeof NOTICE_ICONS;
+  title?: ReactNode;
+  action?: ReactNode;
+}>) {
   return (
-    <div className="empty-state-float flex flex-1 flex-col items-center justify-center gap-3 py-12 text-center">
-      <div className="text-sm font-medium text-text-secondary">{title}</div>
-      {description && <div className="max-w-[260px] text-xs text-text-tertiary">{description}</div>}
-      {action}
+    <div className={`ui-notice is-${tone}`} role={tone === "danger" || tone === "warning" ? "alert" : undefined}>
+      <svg className="ui-notice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+        <path strokeLinecap="round" strokeLinejoin="round" d={NOTICE_ICONS[tone]} />
+      </svg>
+      <div className="ui-notice-body">
+        {title ? <div className="ui-notice-title">{title}</div> : null}
+        {children ? <div className="ui-notice-text">{children}</div> : null}
+      </div>
+      {action ? <div className="ui-notice-action">{action}</div> : null}
     </div>
   );
 }

@@ -61,8 +61,7 @@
 }
 
 /* ── Settings: category content cascades in, page title first. */
-.settings-workbench-header,
-.settings-workbench-chip-row {
+.settings-workbench-header {
   animation: vMotionFade var(--dur-2) var(--ease-out) backwards;
 }
 .settings-content-inner > .space-y-4 > * {
@@ -87,7 +86,6 @@
 .char-editor-tabs button,
 .characters-inspector-tabs > button,
 .chat-inspector-navigation button,
-.settings-workbench-chip,
 .chat-character-mode-switch > button {
   transition: background-color var(--dur-2) var(--ease-out), color var(--dur-2) var(--ease-out),
     border-color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out);
@@ -101,7 +99,6 @@
 .character-gallery-grid > .character-card,
 .pet-asset-grid > .pet-asset-tile,
 .pet-state-list > .pet-state-row,
-.charforge-list-scroll > .character-library-item,
 .chat-character-picker-list > .chat-character-option,
 .chat-multi-available-list > .chat-character-option,
 .chat-sidebar-list > .chat-sidebar-item {
@@ -109,26 +106,22 @@
   --rise: 6px;
 }
 .character-gallery-grid > :nth-child(2),
-.charforge-list-scroll > :nth-child(2),
 .chat-character-picker-list > :nth-child(2),
 .chat-multi-available-list > :nth-child(2),
 .chat-sidebar-list > :nth-child(2),
 .pet-asset-grid > :nth-child(2),
 .pet-state-list > :nth-child(2) { animation-delay: 30ms; }
 .character-gallery-grid > :nth-child(3),
-.charforge-list-scroll > :nth-child(3),
 .chat-character-picker-list > :nth-child(3),
 .chat-multi-available-list > :nth-child(3),
 .chat-sidebar-list > :nth-child(3),
 .pet-state-list > :nth-child(3) { animation-delay: 60ms; }
 .character-gallery-grid > :nth-child(4),
-.charforge-list-scroll > :nth-child(4),
 .chat-character-picker-list > :nth-child(4),
 .chat-multi-available-list > :nth-child(4),
 .chat-sidebar-list > :nth-child(4),
 .pet-state-list > :nth-child(4) { animation-delay: 90ms; }
 .character-gallery-grid > :nth-child(n + 5),
-.charforge-list-scroll > :nth-child(n + 5),
 .chat-character-picker-list > :nth-child(n + 5),
 .chat-multi-available-list > :nth-child(n + 5),
 .chat-sidebar-list > :nth-child(n + 5),
@@ -142,14 +135,10 @@
 .character-card .character-card-avatar { transition: transform var(--dur-3) var(--ease-pop); }
 .character-card:hover .character-card-avatar { transform: scale(1.05); }
 
-.character-library-item,
-.chat-character-option,
-.pets-library-item {
+.chat-character-option {
   transition: background-color var(--dur-2) var(--ease-out), border-color var(--dur-2) var(--ease-out),
     color var(--dur-2) var(--ease-out), box-shadow var(--dur-2) var(--ease-out), transform var(--dur-1) ease;
 }
-.character-library-item.is-active,
-.pets-library-item.is-active { animation: vMotionSlideIn var(--dur-2) var(--ease-out) backwards; --rise: 0px; }
 
 /* ── Menus and popovers grow out of the control that opened them. */
 .message-more-menu-panel.is-down,
@@ -194,7 +183,6 @@
 .chat-character-picker { animation: vMotionPop var(--dur-2) var(--ease-out) backwards; transform-origin: top left; }
 
 /* ── Press feedback for buttons that do not already move on their own. */
-.char-editor-btn,
 .live-quiet-button,
 .live-pill,
 .auto-convo-start,
@@ -210,7 +198,6 @@
 .vellium-button {
   -webkit-tap-highlight-color: transparent;
 }
-.char-editor-btn:active:not(:disabled),
 .live-quiet-button:active:not(:disabled),
 .live-pill:active:not(:disabled),
 .auto-convo-start:active:not(:disabled),
@@ -227,7 +214,6 @@
   transform: scale(0.97);
   transition-duration: 80ms;
 }
-.char-editor-btn:hover { transform: none; }
 
 /* ── Live: stage changes are felt, not seen as jumps. */
 .live-screen .live-avatar-static-fallback img,

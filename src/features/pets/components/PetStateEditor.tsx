@@ -32,7 +32,7 @@ export function PetStateEditor({
     <section className="char-editor-section pet-state-section">
       <div className="pet-state-section-head">
         <span className="char-editor-section-title">{title}</span>
-        <button type="button" className="char-editor-btn" onClick={onAdd}>+ {t("pets.addState")}</button>
+        <button type="button" className="vellium-button vellium-button-secondary" onClick={onAdd}>+ {t("pets.addState")}</button>
       </div>
       <div className="pet-state-list">
         {presets.map((preset, index) => (
@@ -62,7 +62,7 @@ export function PetStateEditor({
                   {CODEX_PET_STATES.map((state) => <option key={state} value={state}>{state}</option>)}
                 </select>
               </label>
-              <button type="button" className="char-editor-btn is-danger pet-state-remove" onClick={() => onRemove(index)}
+              <button type="button" className="vellium-button vellium-button-danger pet-state-remove" onClick={() => onRemove(index)}
                 aria-label={t("common.delete")} title={t("common.delete")}>
                 {trashIcon}
               </button>
@@ -75,11 +75,11 @@ export function PetStateEditor({
                     <input className="char-editor-input" value={preset[field] || ""}
                       placeholder={field === "assetUrl" ? t("pets.stateAssetPlaceholder") : t("pets.stateSoundPlaceholder")}
                       onChange={(event) => onUpdate(index, { [field]: event.target.value })} />
-                    <button type="button" className="char-editor-btn" onClick={() => onUpload(index, field)} disabled={uploading}>
+                    <button type="button" className="vellium-button vellium-button-secondary" onClick={() => onUpload(index, field)} disabled={uploading}>
                       {uploading ? t("pets.assetUploading") : t("pets.upload")}
                     </button>
                     {preset[field] ? (
-                      <button type="button" className="char-editor-btn" onClick={() => onUpdate(index, { [field]: "" })}>{t("pets.clearAsset")}</button>
+                      <button type="button" className="vellium-button vellium-button-secondary" onClick={() => onUpdate(index, { [field]: "" })}>{t("pets.clearAsset")}</button>
                     ) : null}
                   </span>
                 </label>

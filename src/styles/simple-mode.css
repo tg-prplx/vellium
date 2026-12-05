@@ -606,7 +606,6 @@ summary:focus-visible {
   background: color-mix(in srgb, var(--color-bg-primary) 88%, transparent);
 }
 
-.settings-wallpaper-copy,
 .settings-wallpaper-actions {
   display: flex;
   align-items: center;
@@ -619,53 +618,10 @@ summary:focus-visible {
   justify-content: flex-start;
 }
 
-.settings-wallpaper-theme {
-  display: grid;
-  gap: 12px;
-  padding: 13px 14px;
-  border: 1px solid color-mix(in srgb, var(--color-accent) 24%, var(--color-border-subtle));
-  border-radius: 14px;
-  background:
-    radial-gradient(circle at 8% 20%, color-mix(in srgb, var(--color-accent) 13%, transparent), transparent 34%),
-    color-mix(in srgb, var(--color-bg-secondary) 74%, transparent);
-  transition: border-color var(--motion-base) ease, background-color var(--motion-base) ease;
-}
-
-.settings-wallpaper-theme-main,
 .settings-wallpaper-theme-footer {
   display: flex;
   align-items: center;
   gap: 11px;
-}
-
-.settings-wallpaper-theme-icon {
-  display: grid;
-  place-items: center;
-  width: 34px;
-  height: 34px;
-  flex: 0 0 auto;
-  border: 1px solid var(--color-accent-border);
-  border-radius: 11px;
-  color: var(--color-accent);
-  background: var(--color-accent-subtle);
-}
-
-.settings-wallpaper-theme-icon > svg {
-  width: 18px;
-  height: 18px;
-}
-
-.settings-wallpaper-theme-title {
-  color: var(--color-text-primary);
-  font-size: 12px;
-  font-weight: 700;
-}
-
-.settings-wallpaper-theme-desc {
-  margin: 2px 0 0;
-  color: var(--color-text-tertiary);
-  font-size: 10px;
-  line-height: 1.5;
 }
 
 .settings-wallpaper-theme-footer {
@@ -701,39 +657,6 @@ summary:focus-visible {
 
 :root[data-wallpaper-theme="active"] .app-shell {
   transition: color 220ms ease, background-color 320ms ease;
-}
-
-.settings-wallpaper-title {
-  color: var(--color-text-primary);
-  font-size: 13px;
-  font-weight: 700;
-}
-
-.settings-wallpaper-desc {
-  max-width: 620px;
-  margin: 4px 0 0;
-  color: var(--color-text-tertiary);
-  font-size: 11px;
-  line-height: 1.55;
-}
-
-.settings-wallpaper-state {
-  display: inline-flex;
-  align-items: center;
-  min-height: 28px;
-  padding: 0 10px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 999px;
-  color: var(--color-text-tertiary);
-  background: var(--color-bg-secondary);
-  font-size: 10px;
-  font-weight: 700;
-}
-
-.settings-wallpaper-state.is-active {
-  border-color: var(--color-success-border);
-  color: var(--color-success);
-  background: var(--color-success-subtle);
 }
 
 .settings-wallpaper-preview {
@@ -836,60 +759,6 @@ summary:focus-visible {
   z-index: 3;
 }
 
-.ui-icon-button {
-  display: inline-grid;
-  place-items: center;
-  flex: 0 0 auto;
-  border: 1px solid var(--color-border);
-  border-radius: var(--control-radius);
-  color: var(--color-text-secondary);
-  background: var(--color-bg-primary);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.035);
-}
-
-.ui-icon-button.is-sm { width: var(--control-height-compact); height: var(--control-height-compact); }
-.ui-icon-button.is-md { width: 36px; height: 36px; }
-.ui-icon-button svg { width: 16px; height: 16px; }
-.ui-icon-button:hover:not(:disabled) { border-color: var(--color-border-strong); color: var(--color-text-primary); background: var(--color-bg-hover); }
-.ui-icon-button.is-accent { border-color: var(--color-accent-border); color: var(--color-accent); background: var(--color-accent-subtle); }
-.ui-icon-button.is-danger { border-color: var(--color-danger-border); color: var(--color-danger); background: var(--color-danger-subtle); }
-.ui-icon-button.is-danger:hover:not(:disabled) { border-color: var(--color-danger); color: var(--color-danger); background: color-mix(in srgb, var(--color-danger-subtle) 82%, var(--color-bg-hover)); }
-.ui-icon-button:disabled { opacity: 0.42; }
-
-.settings-action-icon {
-  width: 14px;
-  height: 14px;
-  flex: 0 0 auto;
-}
-
-.settings-tour-callout {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  overflow: hidden;
-  background:
-    radial-gradient(circle at 8% 50%, color-mix(in srgb, var(--color-accent) 13%, transparent), transparent 34%),
-    var(--color-bg-secondary);
-}
-
-.settings-tour-callout-icon {
-  display: grid;
-  width: 42px;
-  height: 42px;
-  flex: 0 0 auto;
-  place-items: center;
-  border: 1px solid var(--color-accent-border);
-  border-radius: 13px;
-  color: var(--color-accent);
-  background: var(--color-accent-subtle);
-  box-shadow: inset 0 1px 0 color-mix(in srgb, #fff 8%, transparent);
-}
-
-.settings-tour-callout-icon .settings-action-icon {
-  width: 19px;
-  height: 19px;
-}
-
 .welcome-tour-layer {
   position: fixed;
   right: 0;
@@ -950,8 +819,12 @@ summary:focus-visible {
     0 28px 80px rgb(0 0 0 / 0.38),
     inset 0 1px 0 color-mix(in srgb, #fff 6%, transparent);
   outline: none;
-  transform-origin: var(--tour-origin-x) 50%;
+  transform-origin: var(--tour-origin-x) var(--tour-origin-y, 50%);
   animation: welcomeTourCardIn 340ms var(--motion-spring) both;
+  transition:
+    top 300ms var(--motion-spring),
+    left 300ms var(--motion-spring),
+    width 300ms var(--motion-spring);
 }
 
 .welcome-tour-card-accent {
@@ -1027,11 +900,12 @@ summary:focus-visible {
   color: var(--color-text-secondary);
   font-size: 12px;
   line-height: 1.65;
+  white-space: pre-line;
 }
 
 .welcome-tour-progress {
   display: grid;
-  grid-template-columns: repeat(8, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   gap: 5px;
   margin-bottom: 17px;
 }
@@ -1138,14 +1012,6 @@ summary:focus-visible {
     border-radius: 14px;
   }
 
-  .settings-tour-callout {
-    align-items: flex-start;
-    flex-wrap: wrap;
-  }
-
-  .settings-tour-callout > button {
-    width: 100%;
-  }
 }
 
 /* Keep visited core workspaces warm so tab changes do not reload large editors. */

@@ -1,26 +1,3 @@
-/* Shared control finish: one focus language and one quiet hover response. */
-.ui-field:hover:not(:disabled):not(:focus) {
-  border-color: var(--color-border-strong);
-}
-
-.ui-field:focus {
-  border-color: var(--color-accent);
-  outline: none;
-  box-shadow: 0 0 0 3px var(--color-accent-subtle);
-  animation: none;
-}
-
-.ui-field:disabled {
-  cursor: not-allowed;
-  opacity: 0.58;
-}
-
-.ui-icon-button:focus-visible,
-.vellium-button:focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
-  box-shadow: 0 0 0 5px var(--color-accent-subtle);
-}
 
 .chat-simple-action-button,
 .chat-simple-action-button.is-primary,
@@ -106,40 +83,17 @@
   }
 }
 
-/* Let spacing and surface tone separate large groups; keep control and focus outlines. */
-.three-panel-layout > .panel-shell {
-  border: 0 !important;
-}
-
 .settings-root {
   border: 0;
 }
 
-.settings-sidebar-status,
 .settings-workbench-header,
 .settings-toggle-row,
 .settings-field-group {
   border-color: transparent;
 }
 
-.settings-sidebar-status > div:last-child > div {
-  border-color: transparent;
-}
-
-.settings-workbench-pill:not(.is-success):not(.is-error) {
-  border-color: transparent;
-}
-
 .settings-nav-item.is-active {
-  border-color: transparent;
-}
-
-.ui-icon-button {
-  border-color: transparent;
-  box-shadow: none;
-}
-
-.vellium-button-secondary {
   border-color: transparent;
 }
 
@@ -165,27 +119,6 @@
   border-radius: 2px;
 }
 
-.ui-panel-shell {
-  border-radius: 16px;
-}
-
-.ui-icon-button,
-.vellium-button {
-  border-radius: var(--control-radius);
-  box-shadow: none;
-  transition: background-color var(--motion-fast) ease, color var(--motion-fast) ease;
-}
-
-.vellium-button-secondary {
-  background: var(--color-bg-tertiary);
-}
-
-.ui-icon-button:hover:not(:disabled),
-.vellium-button-secondary:hover:not(:disabled) {
-  background: var(--color-bg-hover);
-  color: var(--color-text-primary);
-}
-
 .chat-sidebar-list .chat-sidebar-item {
   border-color: transparent;
   background: transparent;
@@ -204,11 +137,6 @@
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow-wrap: anywhere;
-}
-
-.ui-icon-button:focus-visible,
-.vellium-button:focus-visible {
-  box-shadow: none;
 }
 
 /* Missing avatars read as a quiet neutral monogram everywhere; accent colour stays for actions. */

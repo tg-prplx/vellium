@@ -1,4 +1,4 @@
-import {legacyOutfit} from "./wardrobe.js";
+import {legacyOutfit,mentionsClothing} from "./wardrobe.js";
 import {createHash} from "crypto";
 import type {NovelScene,NovelStory} from "../../../src/shared/types/novels.js";
 import {record,text} from "./normalize.js";
@@ -29,7 +29,12 @@ export function applyVisualContinuity(story:NovelStory,scenes:NovelScene[],sourc
     for(const c of scene.memory.characters)if(!outfits[c.id]){const outfit=c.outfit || legacyOutfit(c.appearance||c.description);if(outfit)outfits[c.id]=outfit;}
     for(const [id,value] of Object.entries(record(r.outfits))) {
       if(!scene.memory.characters.some(c=>c.id===id) || typeof value!=="string" || !text(value,500))continue;
-      if(!outfits[id] || hasSceneChange(scene,record(r.outfitChanges)[id]))outfits[id]=text(value,500);
+      // A known outfit changes only where the prose itself mentions clothing
+      // (the cited line or its neighbours); otherwise a model restating the
+      // outfit in other words would make it drift from frame to frame.
+      const cited=record(r.outfitChanges)[id], line=typeof cited==="number"?cited:Number(record(cited).line);
+      const evidence=Number.isInteger(line)&&[line-1,line,line+1].some(i=>mentionsClothing(scene.lines[i]?.text||""));
+      if(!outfits[id] || (hasSceneChange(scene,cited)&&evidence))outfits[id]=text(value,500);
     }
     if(!location || hasSceneChange(scene,r.locationChange)) {
       location=scene.location || location;

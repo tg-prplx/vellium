@@ -111,35 +111,8 @@
 .chat-simple-actions .chat-simple-action-button.is-primary { background: var(--color-accent); color: var(--color-text-inverse); }
 .chat-simple-actions .chat-simple-action-button.is-primary:hover { background: var(--color-accent-hover); }
 
-.chat-history-search {
-  display: flex;
-  flex: 0 0 auto;
-  align-items: center;
-  gap: 8px;
-  min-height: 36px;
-  margin-bottom: 16px;
-  padding: 0 10px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 8px;
-  background: var(--color-bg-secondary);
-  color: var(--color-text-tertiary);
-}
-
-.chat-history-search:focus-within { border-color: var(--color-accent); }
-.chat-history-search svg { flex: 0 0 14px; width: 14px; height: 14px; }
-.chat-history-search input {
-  min-width: 0;
-  width: 100%;
-  padding: 7px 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-text-primary);
-  font-size: 12px;
-  outline: none;
-}
-.chat-history-search input:focus { outline: none; box-shadow: none; }
-.chat-history-search button { display: grid; place-items: center; flex: 0 0 24px; height: 28px; border-radius: 6px; }
-.chat-history-search button:hover { background: var(--color-bg-hover); color: var(--color-text-primary); }
+/* The chat history search is the shared SearchField; it only needs space under it. */
+.chat-history-search { flex: 0 0 auto; margin-bottom: 16px; }
 
 .chat-sidebar-context-link {
   display: flex;

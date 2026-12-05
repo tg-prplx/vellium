@@ -1,3 +1,4 @@
+import { storyStyleBlock } from "./storyStyle.js";
 import { inferCamera, protagonistName, protagonistText } from "./protagonist.js";
 import { hasPictureLook, knownOutfit } from "./looks.js";
 import {novelQuestionPolicy,questionCooldown} from "./questionPolicy.js";
@@ -28,7 +29,8 @@ export function novelMessages(story: NovelStory, action: string) {
   // scene counter, timestamp, or choice cadence in the cacheable system prefix.
   const instructions=c.systemPrompt?.trim() || defaultNovelSystemPrompt(c);
   const storySources=(story.settingCards||[]).map(card=>Object.fromEntries(Object.entries(card).map(([key,value])=>[key,typeof value==='string'&&key!=='sourceCharacterId'?value.replace(/\{\{char\}\}/gi,()=>card.name).replace(/\{\{user\}\}/gi,()=>protagonistName(story)||text(c.povCharacter,160)||"the protagonist"):value])));
-  const system=`${instructions}
+  const style=storyStyleBlock(c);
+  const system=`${instructions}${style?`\n${style}`:""}
 SETTINGS: ${JSON.stringify({language:c.language,world:c.premise,...(storySources.length?{storySources}:{}),protagonist:protagonistText(story),pov:c.pov,viewpoint:c.povCharacter,tone:c.tone,direction:c.direction,cast:story.cast.map(c=>({...compactCharacter(c),...(c.personality?{personality:c.personality}:{})}))})}`;
   const recent = recentNovelTurns(story);
   const questionPolicy = novelQuestionPolicy(story);

@@ -517,7 +517,7 @@ export function SceneControlsEditor({
               <button
                 type="button"
                 onClick={addSlider}
-                className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-text-inverse hover:bg-accent-hover"
+                className="vellium-button vellium-button-primary"
               >
                 {t("chat.sceneControlsCreate")}
               </button>

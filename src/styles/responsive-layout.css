@@ -229,11 +229,9 @@
     border-radius: 0;
   }
 
-  .settings-sidebar-status,
   .settings-sidebar-search,
-  .settings-sidebar-jump,
-  .settings-sidebar-footer,
-  .settings-nav-group-label {
+.settings-sidebar-footer,
+.settings-nav-group-label {
     display: none !important;
   }
 
@@ -269,13 +267,6 @@
     max-width: 150px;
   }
 
-  .settings-nav-divider {
-    width: 1px;
-    height: 26px;
-    flex: 0 0 1px;
-    margin: 0 2px;
-  }
-
   .settings-content-area {
     min-height: 0;
     border-radius: 0 0 11px 11px;
@@ -294,29 +285,6 @@
 
   .settings-workbench-title {
     font-size: 20px;
-  }
-
-  .settings-workbench-meta,
-  .settings-workbench-chip-row {
-    flex-wrap: nowrap;
-    justify-content: flex-start;
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  .settings-workbench-meta::-webkit-scrollbar,
-  .settings-workbench-chip-row::-webkit-scrollbar {
-    display: none;
-  }
-
-  .settings-workbench-pill,
-  .settings-workbench-chip {
-    flex: 0 0 auto;
-    white-space: nowrap;
-  }
-
-  .settings-card {
-    padding: 12px;
   }
 
   .settings-content-area,
@@ -635,10 +603,6 @@
     transform: none;
   }
 
-  .settings-nav-count {
-    display: none;
-  }
-
   .settings-nav-item > span.min-w-0 {
     max-width: 122px;
   }
@@ -648,7 +612,6 @@
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .settings-row,
   .settings-toggle-row {
     align-items: flex-start;
   }

@@ -4,6 +4,9 @@ import type { TranslationKey } from "../../../shared/i18n";
 import type { ManagedBackendConfig, ManagedBackendRuntimeState, ProviderProfile } from "../../../shared/types/contracts";
 import { FieldLabel, InputField, SelectField, TextareaField, ToggleSwitch } from "./FormControls";
 import { IconButton } from "../../../components/IconButton";
+import { Button } from "../../../components/Button";
+import { EmptyState, Notice } from "../../../components/Panels";
+import { SettingsGroup } from "./SettingRow";
 
 interface ManagedBackendsSettingsProps {
   backends: ManagedBackendConfig[];
@@ -39,18 +42,17 @@ export function ManagedBackendsSettings({
   t
 }: ManagedBackendsSettingsProps) {
   return (
-            <div className="space-y-4">
-              <div id="settings-managed-backends" className="settings-section scroll-mt-24">
-                <div className="settings-section-title">{t("settings.managedBackends")}</div>
-                <p className="mb-4 text-xs text-text-tertiary">{t("settings.managedBackendsDesc")}</p>
-
+              <SettingsGroup
+                id="settings-managed-backends"
+                title={t("settings.managedBackends")}
+                description={t("settings.managedBackendsDesc")}
+                actions={<Button onClick={addManagedBackend}>+ {t("settings.addManagedBackend")}</Button>}
+              >
                 {managedBackends.length === 0 ? (
-                  <div className="rounded-xl border border-dashed border-border bg-bg-primary px-4 py-5 text-sm text-text-tertiary">
-                    {t("settings.managedBackendsEmpty")}
-                  </div>
+                  <EmptyState compact title={t("settings.managedBackendsEmpty")} />
                 ) : null}
 
-                <div className="space-y-4">
+                <div className="settings-group-block space-y-3">
                   {managedBackends.map((backend) => {
                     const runtime = managedBackendStateMap.get(backend.id);
                     const koboldOptions = backend.koboldcpp || defaultManagedBackendConfig().koboldcpp!;
@@ -68,30 +70,20 @@ export function ManagedBackendsSettings({
                             : t("settings.backendStatusStopped");
 
                     return (
-                      <div key={backend.id} className="rounded-2xl border border-border bg-bg-secondary p-4">
+                      <div key={backend.id} className="settings-item-card">
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-2">
                               <div className="text-sm font-semibold text-text-primary">{backend.name}</div>
-                              <span className="rounded-full border border-border-subtle bg-bg-primary px-2 py-0.5 text-[10px] uppercase tracking-wide text-text-tertiary">
-                                {backend.backendKind}
-                              </span>
-                              <span className={`rounded-full border px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide ${
-                                runtimeStatus === "running"
-                                  ? "border-success-border bg-success-subtle text-success"
-                                  : isStarting
-                                    ? "border-warning-border bg-warning-subtle text-warning"
-                                    : runtimeStatus === "error"
-                                      ? "border-danger-border bg-danger-subtle text-danger"
-                                      : "border-border-subtle bg-bg-primary text-text-tertiary"
+                              <span className="ui-badge">{backend.backendKind}</span>
+                              <span className={`ui-badge ${
+                                runtimeStatus === "running" ? "is-success"
+                                  : isStarting ? "is-warning"
+                                    : runtimeStatus === "error" ? "is-danger" : ""
                               }`}>
                                 {runtimeStatusLabel}
                               </span>
-                              {runtime?.pid ? (
-                                <span className="rounded-full border border-border-subtle bg-bg-primary px-2 py-0.5 text-[10px] text-text-tertiary">
-                                  PID {runtime.pid}
-                                </span>
-                              ) : null}
+                              {runtime?.pid ? <span className="ui-badge">PID {runtime.pid}</span> : null}
                             </div>
                             <div className="mt-1 text-[11px] text-text-tertiary">
                               {resolveManagedBackendBaseUrl(backend)}
@@ -99,20 +91,12 @@ export function ManagedBackendsSettings({
                           </div>
 
                           <div className="flex flex-wrap items-center gap-2">
-                            <button
-                              onClick={() => void startManagedBackend(backend)}
-                              disabled={isRunning}
-                              className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-text-inverse hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-60"
-                            >
+                            <Button variant="primary" onClick={() => void startManagedBackend(backend)} disabled={isRunning}>
                               {t("settings.startBackend")}
-                            </button>
-                            <button
-                              onClick={() => void stopManagedBackend(backend.id)}
-                              disabled={!isRunning}
-                              className="rounded-lg border border-border px-3 py-2 text-xs font-medium text-text-secondary hover:bg-bg-hover disabled:cursor-not-allowed disabled:opacity-60"
-                            >
+                            </Button>
+                            <Button onClick={() => void stopManagedBackend(backend.id)} disabled={!isRunning}>
                               {t("settings.stopBackend")}
-                            </button>
+                            </Button>
                             <IconButton
                               data-modal-trigger="backend-logs"
                               onClick={() => void openManagedBackendLogs(backend)}
@@ -137,7 +121,7 @@ export function ManagedBackendsSettings({
                         </div>
 
                         {typeof runtime?.progress === "number" || runtime?.progressLabel ? (
-                          <div className="mt-4 rounded-xl border border-border-subtle bg-bg-primary px-3 py-3">
+                          <div className="mt-4 rounded-xl bg-bg-tertiary px-3 py-3">
                             <div className="mb-2 flex items-center justify-between gap-3 text-xs text-text-secondary">
                               <span>{runtime?.progressLabel || runtimeStatus}</span>
                               <span>{typeof runtime?.progress === "number" ? `${runtime.progress}%` : runtimeStatus}</span>
@@ -152,19 +136,15 @@ export function ManagedBackendsSettings({
                         ) : null}
 
                         {runtime?.lastError ? (
-                          <div className="mt-4 rounded-xl border border-danger-border bg-danger-subtle px-3 py-2 text-xs text-danger">
-                            {runtime.lastError}
-                          </div>
+                          <div className="mt-3"><Notice tone="danger">{runtime.lastError}</Notice></div>
                         ) : null}
 
                         {Array.isArray(runtime?.models) && runtime.models.length > 0 ? (
-                          <div className="mt-4 rounded-xl border border-border-subtle bg-bg-primary px-3 py-3">
+                          <div className="mt-4 rounded-xl bg-bg-tertiary px-3 py-3">
                             <div className="mb-2 text-xs font-semibold text-text-secondary">{t("settings.modelsLoaded")}</div>
                             <div className="flex flex-wrap gap-2">
                               {runtime.models.map((model) => (
-                                <span key={model} className="rounded-full border border-border-subtle bg-bg-secondary px-2 py-1 text-[11px] text-text-secondary">
-                                  {model}
-                                </span>
+                                <span key={model} className="ui-badge">{model}</span>
                               ))}
                             </div>
                           </div>
@@ -239,7 +219,7 @@ export function ManagedBackendsSettings({
                           </div>
                           <div>
                             <FieldLabel>{t("settings.baseUrl")}</FieldLabel>
-                            <div className="rounded-lg border border-border-subtle bg-bg-primary px-3 py-2 text-sm text-text-secondary">
+                            <div className="rounded-lg bg-bg-tertiary px-3 py-2 text-sm text-text-secondary">
                               {resolveManagedBackendBaseUrl(backend)}
                             </div>
                           </div>
@@ -256,18 +236,18 @@ export function ManagedBackendsSettings({
                           </div>
                         )}
 
-                        <div className="mt-4 rounded-xl border border-border-subtle bg-bg-primary px-3 py-3">
+                        <div className="mt-4 rounded-xl bg-bg-tertiary px-3 py-3">
                           <div className="mb-2 text-xs font-semibold text-text-secondary">{t("settings.importCommand")}</div>
                           <div className="flex flex-col gap-3 md:flex-row">
                             <textarea
                               value={managedBackendImportCommands[backend.id] || ""}
                               onChange={(e) => setManagedBackendImportCommands((current) => ({ ...current, [backend.id]: e.target.value }))}
                               placeholder={t("settings.importCommandPlaceholder")}
-                              className="h-24 min-h-[96px] flex-1 rounded-lg border border-border bg-bg-secondary px-3 py-2 text-xs text-text-primary placeholder:text-text-tertiary"
+                              className="ui-field h-24 min-h-[96px] flex-1 px-3 py-2 text-xs"
                             />
                             <button
                               onClick={() => applyManagedBackendCommand(backend)}
-                              className="rounded-lg bg-accent px-4 py-2 text-xs font-semibold text-text-inverse hover:bg-accent-hover"
+                              className="vellium-button vellium-button-primary"
                             >
                               {t("settings.applyCommand")}
                             </button>
@@ -355,7 +335,7 @@ export function ManagedBackendsSettings({
                                 ["noMmap", t("settings.noMmap")],
                                 ["noKvOffload", t("settings.noKvOffload")]
                               ] as const).map(([key, label]) => (
-                                <label key={key} className="settings-toggle-row rounded-lg border border-border-subtle bg-bg-primary px-3 py-2">
+                                <label key={key} className="settings-toggle-row rounded-lg bg-bg-tertiary px-3 py-2">
                                   <span className="text-xs font-medium text-text-secondary">{label}</span>
                                   <ToggleSwitch
                                     checked={Boolean(koboldOptions[key])}
@@ -480,7 +460,7 @@ export function ManagedBackendsSettings({
                           />
                         </div>
 
-                        <label className="mt-4 settings-toggle-row rounded-lg border border-border-subtle bg-bg-primary px-3 py-2">
+                        <label className="mt-4 settings-toggle-row rounded-lg bg-bg-tertiary px-3 py-2">
                           <span className="text-xs font-medium text-text-secondary">{t("settings.autoStopOnSwitch")}</span>
                           <ToggleSwitch
                             checked={backend.autoStopOnSwitch !== false}
@@ -490,7 +470,7 @@ export function ManagedBackendsSettings({
 
                         <div className="mt-4">
                           <FieldLabel>{t("settings.commandPreview")}</FieldLabel>
-                          <div className="rounded-lg border border-border-subtle bg-bg-primary px-3 py-2 font-mono text-[11px] text-text-secondary">
+                          <div className="rounded-lg bg-bg-tertiary px-3 py-2 font-mono text-[11px] text-text-secondary">
                             {commandPreview}
                           </div>
                         </div>
@@ -499,14 +479,6 @@ export function ManagedBackendsSettings({
                     );
                   })}
                 </div>
-
-                <button
-                  onClick={addManagedBackend}
-                  className="mt-4 w-full rounded-lg border border-border border-dashed px-3 py-2 text-xs font-semibold text-text-secondary hover:bg-bg-hover"
-                >
-                  {t("settings.addManagedBackend")}
-                </button>
-              </div>
-            </div>
+              </SettingsGroup>
   );
 }

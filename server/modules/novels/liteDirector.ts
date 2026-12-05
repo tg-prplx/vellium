@@ -9,6 +9,7 @@ import { readSceneJson } from "./sceneJson.js";
 import { applyVisualContinuity } from "./visualContinuity.js";
 import { layersEnabled, registerLayerAssets } from "./layers.js";
 import { legacyOutfit, normalizeOutfit } from "./wardrobe.js";
+import { matchesPerson, sameName } from "./names.js";
 import { inferCamera, isViewerWord, narratesInPerson, protagonistCharacter } from "./protagonist.js";
 
 /** The director is a short technical follow-up appended to the same
@@ -47,7 +48,8 @@ const cameraRule = (story: NovelStory) => (story.config.imagePov || "dynamic") =
 function currentClothes(story: NovelStory, sceneCount: number) {
   const scenes = story.scenes.slice(-sceneCount), words = ` ${scenes.flatMap((s) => s.lines.map((l) => `${l.speaker} ${l.text}`)).join(" ").toLocaleLowerCase()} `;
   const outfits = scenes[0]?.visuals?.outfits || {};
-  return story.memory.characters.filter((c) => !c.isGroup && c.name && words.includes(c.name.toLocaleLowerCase().split(/\s+/)[0]))
+  const spoken = scenes.flatMap((s) => s.lines.map((l) => l.speaker)).filter(Boolean);
+  return story.memory.characters.filter((c) => !c.isGroup && c.name && (words.includes(c.name.toLocaleLowerCase().split(/\s+/)[0]) || spoken.some((name) => matchesPerson(name, c.name))))
     .map((c) => [c.name, outfits[c.id] || c.outfit || legacyOutfit(c.appearance || c.description)]).filter(([, outfit]) => outfit).slice(0, 8)
     .map(([name, outfit]) => `${name}: ${outfit}`).join("; ");
 }
@@ -60,8 +62,8 @@ export function directorInstruction(story: NovelStory, needs: DirectorNeeds, sce
       `- people: people from that part who are NOT in the known list${needs.describe?.length ? `, and also these known people, who still need a picture description: ${needs.describe.join(", ")}` : ""}. look = age, skin tone, face, hair, eyes, body build. clothes = what they wear now.`,
       "- places: each new place. name = exactly as in its ## line. look = layout, materials, lighting.",
       layersEnabled(story.config)
-        ? `- events: a full picture for each moment that people standing still cannot show: physical action, contact between people (a hug, a kiss, a fight), something done to the narrator, a reveal. At most one per scene; [] for scenes that are only talking. at = copy the first 5 words of the line where it happens. who = names of the people visible.${cameraRule(story)} see = what the picture shows at that line, exactly as the text says: action, pose, expression. Do not describe hair or faces; mention clothing only when it changes in that moment.`
-        : `- shots: one picture for the start of each of the ${sceneCount} scenes, plus pictures for important moments, at most ${story.config.imagesPerScene} per scene. at = copy the first 5 words of the line where the picture starts. who = names of the people visible, [] if none.${cameraRule(story)} see = what the picture shows at that line, exactly as the text says: action, pose, expression. Do not describe hair or faces; mention clothing only when it changes in that moment.`,
+        ? `- events: a full picture for each moment that people standing still cannot show: physical action, contact between people (a hug, a kiss, a fight), something done to the narrator, a reveal. At most one per scene; [] for scenes that are only talking. at = copy the first 5 words of the line where it happens. who = names of the people visible.${cameraRule(story)} see = what the picture shows at that line, exactly as the text says: action, pose, expression. Do not describe hair or faces; mention clothing only when it changes in that moment. Describe exactly what the text shows, including nudity or intimate acts, plainly and without softening.`
+        : `- shots: one picture for the start of each of the ${sceneCount} scenes, plus pictures for important moments, at most ${story.config.imagesPerScene} per scene. at = copy the first 5 words of the line where the picture starts. who = names of the people visible, [] if none.${cameraRule(story)} see = what the picture shows at that line, exactly as the text says: action, pose, expression. Do not describe hair or faces; mention clothing only when it changes in that moment. Describe exactly what the text shows, including nudity or intimate acts, plainly and without softening.`,
       "- outfits: for each person whose clothing changed in that part (took something off, put something on, changed clothes): their COMPLETE clothing right after the change, written like the current clothes list; \"no clothing\" if they wear nothing. at = first 5 words of the line where it happens. [] if nobody's clothing changed."
     ] : []),
     ...(needs.choices ? ["- question, choices: one question to the reader and 2-4 short options for what to do next."] : [])
@@ -90,7 +92,7 @@ export function directorLineInstruction(story: NovelStory, needs: DirectorNeeds,
   return `[Technical task. Do not continue the story.]
 Describe the part you just wrote for the illustrator. One item per line, nothing else:
 ${rules.join("\n")}
-Known people: ${known.length ? known.join(", ") : "none"}.${needs.visuals && currentClothes(story, sceneCount) ? ` Current clothes: ${currentClothes(story, sceneCount)}.` : ""}${needs.visuals ? narratorRule(story, true) : ""}${needs.visuals ? " Write descriptions in English. In SHOT lines describe what happens at that line; mention clothing only when it changes there." : ""}`;
+Known people: ${known.length ? known.join(", ") : "none"}.${needs.visuals && currentClothes(story, sceneCount) ? ` Current clothes: ${currentClothes(story, sceneCount)}.` : ""}${needs.visuals ? narratorRule(story, true) : ""}${needs.visuals ? " Write descriptions in English. In SHOT lines describe what happens at that line; mention clothing only when it changes there. Describe exactly what the text shows, including nudity or intimate acts, plainly and without softening." : ""}`;
 }
 
 export function directorResponseFormat(story: NovelStory, provider: UnifiedProviderRow, needs: DirectorNeeds, sceneCount: number): UnifiedResponseFormat | undefined {
@@ -181,7 +183,7 @@ export function applyDirectorPlan(story: NovelStory, count: number, plan: Direct
   if (needs.visuals) {
     // New people are added; known ones only gain a picture look and clothes
     // they lacked (existing anchors are never rewritten).
-    const byName = (name: string) => memory.characters.find((c) => c.name.toLocaleLowerCase() === name.trim().toLocaleLowerCase());
+    const byName = (name: string) => memory.characters.find((c) => sameName(c.name, name));
     const patches = plan.people.map((p): Partial<NovelCharacter> => {
       const known = byName(p.name);
       return known ? { id: known.id, look: p.look, ...(p.clothes ? { outfit: p.clothes } : {}) }
@@ -190,8 +192,8 @@ export function applyDirectorPlan(story: NovelStory, count: number, plan: Direct
     if (patches.length) memory = mergeMemory(memory, { characters: patches });
     // "me" and the protagonist's name both mean the protagonist.
     const hero = protagonistCharacter({ ...story, memory });
-    const idOf = (name: string) => isViewerWord(name) || (hero && hero.name.toLocaleLowerCase() === name.trim().toLocaleLowerCase()) ? hero?.id
-      : memory.characters.find((c) => c.name.toLocaleLowerCase() === name.trim().toLocaleLowerCase())?.id;
+    const idOf = (name: string) => isViewerWord(name) || (hero && sameName(hero.name, name)) ? hero?.id
+      : (memory.characters.find((c) => sameName(c.name, name)) || memory.characters.find((c) => matchesPerson(name, c.name)))?.id;
     const dynamic = (story.config.imagePov || "dynamic") === "dynamic";
     const frames: NovelIllustration[][] = scenes.map(() => []);
     // Layers mode: full frames only for action sprites cannot show, one per scene at most.

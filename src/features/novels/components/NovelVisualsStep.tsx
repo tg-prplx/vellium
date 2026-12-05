@@ -1,4 +1,4 @@
-import type {NovelImagePov} from "../../../shared/types/novels";
+import type {NovelConfig,NovelImagePov} from "../../../shared/types/novels";
 import {novelComfySource} from "../../../shared/types/novels";
 import {NovelStyleSwitch} from "./NovelStyleSwitch";
 import {NovelComfyCheck} from "./NovelComfyCheck";
@@ -91,6 +91,7 @@ export function NovelVisualsStep({ config, patch, comfy, onComfySettings }: Setu
       <label className="novel-field"><span>{t("novel.imagePov")}</span><select aria-label={t("novel.imagePov")} value={config.imagePov||"dynamic"} onChange={e=>patch({imagePov:e.target.value as NovelImagePov})}>{(["first","third","over-shoulder","dynamic"] as const).map(mode=><option key={mode} value={mode}>{t(`novel.imagePov.${mode}`)}</option>)}</select><p>{t("novel.imagePovHint")}</p></label>
       {(config.imagePov==="first"||config.imagePov==="over-shoulder") && <label className="novel-field"><span>{t("novel.imageViewpoint")}</span><input aria-label={t("novel.imageViewpoint")} value={config.imagePovCharacter||""} onChange={e=>patch({imagePovCharacter:e.target.value})} placeholder={t("novel.viewpointHint")}/></label>}
       <NovelStyleSwitch {...props} />
+      <label className="novel-field"><span>{t("novel.imageRating")}</span><select aria-label={t("novel.imageRating")} value={config.imageRating||"auto"} onChange={(e)=>patch({imageRating:e.target.value as NovelConfig["imageRating"]})}>{(["auto","sensitive","safe"] as const).map(v=><option key={v} value={v}>{t(`novel.imageRating.${v}`)}</option>)}</select><p>{t("novel.imageRatingHint")}</p></label>
       <NovelNumberField {...props} name="imagesPerScene" label="novel.frames" min={1} max={4} /><p className="novel-hint">{t("novel.framePlanHint")}</p>
       <details className="novel-advanced"><summary>{t("novel.setup.advancedImages")}</summary>
         <div className="novel-form-grid"><NovelNumberField {...props} name="width" label="novel.width" min={256} max={2048} /><NovelNumberField {...props} name="height" label="novel.height" min={256} max={2048} /></div>

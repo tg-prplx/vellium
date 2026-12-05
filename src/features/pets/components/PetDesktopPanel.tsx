@@ -42,11 +42,11 @@ export function PetDesktopPanel({
         </div>
 
         <div className="pet-desktop-actions">
-          <button type="button" className="char-editor-btn is-primary" onClick={onShow} disabled={!isElectron || busy}>
+          <button type="button" className="vellium-button vellium-button-primary" onClick={onShow} disabled={!isElectron || busy}>
             {onDesktop ? t("pets.updateOnDesktop") : t("pets.showOnDesktop")}
           </button>
           {onDesktop ? (
-            <button type="button" className="char-editor-btn" onClick={onHide} disabled={!isElectron || busy}>
+            <button type="button" className="vellium-button vellium-button-secondary" onClick={onHide} disabled={!isElectron || busy}>
               {t("pets.hideFromDesktop")}
             </button>
           ) : null}

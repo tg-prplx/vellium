@@ -113,7 +113,7 @@ export function NovelSetup({ initial, title: initialTitle, busy, onClose, onSave
       <form id={formId} ref={formRef} onSubmit={(e) => { e.preventDefault(); void submit(); }} noValidate>
         <fieldset disabled={busy}>
           {step === "story" && <NovelStoryStep {...fields} title={title} setTitle={(value) => { setTitle(value); setValidation(null); }} characters={characters} editing={editing} />}
-          {step === "generation" && <NovelNarratorStep {...fields} providers={providers} models={models} modelLoading={modelLoading} modelError={modelError} dataLoading={dataLoading} onProviderSettings={() => openSettings("connection", "settings-manual-provider")} />}
+          {step === "generation" && <NovelNarratorStep {...fields} providers={providers} models={models} modelLoading={modelLoading} modelError={modelError} dataLoading={dataLoading} onProviderSettings={() => openSettings("connection", "settings-providers")} />}
           {step === "visuals" && <NovelVisualsStep {...fields} comfy={comfy} onComfySettings={() => openSettings("tools", "settings-comfyui")} />}
           {step === "review" && <NovelSetupReview title={title} config={config} characters={characters} providers={providers} onEdit={navigate} />}
         </fieldset>

@@ -1,5 +1,6 @@
 import {expect,it} from "vitest";
 import {novelImagePrompt} from "./imagePrompt.js";
+import {withLeadTags} from "./rating.js";
 import {DEFAULT_NOVEL_CONFIG,type NovelStory,type NovelScene,type NovelIllustration} from "../../../src/shared/types/novels.js";
 const a={id:"a",name:"A",appearance:"short red hair, green eyes, blue coat",description:"",personality:"",state:"knows the murderer; hates B",relationships:"secretly distrusts B"};
 const b={...a,id:"b",name:"B",appearance:"black hair, yellow coat"};
@@ -26,7 +27,7 @@ it("upgrades old factory style on rendering and keeps the style block unchanged 
  const old={...story,config:{...story.config,artStyle:'hand-painted visual novel, cinematic lighting, detailed scenery, no text'}};
  const one=novelImagePrompt(old,scene,{...frame,prompt:'Watercolor painting. Golden hour sunlight. She waves toward the viewer.'});
  const two=novelImagePrompt(old,scene,{...frame,prompt:'Photorealistic image. Neon lighting. She looks toward the viewer.'});
- expect(one.split('\n\n')[0]).toBe(two.split('\n\n')[0]);expect(one.split('\n\n')[0]).toBe(DEFAULT_NOVEL_CONFIG.artStyle);
+ expect(one.split('\n\n')[0]).toBe(two.split('\n\n')[0]);expect(one.split('\n\n')[0]).toBe(withLeadTags(DEFAULT_NOVEL_CONFIG.artStyle,['safe']));
  for(const value of [one,two])expect(value).not.toMatch(/Watercolor|Photorealistic|Golden hour|Neon lighting/);
 });
 it("explicitly keeps a one-person close-up solo and an object shot free of the rest of the scene cast",()=>{

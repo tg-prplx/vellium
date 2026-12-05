@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AvatarBadge } from "../../components/AvatarBadge";
 import { Badge, EmptyState, PanelTitle, ThreePanelLayout } from "../../components/Panels";
+import { Button } from "../../components/Button";
+import { IconButton } from "../../components/IconButton";
 import { api } from "../../shared/api";
 import { reuseUnchangedItems } from "../../shared/dataCatalog";
 import { useDataCatalogRefresh } from "../../shared/useDataCatalogRefresh";
@@ -758,7 +760,7 @@ export function PetsScreen() {
               type="button"
               onClick={() => void refreshPetChats()}
               disabled={!isElectron || petChatsLoading}
-              className="char-editor-btn justify-center"
+              className="vellium-button vellium-button-secondary"
             >
               {petChatsLoading ? t("pets.loading") : t("pets.refreshChats")}
             </button>
@@ -766,7 +768,7 @@ export function PetsScreen() {
               type="button"
               onClick={() => void createPetChat()}
               disabled={!isElectron}
-              className="char-editor-btn is-primary justify-center"
+              className="vellium-button vellium-button-primary"
             >
               + {t("pets.newChat")}
             </button>
@@ -953,45 +955,34 @@ export function PetsScreen() {
 
   return (
     <ThreePanelLayout
-      className="pets-workspace"
+      className="pets-workspace library-workspace"
       leftClassName="pets-library-panel"
       centerClassName="pets-editor-panel characters-editor-panel"
-            rightClassName="characters-inspector-panel"
+      rightClassName="characters-inspector-panel"
+      hideRight={!(selected && draft)}
       mobileTabs={{ left: t("pets.library"), center: t("mobilePane.editor"), right: t("pets.desktop"), ariaLabel: t("pets.title") }}
       mobileSelectionKey={selectedId}
       left={(
         <>
           <PanelTitle
+            count={characters.length || undefined}
             action={(
-              <div className="pets-library-actions">
-                <button
-                  type="button"
+              <>
+                <IconButton
+                  size="sm"
+                  label={t("pets.importPet")}
                   onClick={() => importPetFileRef.current?.click()}
                   disabled={creating}
-                  className="pets-toolbar-button"
-                  aria-label={t("pets.importPet")}
-                  title={t("pets.importPet")}
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v2h14v-2" /></svg>
-                </button>
-                <button
-                  type="button"
+                  icon={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M12 3v12m0 0 4-4m-4 4-4-4M5 17v2h14v-2" /></svg>}
+                />
+                <IconButton
+                  size="sm"
+                  label={t("pets.importFolder")}
                   onClick={() => importPetFolderRef.current?.click()}
                   disabled={creating}
-                  className="pets-toolbar-button"
-                  aria-label={t("pets.importFolder")}
-                  title={t("pets.importFolder")}
-                >
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M3 7h7l2 2h9v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" /><path strokeLinecap="round" strokeLinejoin="round" d="M12 12v5m0 0 2-2m-2 2-2-2" /></svg>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => void createPet()}
-                  disabled={creating}
-                  className="pets-toolbar-button is-primary"
-                >
-                  + {t("pets.newPet")}
-                </button>
+                  icon={<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M3 7h7l2 2h9v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z" /><path strokeLinecap="round" strokeLinejoin="round" d="M12 12v5m0 0 2-2m-2 2-2-2" /></svg>}
+                />
+                <Button variant="primary" onClick={() => void createPet()} disabled={creating}>+ {t("chat.new")}</Button>
                 <input
                   ref={importPetFileRef}
                   type="file"
@@ -1008,34 +999,17 @@ export function PetsScreen() {
                   className="hidden"
                   onChange={(event) => void importPetFromFiles(event.target.files)}
                 />
-              </div>
+              </>
             )}
           >
             {t("pets.library")}
           </PanelTitle>
 
-          <div className="mb-3 flex items-center justify-between gap-3 text-[11px] text-text-tertiary">
-            <span>{characters.length} {t("pets.countSuffix")}</span>
-            <span>{t("pets.allCharacters")}</span>
-          </div>
-
-          <div className="list-animate flex-1 space-y-1.5 overflow-y-auto">
+          <div className="ui-list list-animate">
             {loading ? (
               <div className="py-8 text-center text-xs text-text-tertiary">{t("pets.loading")}</div>
             ) : sortedCharacters.length === 0 ? (
-              <EmptyState
-                title={t("pets.noPets")}
-                description={t("pets.noPetsDesc")}
-                action={(
-                  <button
-                    type="button"
-                    onClick={() => void createPet()}
-                    className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-text-inverse hover:bg-accent-hover"
-                  >
-                    {t("pets.newPet")}
-                  </button>
-                )}
-              />
+              <EmptyState compact title={t("pets.noPets")} />
             ) : (
               sortedCharacters.map((character) => {
                 const isActive = activeConfig.characterId === character.id;
@@ -1044,21 +1018,17 @@ export function PetsScreen() {
                     key={character.id}
                     type="button"
                     onClick={() => selectCharacter(character)}
-                    className={`pets-library-item float-card ${
-                      selectedId === character.id
-                        ? "is-active"
-                        : ""
-                    }`}
+                    className={`ui-list-item${selectedId === character.id ? " is-active" : ""}`}
                   >
                     <AvatarBadge
                       name={character.name}
                       src={character.avatarUrl}
-                      className="h-9 w-9 shrink-0 rounded-full"
+                      className="h-8 w-8 shrink-0 rounded-full"
                       fallbackClassName="bg-accent-subtle text-xs font-bold text-accent"
                     />
                     <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-medium">{character.name}</div>
-                      <div className="mt-1 flex flex-wrap gap-1">
+                      <div className="ui-list-item-title">{character.name}</div>
+                      <div className="mt-0.5 flex flex-wrap gap-1">
                         {hasPetTag(character) ? <Badge variant="accent">{t("pets.petTag")}</Badge> : null}
                         {isActive ? <Badge variant="success">{t("pets.active")}</Badge> : null}
                         {character.tags.filter((tag) => tag.toLowerCase() !== PET_TAG).slice(0, 2).map((tag) => (
@@ -1094,11 +1064,11 @@ export function PetsScreen() {
                 </div>
               </div>
               <div className="char-editor-actions">
-                <button type="button" onClick={() => void savePet()} disabled={saving} className="char-editor-btn is-primary">
+                <button type="button" onClick={() => void savePet()} disabled={saving} className="vellium-button vellium-button-primary">
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M5 4h12l2 2v14H5V4zm3 0v6h8V4M8 20v-6h8v6" /></svg>
                   {saving ? t("welcome.saving") : t("chat.save")}
                 </button>
-                <button type="button" onClick={() => void exportPet()} disabled={saving} className="char-editor-btn">{t("pets.exportPet")}</button>
+                <button type="button" onClick={() => void exportPet()} disabled={saving} className="vellium-button vellium-button-secondary">{t("pets.exportPet")}</button>
               </div>
             </div>
             <div className="char-editor-tabs" role="tablist" aria-label={t("pets.title")}>
@@ -1114,7 +1084,11 @@ export function PetsScreen() {
             </div>
           </div>
         ) : (
-          <EmptyState title={t("pets.noSelection")} description={t("pets.noSelectionDesc")} />
+          <EmptyState
+            title={characters.length ? t("pets.noSelection") : t("pets.noPets")}
+            description={characters.length ? t("pets.noSelectionDesc") : t("pets.noPetsDesc")}
+            action={characters.length ? undefined : <Button variant="primary" onClick={() => void createPet()} disabled={creating}>{t("pets.newPet")}</Button>}
+          />
         )
       )}
       right={selected && draft ? (
@@ -1133,7 +1107,7 @@ export function PetsScreen() {
           onShow={() => void showPet()}
           onHide={() => void hidePet()}
         />
-      ) : <EmptyState title={t("pets.noSelection")} description={t("pets.noSelectionDesc")} />}
+      ) : null}
     />
   );
 }

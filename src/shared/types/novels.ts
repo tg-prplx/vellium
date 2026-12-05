@@ -14,6 +14,12 @@ export interface NovelConfig {
   visualMode?:"shots"|"layers";
   /** Lite mode: the narrator marks pictures, new people, clothing and places with [..] lines inside the story text. */
   inlinePictures?:boolean;
+  /** Highest picture rating: "auto" lets each picture's content decide (safe → explicit). */
+  imageRating?:"auto"|"sensitive"|"safe";
+  /** Story style, added on top of any system prompt. "normal"/"prompt" add nothing. */
+  pacing?:"slow"|"normal"|"fast";
+  explicitness?:"prompt"|"tame"|"suggestive"|"explicit";
+  initiative?:"reactive"|"normal"|"proactive";
   /** User persona playing the protagonist; "" means the free-text field is used. */
   personaId?:string;
   /** Lite mode: knowledge collections searched each turn. */

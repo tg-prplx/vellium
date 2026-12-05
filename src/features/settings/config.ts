@@ -125,12 +125,10 @@ export function buildSettingsNavigation(t: (key: any) => string) {
 
   const categorySections: Record<SettingsCategory, SettingsSectionLink[]> = {
     connection: [
-      { id: "settings-quick-presets", label: t("settings.quickPresets") },
-      { id: "settings-manual-provider", label: t("settings.manualConfig") },
-      { id: "settings-runtime-mode", label: t("settings.runtimeMode") },
       { id: "settings-active-model", label: t("settings.activeModel") },
-      { id: "settings-translation-model", label: t("settings.translateModel") },
-      { id: "settings-compress-model", label: t("settings.compressModel") }
+      { id: "settings-providers", label: t("settings.providerLibrary") },
+      { id: "settings-runtime-mode", label: t("settings.runtimeMode") },
+      { id: "settings-helper-models", label: t("settings.helperModels") }
     ],
     backends: [
       { id: "settings-llama-cpp", label: t("llamaCpp.title") },
@@ -148,7 +146,8 @@ export function buildSettingsNavigation(t: (key: any) => string) {
     ],
     data: [
       { id: "settings-data-profiles", label: t("data.profiles") },
-      { id: "settings-data-backups", label: t("data.backups") }
+      { id: "settings-data-backups", label: t("data.backups") },
+      { id: "settings-danger-zone", label: t("settings.dangerZone") }
     ],
     generation: [
       { id: "settings-output-behaviour", label: t("settings.outputBehaviour") },
@@ -176,8 +175,7 @@ export function buildSettingsNavigation(t: (key: any) => string) {
       { id: "settings-security", label: t("settings.security") },
       { id: "settings-plugins", label: t("settings.plugins") },
       { id: "settings-tools-mcp-functions", label: t("settings.mcpFunctions") },
-      { id: "settings-tools-mcp", label: t("settings.mcpServers") },
-      { id: "settings-danger-zone", label: t("settings.dangerZone") }
+      { id: "settings-tools-mcp", label: t("settings.mcpServers") }
     ],
     legacy: [
       { id: "settings-legacy", label: t("legacy.overview") }

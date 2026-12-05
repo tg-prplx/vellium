@@ -1,4 +1,5 @@
 import {NovelPromptEditor} from "./NovelPromptEditor";
+import {NovelStyleControls} from "./NovelStyleControls";
 import {MAX_NOVEL_SCENES_PER_TURN} from "../../../shared/types/novels";
 import { useI18n } from "../../../shared/i18n";
 import type { NovelConfig } from "../../../shared/types/novels";
@@ -23,6 +24,7 @@ export function NovelNarratorStep({ config, patch, providers, models, modelLoadi
       <label className="novel-field"><span>{t("novel.language")}</span><input aria-label={t("novel.language")} value={config.language} onChange={(e) => patch({ language: e.target.value })} /></label>
       <NovelNumberField {...props} name="scenesPerTurn" label="novel.batch" min={1} max={MAX_NOVEL_SCENES_PER_TURN} />
     </div>
+    <NovelStyleControls {...props} />
     <label className="novel-field"><span>{t("novel.generationMode")}</span><select aria-label={t("novel.generationMode")} value={lite?"lite":"json"} onChange={e=>patch({generationMode:e.target.value as NovelConfig["generationMode"],systemPrompt:""})}>{(["lite","json"] as const).map(mode=><option key={mode} value={mode}>{t(`novel.generationMode.${mode}`)}</option>)}</select><p>{t("novel.generationModeHint")}</p></label>
     <NovelPromptEditor {...props}/>
     <details className="novel-advanced"><summary>{t("novel.setup.advancedGeneration")}</summary>

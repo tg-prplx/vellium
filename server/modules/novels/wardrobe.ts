@@ -20,6 +20,11 @@ export function stripClothing(appearance: string) {
     .filter((part) => part && !garment.test(part))
     .join(", ");
 }
+/** Clothing words in the story language (English and Russian), including
+ * taking clothes off or putting them on. */
+const CLOTHING_TEXT = new RegExp(`${GARMENT.source}|\\b(?:clothes|clothing|outfit|dressed|dresses|undress\\w*|strip\\w*|naked|nude|topless|takes? off|took off|puts? on|changes? (?:into|clothes)|changed into)\\b|одежд|плать|юбк|купальник|бикини|рубашк|футболк|кофт|свитер|куртк|пальто|плащ|брюк|джинс|шорт|трус|лифчик|бюстгальтер|бель[её]|носк|туфл|сапог|ботин|кроссов|халат|полотенц|галстук|шляп|майк|топик|раздева|разделс|разделa|раздел|снял|снима|сним|надел|надева|наден|переодел|переодева|голая|голый|голой|обнаж`, "i");
+export const mentionsClothing = (text: string) => CLOTHING_TEXT.test(text);
+
 /** A model writes "none" or "naked" when nothing is worn. */
 export function normalizeOutfit(value: string) {
   return /^(?:none|nothing|no clothes|naked|nude|unclothed)\.?$/i.test(value.trim()) ? "no clothing" : value.trim();

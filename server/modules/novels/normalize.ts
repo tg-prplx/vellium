@@ -20,6 +20,10 @@ export function normalizeConfig(value: unknown): NovelConfig {
     visualMode:r.visualMode==='layers'?'layers':'shots',
     // On unless switched off: stories from before the option use it too.
     inlinePictures:r.inlinePictures!==false,
+    imageRating:r.imageRating==='safe'||r.imageRating==='sensitive'?r.imageRating:'auto',
+    pacing:r.pacing==='slow'||r.pacing==='fast'?r.pacing:'normal',
+    explicitness:r.explicitness==='tame'||r.explicitness==='suggestive'||r.explicitness==='explicit'?r.explicitness:'prompt',
+    initiative:r.initiative==='reactive'||r.initiative==='proactive'?r.initiative:'normal',
     ...(typeof r.personaId==='string'?{personaId:text(r.personaId,100)}:{}),
     ragEnabled:r.ragEnabled===true, ragCollectionIds:[...new Set(strings(r.ragCollectionIds,5))],
     structuredOutput:r.structuredOutput==='off'||r.structuredOutput==='json_schema'?r.structuredOutput:'auto',

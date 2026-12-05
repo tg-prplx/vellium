@@ -2304,13 +2304,13 @@ export function ChatScreen() {
                     <div className="flex flex-wrap items-center justify-end gap-1.5">
                       {chatGenerationBusy && (
                         <button onClick={handleAbort}
-                          className="rounded-md border border-danger-border bg-danger-subtle px-2.5 py-1 text-[11px] font-medium text-danger hover:bg-danger/20">
+                          className="vellium-button vellium-button-danger">
                           {t("chat.stop")}
                         </button>
                       )}
                       <button onClick={handleRegenerate}
                         disabled={chatGenerationBusy || !activeChat || messages.length === 0}
-                        className="rounded-md border border-border px-2.5 py-1 text-[11px] font-medium text-text-secondary hover:bg-bg-hover hover:text-text-primary disabled:opacity-40">
+                        className="vellium-button vellium-button-secondary">
                         {t("chat.regenerate")}
                       </button>
                       <button onClick={handleCompress}
@@ -2907,6 +2907,7 @@ export function ChatScreen() {
             )}
 
             <div
+              data-tour="chat-composer"
               className={`mt-2 ${simpleModeActive ? `chat-simple-composer ${simpleHomeState ? "is-home" : "is-docked"}` : "flex gap-2"}`}
               style={simpleModeActive && simpleHomeState ? ({ ["--simple-home-composer-width"]: simpleHomeComposerWidth } as Record<string, string>) : undefined}
             >

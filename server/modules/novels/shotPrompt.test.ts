@@ -24,3 +24,9 @@ it("keeps actions that involve clothing or the place, which the picture must sho
 it("never passes the word camera to the image model",()=>{
  expect(canonicalShot("The camera shows Mira laughing. She looks at the camera.",false,false)).toBe("Mira laughing. She looks at the viewer.");
 });
+it("drops a restated outfit phrase but keeps the action",()=>{
+ expect(canonicalShot("Mika in her red bikini leans on the lounger and laughs.",true,false)).toBe("Mika leans on the lounger and laughs.");
+ expect(canonicalShot("Rina, wearing a tiny white string bikini, splashes Mika.",true,false)).toBe("Rina splashes Mika.");
+ expect(canonicalShot("Mika pulls down the strap of her swimsuit.",true,false)).toBe("Mika pulls down the strap of her swimsuit.");
+ expect(canonicalShot("Mika in her red bikini laughs.",false,false)).toBe("Mika in her red bikini laughs.");
+});

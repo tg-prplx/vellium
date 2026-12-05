@@ -1,3 +1,5 @@
+import {GARMENT} from "./wardrobe.js";
+
 /** Appearance, wardrobe and setting are supplied by canonical anchors. Do not
  * allow a free-form shot to introduce a competing costume or background. */
 export function canonicalShot(prompt:string,hasOutfits:boolean,hasSetting:boolean,camera?:"first-person"|"external"|"over-shoulder") {
@@ -17,6 +19,12 @@ export function canonicalShot(prompt:string,hasOutfits:boolean,hasSetting:boolea
   const changesOutfit=/\b(?:takes?|took|pulls?|pulled|removes?|removed|unbutton\w*|unzip\w*|slips?|slipped|strips?|stripped|puts?|changes?|changed|undress\w*|adjusts?|adjusted|tugs?|tugged|lifts?|lifted|drops?|dropped|untie\w*|ties|tied|opens?|opened)\b/i;
   const describesPlace=/\b(?:background|setting|takes place|is set in|backdrop)\b/i;
   const fragment=(sentence:string)=>!/\b(?:she|he|they|it|i|you|we|her|his|their|its)\b/i.test(sentence) && sentence.includes(",");
+  // "Mika in her red bikini laughs": the phrase restates (often wrongly) the
+  // anchored outfit; drop the phrase, keep the action, unless clothing changes here.
+  const phrase=`\\b(?:in|wearing|clad in|dressed in|with)\\s+(?:(?:her|his|their|a|an|the|only|just|tiny|skimpy|tight|black|white|red|blue|green|pink|yellow|purple|grey|gray|striped|wet|new|old|short|long|cute)\\s+){0,4}(?:[\\w-]+\\s+)?${GARMENT.source.replace(/^\\b|\\b$/g,"")}(?:\\s+(?:top|bottoms?))?\\b`;
+  if(hasOutfits)prompt=prompt.split(/(?<=[.!?])\s+/).map(sentence=>changesOutfit.test(sentence)?sentence:sentence
+    .replace(new RegExp(`,\\s*${phrase}\\s*,`,"gi")," ").replace(new RegExp(`,?\\s*${phrase}`,"gi"),"")
+    .replace(/\s{2,}/g," ").replace(/\s+([,.!?])/g,"$1")).join(" ");
   return prompt.split(/(?<=[.!?])\s+|\n+|,\s*(?=(?:soft|harsh|warm|cool|golden|neon|morning|evening|sunset|sunrise|cinematic|dramatic)\b)/i).filter(sentence=>
     !style.test(sentence) && !appearance.test(sentence) && !(hasSetting&&lighting.test(sentence))
     && !(hasOutfits&&wardrobe.test(sentence)&&((describesOutfit.test(sentence)&&!changesOutfit.test(sentence))||fragment(sentence)))

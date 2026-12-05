@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from "react";
 import { AvatarBadge } from "../../../components/AvatarBadge";
-import { EmptyState, PanelTitle } from "../../../components/Panels";
+import { PanelTitle } from "../../../components/Panels";
+import { SearchField } from "../../../components/SearchField";
+import { CharacterLibraryList } from "../../characters/public";
 import { resolveApiAssetUrl } from "../../../shared/api";
 import { useI18n } from "../../../shared/i18n";
 import type { CharacterDetail, WriterCharacterAdvancedOptions, WriterCharacterEditField } from "../../../shared/types/contracts";
@@ -85,40 +87,20 @@ export function CharacterForgeWorkspace({
   };
 
   return (
-    <section className={`charforge-shell charforge-layout ${simpleMode ? "writing-simple-character-shell" : ""}`}>
+    <section className={`charforge-shell charforge-layout library-workspace ${simpleMode ? "writing-simple-character-shell" : ""}`}>
       <aside className="panel-shell ui-panel-shell charforge-panel charforge-library" aria-label={t("chars.characters")}>
-        <PanelTitle action={modeSwitch}>{t("chars.characters")}</PanelTitle>
+        <PanelTitle action={modeSwitch} count={characters.length || undefined}>{t("chars.characters")}</PanelTitle>
         <button type="button" className={`charforge-create-entry${showGenerator ? " is-active" : ""}`}
           onClick={() => setCreateOpen(true)} aria-pressed={showGenerator}>
           {sparkIcon}
           <span>{t("writing.characterGenerate")}</span>
         </button>
-        <label className="characters-library-search">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35m1.1-5.15a6.25 6.25 0 11-12.5 0 6.25 6.25 0 0112.5 0z" />
-          </svg>
-          <input value={query} onChange={(event) => onQuery(event.target.value)} placeholder={t("writing.searchCharacters")} />
-          <span className="charforge-count">{visibleCharacters.length}/{characters.length}</span>
-        </label>
-        <div className="charforge-list-scroll">
-          {characters.length === 0 ? (
-            <EmptyState title={t("chars.noChars")} description={t("chars.noCharsDesc")} />
-          ) : visibleCharacters.length === 0 ? (
-            <EmptyState title={t("chat.noSearchResults")} description={t("chat.noSearchResultsDesc")} />
-          ) : visibleCharacters.map((character) => {
-            const active = !showGenerator && selected?.id === character.id;
-            return (
-              <button key={character.id} type="button" className={`character-library-item${active ? " is-active" : ""}`}
-                onClick={() => { setCreateOpen(false); onSelect(character.id); }}>
-                <AvatarBadge name={character.name} src={resolveApiAssetUrl(character.avatarUrl)} className="h-8 w-8 shrink-0 rounded-full" />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{character.name}</span>
-                  {character.tags.length ? <span className="block truncate text-[11px] text-text-tertiary">{character.tags.join(", ")}</span> : null}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+        <SearchField value={query} onChange={onQuery} placeholder={t("writing.searchCharacters")} clearLabel={t("chat.clearSearch")}
+          trailing={query ? `${visibleCharacters.length}/${characters.length}` : undefined} />
+        <CharacterLibraryList characters={characters} visibleCharacters={visibleCharacters} selectedId={showGenerator ? undefined : selected?.id}
+          loading={false} queryActive={Boolean(query.trim())} reordering={false}
+          avatarSrc={(url) => resolveApiAssetUrl(url)}
+          onSelect={(character) => { setCreateOpen(false); onSelect(character.id); }} t={t} />
       </aside>
 
       <div className="panel-shell ui-panel-shell charforge-panel charforge-editor-panel">
@@ -152,13 +134,13 @@ export function CharacterForgeWorkspace({
             ) : null}
             {generator.error ? <p className="charforge-error" role="alert">{generator.error}</p> : null}
             <div className="char-editor-actions">
-              <button type="button" className="char-editor-btn is-primary" onClick={generator.onGenerate} disabled={generator.busy}>
+              <button type="button" className="vellium-button vellium-button-primary" onClick={generator.onGenerate} disabled={generator.busy}>
                 {sparkIcon}
                 {generator.busy ? t("writing.characterGenerating") : t("writing.characterGenerate")}
               </button>
-              <button type="button" className="char-editor-btn" onClick={generator.onReset} disabled={generator.busy}>{t("writing.characterReset")}</button>
+              <button type="button" className="vellium-button vellium-button-secondary" onClick={generator.onReset} disabled={generator.busy}>{t("writing.characterReset")}</button>
               {selected ? (
-                <button type="button" className="char-editor-btn" onClick={() => setCreateOpen(false)}>{t("chat.cancel")}</button>
+                <button type="button" className="vellium-button vellium-button-secondary" onClick={() => setCreateOpen(false)}>{t("chat.cancel")}</button>
               ) : null}
             </div>
           </div>
@@ -177,7 +159,7 @@ export function CharacterForgeWorkspace({
                 </div>
               </div>
               <div className="char-editor-actions">
-                <button type="button" className="char-editor-btn is-primary" onClick={editor.onSave} disabled={editor.busy || aiEdit.busy}>
+                <button type="button" className="vellium-button vellium-button-primary" onClick={editor.onSave} disabled={editor.busy || aiEdit.busy}>
                   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M5 4h12l2 2v14H5V4zm3 0v6h8V4M8 20v-6h8v6" /></svg>
                   {editor.busy ? t("writing.working") : t("chat.save")}
                 </button>
@@ -243,11 +225,11 @@ export function CharacterForgeWorkspace({
               </div>
             </div>
             <div className="charforge-ai-actions">
-              <button type="button" className="char-editor-btn is-primary" onClick={aiEdit.onApply} disabled={aiEdit.busy || editor.busy}>
+              <button type="button" className="vellium-button vellium-button-primary" onClick={aiEdit.onApply} disabled={aiEdit.busy || editor.busy}>
                 {sparkIcon}
                 {aiEdit.busy ? t("writing.characterAiEditing") : t("writing.characterAiApply")}
               </button>
-              <button type="button" className="char-editor-btn" onClick={aiEdit.onClear} disabled={aiEdit.busy}>{t("writing.characterAiClear")}</button>
+              <button type="button" className="vellium-button vellium-button-secondary" onClick={aiEdit.onClear} disabled={aiEdit.busy}>{t("writing.characterAiClear")}</button>
             </div>
           </div>
         ) : (

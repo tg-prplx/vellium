@@ -1,9 +1,4 @@
-.settings-wallpaper-controls {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 14px;
-  padding-top: 2px;
-}
+
 
 @keyframes heroMarkIn {
   from { opacity: 0; transform: translateY(12px) scale(0.76) rotate(-8deg); }
@@ -17,10 +12,6 @@
 
   .chat-simple-quick-row > :last-child {
     grid-column: 1 / -1;
-  }
-
-  .settings-wallpaper-controls {
-    grid-template-columns: 1fr;
   }
 
   .settings-wallpaper-theme-footer {
@@ -90,79 +81,10 @@
     animation: none !important;
   }
 
-  .welcome-tour-spotlight {
+  .welcome-tour-spotlight,
+  .welcome-tour-card {
     transition: none !important;
   }
-}
-
-/* ── Remaining workspaces: shared visual language ── */
-.knowledge-workspace,
-.lore-workspace,
-.pets-workspace {
-  gap: 12px !important;
-}
-
-.knowledge-workspace > .panel-shell,
-.lore-workspace > .panel-shell,
-.pets-workspace > .panel-shell {
-  border-color: var(--color-border-subtle);
-  background: var(--color-bg-secondary);
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-.knowledge-library-panel,
-.lore-library-panel,
-.pets-library-panel {
-  padding: 14px !important;
-}
-
-.knowledge-editor-panel,
-.lore-editor-panel,
-.pets-editor-panel {
-  padding: 16px !important;
-}
-
-.knowledge-help-panel,
-.lore-help-panel,
-.pets-desktop-panel {
-  padding: 14px !important;
-  background: var(--color-bg-secondary) !important;
-}
-
-.knowledge-collection-item,
-.lore-library-item,
-.pets-library-item {
-  position: relative;
-  width: 100%;
-  min-width: 0;
-  border: 1px solid transparent;
-  border-radius: 11px;
-  color: var(--color-text-secondary);
-  background: transparent;
-  padding: 10px 11px;
-  text-align: left;
-  transition: color var(--motion-fast) ease, border-color var(--motion-fast) ease,
-    background-color var(--motion-fast) ease, transform var(--motion-fast) var(--motion-soft);
-}
-
-.knowledge-collection-item:hover,
-.lore-library-item:hover,
-.pets-library-item:hover {
-  border-color: var(--color-border-subtle);
-  color: var(--color-text-primary);
-  background: color-mix(in srgb, var(--color-bg-hover) 70%, transparent);
-  transform: translateX(2px);
-}
-
-.knowledge-collection-item.is-active,
-.lore-library-item.is-active,
-.pets-library-item.is-active {
-  border-color: var(--color-accent-border);
-  color: var(--color-text-primary);
-  background: linear-gradient(90deg, var(--color-accent-subtle), color-mix(in srgb, var(--color-accent-subtle) 34%, transparent));
-  box-shadow: inset 3px 0 0 var(--color-accent);
 }
 
 .knowledge-editor-scroll,
@@ -254,18 +176,6 @@
   background: var(--color-bg-hover) !important;
 }
 
-.knowledge-help-card,
-.lore-help-card {
-  border-color: transparent !important;
-  background: color-mix(in srgb, var(--color-bg-primary) 55%, transparent) !important;
-  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--color-accent) 45%, transparent);
-}
-
-.knowledge-help-content,
-.lore-help-content {
-  opacity: 0.88;
-}
-
 .lore-entry-row {
   transition: background-color var(--motion-fast) ease;
 }
@@ -292,58 +202,6 @@
 }
 
 /* Pets */
-.pets-library-actions {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-
-.pets-toolbar-button {
-  display: inline-flex;
-  min-width: 30px;
-  height: 30px;
-  align-items: center;
-  justify-content: center;
-  gap: 5px;
-  border: 1px solid var(--color-border-subtle);
-  border-radius: 9px;
-  color: var(--color-text-secondary);
-  background: color-mix(in srgb, var(--color-bg-primary) 72%, transparent);
-  padding: 0 8px;
-  font-size: 11px;
-  font-weight: 700;
-  transition: color var(--motion-fast) ease, border-color var(--motion-fast) ease,
-    background-color var(--motion-fast) ease, transform var(--motion-fast) var(--motion-soft);
-}
-
-.pets-toolbar-button svg {
-  width: 14px;
-  height: 14px;
-}
-
-.pets-toolbar-button:hover:not(:disabled) {
-  border-color: var(--color-border);
-  color: var(--color-text-primary);
-  background: var(--color-bg-hover);
-  transform: translateY(-1px);
-}
-
-.pets-toolbar-button.is-primary {
-  border-color: transparent;
-  color: var(--color-text-inverse);
-  background: var(--color-accent);
-  padding-inline: 10px;
-}
-
-.pets-toolbar-button.is-primary:hover:not(:disabled) {
-  color: var(--color-text-inverse);
-  background: var(--color-accent-hover);
-}
-
-.pets-toolbar-button:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
 
 .pets-editor-shell {
   display: flex;
@@ -416,36 +274,6 @@
   backdrop-filter: none;
 }
 
-.settings-card {
-  border-color: var(--color-border-subtle);
-  background: color-mix(in srgb, var(--color-bg-secondary) 68%, transparent);
-}
-
-.settings-row {
-  border-color: transparent;
-  background: color-mix(in srgb, var(--color-bg-primary) 58%, transparent);
-}
-
-.settings-row:hover {
-  border-color: var(--color-border-subtle);
-  background: color-mix(in srgb, var(--color-bg-hover) 64%, transparent);
-}
-
-.settings-provider-counts {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
-  margin-top: 12px;
-  color: var(--color-text-tertiary);
-  font-size: 10px;
-}
-
-.settings-provider-counts strong {
-  color: var(--color-text-primary);
-  font-size: 12px;
-  font-weight: 650;
-}
-
 @media (min-width: 1280px) {
   .knowledge-workspace {
     grid-template-columns: 244px minmax(430px, 1fr) 270px !important;
@@ -501,10 +329,6 @@
     padding: 18px 20px 26px;
   }
 
-  .settings-sidebar-jump {
-    padding-inline: 9px;
-  }
-
   .settings-workbench-header {
     padding: 16px;
   }
@@ -547,10 +371,8 @@
     padding: 8px;
   }
 
-  .settings-sidebar-status,
   .settings-sidebar-search,
-  .settings-sidebar-jump,
-  .settings-nav-group-label {
+.settings-nav-group-label {
     display: none;
   }
 
@@ -569,9 +391,6 @@
     align-items: stretch;
   }
 
-  .settings-workbench-meta {
-    justify-content: flex-start;
-  }
 }
 
 @media (max-width: 700px) {

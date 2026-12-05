@@ -180,7 +180,7 @@ export function LocalModelsSetup({ locale, compact = false, componentIds, onInst
   }
 
   if (!window.electronAPI?.getLocalModelCatalog) {
-    return compact ? null : <p className="text-xs text-text-tertiary">{t("localModels.desktopOnly")}</p>;
+    return compact ? null : <p className="ui-notice is-info">{t("localModels.desktopOnly")}</p>;
   }
 
   const visibleItems = catalog?.items.filter((item) => visibleComponentIds.has(item.id)) || [];
@@ -200,17 +200,17 @@ export function LocalModelsSetup({ locale, compact = false, componentIds, onInst
         : "localModels.notInstalled";
 
     return (
-      <div className="mt-4 rounded-xl border border-border-subtle bg-bg-primary p-4">
+      <div className="ui-card mt-4">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <div className="text-sm font-semibold text-text-primary">
+            <div className="ui-card-title">
               {t(id === "stt" ? "localModels.bundledSttTitle" : "localModels.bundledTtsTitle")}
             </div>
-            <p className="mt-1 max-w-3xl text-[11px] leading-relaxed text-text-tertiary">
+            <p className="ui-card-desc max-w-3xl">
               {t(id === "stt" ? "localModels.bundledSttDescription" : "localModels.bundledTtsDescription")}
             </p>
           </div>
-          <span className={`shrink-0 rounded-full border px-2.5 py-1 text-[10px] font-medium ${active ? "border-success/30 bg-success/10 text-success" : singleSpeechItem?.updateAvailable ? "border-warning/30 bg-warning/10 text-warning" : "border-border-subtle text-text-secondary"}`}>
+          <span className={`ui-badge shrink-0 ${active ? "is-success" : singleSpeechItem?.updateAvailable ? "is-warning" : ""}`}>
             {t(statusKey)}
           </span>
         </div>
@@ -218,11 +218,11 @@ export function LocalModelsSetup({ locale, compact = false, componentIds, onInst
         {singleSpeechItem ? (
           <>
             <div className="mt-3 grid gap-2 sm:grid-cols-2">
-              <div className="rounded-lg border border-border-subtle bg-bg-secondary px-3 py-2.5">
+              <div className="rounded-lg bg-bg-tertiary px-3 py-2.5">
                 <div className="text-[10px] uppercase tracking-wide text-text-tertiary">{t("localModels.model")}</div>
                 <div className="mt-1 text-xs font-medium text-text-primary">{singleSpeechItem.modelName}</div>
               </div>
-              <div className="rounded-lg border border-border-subtle bg-bg-secondary px-3 py-2.5">
+              <div className="rounded-lg bg-bg-tertiary px-3 py-2.5">
                 <div className="text-[10px] uppercase tracking-wide text-text-tertiary">{t("localModels.downloadSize")}</div>
                 <div className="mt-1 text-xs font-medium text-text-primary">
                   {formatExactBytes(singleSpeechItem.modelBytes)} + {formatBytes(singleSpeechItem.auxiliaryBytes)} {t("localModels.runtime")}
@@ -231,7 +231,7 @@ export function LocalModelsSetup({ locale, compact = false, componentIds, onInst
             </div>
 
             {singleSpeechItem.updateAvailable ? (
-              <p className="mt-3 rounded-lg border border-warning/30 bg-warning/10 px-3 py-2 text-[11px] text-warning">
+              <p className="ui-notice is-warning mt-3">
                 {t("localModels.installedVersion")} {singleSpeechItem.installedModelName || "—"}. {t("localModels.updateKeepsOld")}
               </p>
             ) : null}
@@ -245,31 +245,31 @@ export function LocalModelsSetup({ locale, compact = false, componentIds, onInst
               </div>
             ) : null}
 
-            {error ? <p className="mt-3 rounded-lg border border-danger-border bg-danger-subtle px-3 py-2 text-[11px] text-danger" role="alert">{error}</p> : null}
+            {error ? <p className="ui-notice is-danger mt-3" role="alert">{error}</p> : null}
 
             <div className="mt-3 flex flex-wrap items-center justify-end gap-2">
               {busy ? (
-                <button type="button" onClick={() => void window.electronAPI?.cancelLocalModelInstall()} className="rounded-lg border border-border px-3 py-1.5 text-xs text-text-secondary hover:bg-bg-hover">
+                <button type="button" onClick={() => void window.electronAPI?.cancelLocalModelInstall()} className="vellium-button vellium-button-secondary">
                   {t("localModels.cancel")}
                 </button>
               ) : null}
               {!busy && (singleSpeechItem.installed || singleSpeechItem.updateAvailable) ? (
-                <button type="button" onClick={() => void remove(id)} className="rounded-lg border border-danger-border px-3 py-1.5 text-xs text-danger hover:bg-danger-subtle">
+                <button type="button" onClick={() => void remove(id)} className="vellium-button vellium-button-danger">
                   {t("localModels.remove")}
                 </button>
               ) : null}
               {!busy && singleSpeechItem.installed && active ? (
-                <button type="button" onClick={() => void install([id])} className="rounded-lg border border-border px-3 py-1.5 text-xs text-text-secondary hover:bg-bg-hover">
+                <button type="button" onClick={() => void install([id])} className="vellium-button vellium-button-secondary">
                   {t("localModels.reinstall")}
                 </button>
               ) : null}
               {!busy && singleSpeechItem.installed && !active ? (
-                <button type="button" onClick={() => void activateBundled(id)} className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-text-inverse">
+                <button type="button" onClick={() => void activateBundled(id)} className="vellium-button vellium-button-primary">
                   {t("localModels.useBundled")}
                 </button>
               ) : null}
               {!busy && (!singleSpeechItem.installed || singleSpeechItem.updateAvailable) ? (
-                <button type="button" disabled={!catalog?.available} onClick={() => void install([id])} className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-text-inverse disabled:opacity-50">
+                <button type="button" disabled={!catalog?.available} onClick={() => void install([id])} className="vellium-button vellium-button-primary">
                   {t(singleSpeechItem.updateAvailable ? "localModels.updateAndUse" : "localModels.installAndUse")}
                 </button>
               ) : null}
@@ -284,18 +284,18 @@ export function LocalModelsSetup({ locale, compact = false, componentIds, onInst
   }
 
   return (
-    <div className={`rounded-xl border border-border-subtle bg-bg-primary ${compact ? "p-3" : "p-4"}`}>
+    <div className={`ui-card${compact ? " is-compact" : ""}`}>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="text-sm font-semibold text-text-primary">
+          <div className="ui-card-title">
             {t(speechOnly ? "localModels.speechTitle" : "localModels.title")}
           </div>
-          <p className="mt-1 text-[11px] text-text-tertiary">
+          <p className="ui-card-desc">
             {t(speechOnly ? "localModels.speechDescription" : "localModels.description")}
           </p>
         </div>
         {catalog ? (
-          <span className="shrink-0 rounded-md border border-border-subtle px-2 py-1 text-[10px] text-text-secondary">
+          <span className="ui-badge shrink-0">
             {catalog.hardware.accelerator.toUpperCase()} · RAM {formatMemory(catalog.hardware.memoryBytes)}
             {catalog.hardware.unifiedMemory ? ` · ${t("localModels.unifiedMemory")}`
               : catalog.hardware.accelerator !== "cpu" ? ` · VRAM ${catalog.hardware.gpuMemoryBytes ? formatMemory(catalog.hardware.gpuMemoryBytes) : t("localModels.memoryUnknown")}` : ""}
@@ -313,7 +313,7 @@ export function LocalModelsSetup({ locale, compact = false, componentIds, onInst
           const variant = item.id === "llm" ? activeVariant : null;
           const selectedVariantInstalled = variant ? variant.installed : item.installed;
           return (
-            <div key={item.id} className="rounded-lg border border-border-subtle bg-bg-secondary p-3">
+            <div key={item.id} className="rounded-lg bg-bg-tertiary p-3">
               <div className="flex items-start gap-3">
                 <input
                   type="checkbox"
@@ -356,7 +356,7 @@ export function LocalModelsSetup({ locale, compact = false, componentIds, onInst
                             return next;
                           });
                         }}
-                        className="w-full rounded-lg border border-border bg-bg-primary px-2 py-1.5 text-[11px] text-text-primary disabled:opacity-60"
+                        className="ui-field w-full px-2 py-1.5 text-[11px]"
                       >
                         {llmVariants.map((option) => (
                           <option key={option.id} value={option.id}>
@@ -390,12 +390,12 @@ export function LocalModelsSetup({ locale, compact = false, componentIds, onInst
         })}
       </div>
 
-      {error ?<p className="mt-2 rounded-lg border border-danger-border bg-danger-subtle px-2 py-1.5 text-[11px] text-danger">{error}</p> : null}
+      {error ?<p className="ui-notice is-danger mt-2" role="alert">{error}</p> : null}
       <div className="mt-3 flex items-center justify-between gap-3">
         <span className="text-[11px] text-text-secondary">{t("localModels.downloadTotal")}: {formatBytes(selectedBytes)}</span>
         <div className="flex gap-2">
-          {busy ? <button type="button" onClick={() => void window.electronAPI?.cancelLocalModelInstall()} className="rounded-lg border border-border px-3 py-1.5 text-xs text-text-secondary">{t("localModels.cancel")}</button> : null}
-          <button type="button" disabled={busy || !catalog?.available || selected.size === 0} onClick={() => void install()} className="rounded-lg bg-accent px-3 py-1.5 text-xs font-semibold text-text-inverse disabled:opacity-50">
+          {busy ? <button type="button" onClick={() => void window.electronAPI?.cancelLocalModelInstall()} className="vellium-button vellium-button-secondary">{t("localModels.cancel")}</button> : null}
+          <button type="button" disabled={busy || !catalog?.available || selected.size === 0} onClick={() => void install()} className="vellium-button vellium-button-primary">
             {busy ? t("localModels.installing") : t("localModels.installSelected")}
           </button>
         </div>

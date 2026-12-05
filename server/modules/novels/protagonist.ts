@@ -1,6 +1,7 @@
 import type { NovelCharacter, NovelIllustration, NovelPersona, NovelStory } from "../../../src/shared/types/novels.js";
 import { db } from "../../db.js";
 import { text } from "./normalize.js";
+import { sameName } from "./names.js";
 
 /** The protagonist is the chosen user persona when there is one, otherwise the
  * free-text field. Every prompt and parser asks here, so both modes agree. */
@@ -24,7 +25,7 @@ export function snapshotPersona(id: string | undefined, previous?: NovelPersona)
 }
 
 export const PROTAGONIST_ID = "protagonist";
-const same = (a: string, b: string) => a.trim().toLocaleLowerCase() === b.trim().toLocaleLowerCase();
+const same = sameName;
 /** How picture lines name the narrator ("me", "я", …). */
 export const isViewerWord = (name: string) => /^(?:me|i|myself|you|yourself|я|меня|мне|мной|ты|тебя|narrator|protagonist|viewer)$/i.test(name.trim());
 export const narratesInPerson = (story: Pick<NovelStory, "config">) => story.config.pov === "first" || story.config.pov === "second";
@@ -51,6 +52,8 @@ export function inferCamera(story: Pick<NovelStory, "config">, shot: { who: stri
   if (/shoulder/.test(hint)) return "over-shoulder";
   if (/\b(?:wide|external|side|third)\b/.test(hint)) return "external";
   if (!narratesInPerson(story)) return undefined;
+  // Listed among the visible people, the narrator is seen from outside.
+  if (shot.who.some(isViewerWord)) return "external";
   const pronoun = story.config.pov === "second" ? /\b(?:you|your|yours|yourself)\b/i : /\b(?:I|me|my|mine|myself)\b/;
-  return shot.who.some(isViewerWord) || pronoun.test(shot.see) ? "first-person" : undefined;
+  return pronoun.test(shot.see) ? "first-person" : undefined;
 }

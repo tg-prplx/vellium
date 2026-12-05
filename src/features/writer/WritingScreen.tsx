@@ -4,6 +4,7 @@ import { PluginActionBar, PluginSlotMount } from "../plugins/PluginHost";
 import { api, resolveApiAssetUrl } from "../../shared/api";
 import { useI18n } from "../../shared/i18n";
 import { AvatarBadge } from "../../components/AvatarBadge";
+import { SearchField } from "../../components/SearchField";
 import { triggerBlobDownload } from "../../shared/download";
 import { pickLoadedModelId } from "../../shared/modelSelection";
 import { reuseUnchangedItems } from "../../shared/dataCatalog";
@@ -1263,20 +1264,18 @@ export function WritingScreen({ initialWorkspaceMode = "books", lockWorkspaceMod
             {writingSimpleModeActive && <PanelCloseButton label={t("common.close")} onClick={() => setSimpleWritingLibraryOpen(false)} />}
           </div>
 
-          <div>
-            <input
-              value={bookSearchQuery}
-              onChange={(e) => setBookSearchQuery(e.target.value)}
-              placeholder={t("writing.searchBooks")}
-              className="writing-library-search"
-            />
-          </div>
+          <SearchField
+            value={bookSearchQuery}
+            onChange={setBookSearchQuery}
+            placeholder={t("writing.searchBooks")}
+            clearLabel={t("chat.clearSearch")}
+          />
 
           <div className="writing-library-import">
             <button
               onClick={openDocxPicker}
               disabled={busy || (!docxImportAsBook && !activeProject)}
-              className="w-full rounded-md border border-border px-2 py-1 text-[11px] font-semibold text-text-secondary hover:bg-bg-hover disabled:opacity-40"
+              className="vellium-button vellium-button-secondary w-full"
             >
               {docxImportAsBook ? t("writing.importDocxAsBook") : t("writing.importDocx")}
             </button>
@@ -1700,15 +1699,15 @@ export function WritingScreen({ initialWorkspaceMode = "books", lockWorkspaceMod
 
           <div className="flex flex-wrap gap-1.5">
             <button onClick={createChapter} disabled={!activeProject}
-              className="rounded-md border border-border px-2 py-1 text-[11px] font-medium text-text-secondary hover:bg-bg-hover disabled:opacity-40">
+              className="vellium-button vellium-button-secondary">
               {t("writing.chapter")}
             </button>
             <button onClick={generateNextChapter} disabled={!activeProject || busy}
-              className="rounded-md border border-border px-2 py-1 text-[11px] font-medium text-text-secondary hover:bg-bg-hover disabled:opacity-40">
+              className="vellium-button vellium-button-secondary">
               {t("writing.generateNextChapter")}
             </button>
             <button onClick={runConsistency} disabled={!activeProject}
-              className="rounded-md border border-border px-2 py-1 text-[11px] font-medium text-text-secondary hover:bg-bg-hover disabled:opacity-40">
+              className="vellium-button vellium-button-secondary">
               {t("writing.consistency")}
             </button>
             <button onClick={() => void summarizeBook(false)} disabled={!activeProject || busy}
@@ -1716,15 +1715,15 @@ export function WritingScreen({ initialWorkspaceMode = "books", lockWorkspaceMod
               {t("writing.summarizeBook")}
             </button>
             <button onClick={expandScene} disabled={!selectedSceneId || busy}
-              className="rounded-md border border-border px-2 py-1 text-[11px] font-medium text-text-secondary hover:bg-bg-hover disabled:opacity-40">
+              className="vellium-button vellium-button-secondary">
               {t("writing.expand")}
             </button>
             <button onClick={rewriteScene} disabled={!selectedSceneId || busy}
-              className="rounded-md border border-border px-2 py-1 text-[11px] font-medium text-text-secondary hover:bg-bg-hover disabled:opacity-40">
+              className="vellium-button vellium-button-secondary">
               {t("writing.rewrite")}
             </button>
             <button onClick={summarizeScene} disabled={!selectedSceneId || busy}
-              className="rounded-md border border-border px-2 py-1 text-[11px] font-medium text-text-secondary hover:bg-bg-hover disabled:opacity-40">
+              className="vellium-button vellium-button-secondary">
               {t("writing.summarize")}
             </button>
           </div>
@@ -1739,7 +1738,7 @@ export function WritingScreen({ initialWorkspaceMode = "books", lockWorkspaceMod
             <button
               onClick={generateDraft}
               disabled={!selectedChapterId || busy}
-              className="shrink-0 rounded-lg bg-accent px-3 py-2 text-[11px] font-semibold text-text-inverse hover:bg-accent-hover disabled:opacity-40"
+              className="vellium-button vellium-button-primary shrink-0"
             >
               {t("writing.generate")}
             </button>
@@ -2104,10 +2103,10 @@ export function WritingScreen({ initialWorkspaceMode = "books", lockWorkspaceMod
             {rightSidebarTab === "planning" && (
               <div className="space-y-2">
                 <div className="flex gap-1.5">
-                  <button onClick={exportMarkdown} className="flex-1 rounded-md border border-border px-2 py-1 text-[11px] font-medium text-text-secondary hover:bg-bg-hover">
+                  <button onClick={exportMarkdown} className="vellium-button vellium-button-secondary flex-1">
                     {t("writing.exportMD")}
                   </button>
-                  <button onClick={exportDocx} className="flex-1 rounded-md border border-border px-2 py-1 text-[11px] font-medium text-text-secondary hover:bg-bg-hover">
+                  <button onClick={exportDocx} className="vellium-button vellium-button-secondary flex-1">
                     {t("writing.exportDOCX")}
                   </button>
                 </div>
@@ -2226,7 +2225,7 @@ export function WritingScreen({ initialWorkspaceMode = "books", lockWorkspaceMod
                     <button
                       onClick={createSummaryLens}
                       disabled={!activeProject || !lensPromptDraft.trim()}
-                      className="rounded-md bg-accent px-2 py-1 text-[11px] font-semibold text-text-inverse hover:bg-accent-hover disabled:opacity-40"
+                      className="vellium-button vellium-button-primary"
                     >
                       {t("writing.createLens")}
                     </button>

@@ -38,7 +38,7 @@ export function WriterEmptyState({
           type="button"
           onClick={onCreateChapter}
           disabled={busy}
-          className="rounded-lg bg-accent px-3 py-2 text-xs font-semibold text-text-inverse hover:bg-accent-hover disabled:opacity-40"
+          className="vellium-button vellium-button-primary"
         >
           {t("writing.createChapter")}
         </button>

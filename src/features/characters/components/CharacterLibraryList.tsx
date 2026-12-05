@@ -13,7 +13,8 @@ interface CharacterLibraryListProps {
   reordering: boolean;
   avatarSrc: (url: string | null, characterId: string) => string | null;
   onSelect: (character: CharacterDetail) => void;
-  onReorder: (draggedId: string, targetId: string) => void;
+  /** Omit to show a plain, non-reorderable list. */
+  onReorder?: (draggedId: string, targetId: string) => void;
   t: (key: TranslationKey) => string;
 }
 
@@ -31,7 +32,7 @@ export function CharacterLibraryList({
 }: CharacterLibraryListProps) {
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [dropTargetId, setDropTargetId] = useState<string | null>(null);
-  const canReorder = !queryActive && !reordering;
+  const canReorder = Boolean(onReorder) && !queryActive && !reordering;
 
   function handleDragStart(event: DragEvent<HTMLButtonElement>, characterId: string) {
     if (!canReorder) {
@@ -48,7 +49,7 @@ export function CharacterLibraryList({
     const sourceId = draggedId || event.dataTransfer.getData("text/plain");
     setDraggedId(null);
     setDropTargetId(null);
-    if (canReorder && sourceId && sourceId !== targetId) onReorder(sourceId, targetId);
+    if (canReorder && sourceId && sourceId !== targetId) onReorder?.(sourceId, targetId);
   }
 
   function handleKeyboardMove(event: KeyboardEvent<HTMLButtonElement>, characterId: string) {
@@ -58,11 +59,11 @@ export function CharacterLibraryList({
     const target = characters[targetIndex];
     if (!target) return;
     event.preventDefault();
-    onReorder(characterId, target.id);
+    onReorder?.(characterId, target.id);
   }
 
   return (
-    <div className="list-animate flex-1 space-y-1.5 overflow-y-auto">
+    <div className="ui-list list-animate">
       {loading ? (
         <div className="py-8 text-center text-xs text-text-tertiary">{t("chars.loading")}</div>
       ) : characters.length === 0 ? (
@@ -88,7 +89,7 @@ export function CharacterLibraryList({
             onKeyDown={(event) => handleKeyboardMove(event, character.id)}
             onClick={() => onSelect(character)}
             title={canReorder ? t("chars.reorderHint") : undefined}
-            className={`character-library-item ${selectedId === character.id ? "is-active" : ""} ${draggedId === character.id ? "is-dragging" : ""} ${dropTargetId === character.id ? "is-drop-target" : ""}`}
+            className={`ui-list-item${selectedId === character.id ? " is-active" : ""}${draggedId === character.id ? " is-dragging" : ""}${dropTargetId === character.id ? " is-drop-target" : ""}`}
           >
             <AvatarBadge
               name={character.name}
@@ -97,7 +98,7 @@ export function CharacterLibraryList({
               fallbackClassName="bg-accent-subtle text-xs font-bold text-accent"
             />
             <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-medium">{character.name}</div>
+              <div className="ui-list-item-title">{character.name}</div>
               {(character.agentProfile?.enabled || character.tags.length > 0) && (
                 <div className="mt-0.5 flex flex-wrap gap-1">
                   {character.agentProfile?.enabled ? <Badge variant="accent">{t("chars.agentCharacter")}</Badge> : null}
@@ -106,7 +107,7 @@ export function CharacterLibraryList({
               )}
             </div>
             {canReorder ? (
-              <span className="character-library-drag-handle" aria-hidden="true">
+              <span className="ui-list-item-handle" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="currentColor"><circle cx="8" cy="7" r="1.35" /><circle cx="16" cy="7" r="1.35" /><circle cx="8" cy="12" r="1.35" /><circle cx="16" cy="12" r="1.35" /><circle cx="8" cy="17" r="1.35" /><circle cx="16" cy="17" r="1.35" /></svg>
               </span>
             ) : null}

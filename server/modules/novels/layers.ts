@@ -4,6 +4,7 @@ import { normalizeNovelArtStyle } from "../../../src/shared/novelVisualDefaults.
 import { legacyOutfit, stripClothing } from "./wardrobe.js";
 import { protagonistName } from "./protagonist.js";
 import { pictureLook } from "./looks.js";
+import { matchesPerson, nameKey } from "./names.js";
 
 /** Layers mode composes a background per place and a sprite per person and
  * outfit. Who is on screen is derived from the prose; no model call is needed. */
@@ -34,7 +35,8 @@ export function scenePresence(story: NovelStory, scene: Pick<NovelScene, "lines"
     for (const person of people) {
       if (found.includes(person) || person.id === hidden?.id) continue;
       const first = person.name.trim().split(/\s+/)[0];
-      const named = fold(line.speaker) === fold(person.name) || (first.length >= 3 && fold(line.speaker) === fold(first))
+      const named = (line.speaker && matchesPerson(line.speaker, person.name)) || (first.length >= 3 && fold(line.speaker) === fold(first))
+        || mentions(line.text, nameKey(person.name)) || mentions(nameKey(line.text), nameKey(person.name).split(" ")[0] || " ")
         || mentions(line.text, person.name) || (first.length >= 3 && mentions(line.text, first));
       if (named) found.push(person);
     }

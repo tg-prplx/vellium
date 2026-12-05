@@ -249,52 +249,6 @@ body > .vellium-modal-layer {
   line-height: 1.45;
 }
 
-.vellium-button {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 7px;
-  min-height: var(--control-height);
-  padding: 0 14px;
-  border: 1px solid transparent;
-  border-radius: var(--control-radius);
-  font-size: 12px;
-  font-weight: 650;
-  white-space: nowrap;
-}
-
-.vellium-button-primary {
-  border-color: color-mix(in srgb, var(--color-accent) 82%, white 8%);
-  color: var(--color-text-inverse);
-  background: var(--color-accent);
-  box-shadow: 0 2px 7px color-mix(in srgb, var(--color-accent) 16%, transparent), inset 0 1px 0 rgb(255 255 255 / 0.12);
-}
-
-.vellium-button-primary:hover:not(:disabled) { background: var(--color-accent-hover); }
-
-.vellium-button-secondary {
-  border-color: var(--color-border);
-  color: var(--color-text-secondary);
-  background: var(--color-bg-primary);
-}
-
-.vellium-button-secondary:hover:not(:disabled) {
-  border-color: var(--color-border-strong);
-  color: var(--color-text-primary);
-  background: var(--color-bg-hover);
-}
-
-.vellium-button-danger {
-  border-color: var(--color-danger-border);
-  color: var(--color-danger);
-  background: var(--color-danger-subtle);
-}
-
-.vellium-button:disabled {
-  opacity: 0.48;
-  box-shadow: none;
-}
-
 /* Persona dialog */
 .persona-modal-body { padding: 14px; }
 

@@ -157,7 +157,6 @@
   background: color-mix(in srgb, var(--color-danger) 20%, var(--color-danger-subtle));
 }
 
-
 @media (max-width: 1279px) {
   .chat-simple-layout {
     grid-template-columns: minmax(0, 1fr) !important;

@@ -28,21 +28,21 @@ type SearchDefinition = readonly [
 ];
 
 const SEARCH_DEFINITIONS: SearchDefinition[] = [
-  ["connection", "settings-quick-presets", "settings.quickPresets", "provider presets quick add провайдеры пресеты"],
-  ["connection", "settings-manual-provider", "settings.providerId", "provider id идентификатор"],
-  ["connection", "settings-manual-provider", "settings.providerName", "provider name имя провайдера"],
-  ["connection", "settings-manual-provider", "settings.baseUrl", "endpoint base url адрес api"],
-  ["connection", "settings-manual-provider", "settings.providerType", "openai kobold custom тип провайдера"],
-  ["connection", "settings-manual-provider", "settings.adapterId", "adapter адаптер"],
-  ["connection", "settings-manual-provider", "settings.apiKey", "api key ключ токен"],
-  ["connection", "settings-manual-provider", "settings.proxyUrl", "proxy прокси"],
-  ["connection", "settings-manual-provider", "settings.providerManualFallback", "manual models модели вручную"],
-  ["connection", "settings-manual-provider", "settings.localOnly", "local only локальный"],
-  ["connection", "settings-manual-provider", "settings.llamaApiTitle", "llama cpp api model loading hyperparameters параметры загрузка модели"],
+  ["connection", "settings-providers", "settings.addProvider", "provider presets quick add провайдеры пресеты добавить"],
+  ["connection", "settings-providers", "settings.providerId", "provider id идентификатор"],
+  ["connection", "settings-providers", "settings.providerName", "provider name имя провайдера"],
+  ["connection", "settings-providers", "settings.baseUrl", "endpoint base url адрес api"],
+  ["connection", "settings-providers", "settings.providerType", "openai kobold custom тип провайдера"],
+  ["connection", "settings-providers", "settings.adapterId", "adapter адаптер"],
+  ["connection", "settings-providers", "settings.apiKey", "api key ключ токен"],
+  ["connection", "settings-providers", "settings.proxyUrl", "proxy прокси"],
+  ["connection", "settings-providers", "settings.providerManualFallback", "manual models модели вручную"],
+  ["connection", "settings-providers", "settings.localOnly", "local only локальный"],
+  ["connection", "settings-providers", "settings.llamaApiTitle", "llama cpp api model loading hyperparameters параметры загрузка модели"],
   ["connection", "settings-runtime-mode", "settings.fullLocalMode", "offline local mode локальный режим"],
   ["connection", "settings-active-model", "settings.activeModel", "chat model active model модель чата"],
-  ["connection", "settings-translation-model", "settings.translateModel", "translation model перевод модель"],
-  ["connection", "settings-compress-model", "settings.compressModel", "compression model summary сжатие модель"],
+  ["connection", "settings-helper-models", "settings.translateModel", "translation model перевод модель"],
+  ["connection", "settings-helper-models", "settings.compressModel", "compression model summary сжатие модель"],
   ["voice", "settings-tts", "settings.ttsRealtime", "tts realtime streaming потоковая озвучка"],
   ["voice", "settings-tts", "settings.ttsEndpoint", "tts url endpoint адрес"],
   ["voice", "settings-tts", "settings.apiKey", "tts api key ключ озвучки"],
@@ -155,7 +155,7 @@ const SEARCH_DEFINITIONS: SearchDefinition[] = [
   ["tools", "settings-tools-mcp", "settings.mcpTimeout", "mcp timeout таймаут"],
   ["tools", "settings-tools-mcp", "settings.mcpEnabled", "mcp enabled включен"],
   ["tools", "settings-tools-mcp", "settings.mcpEnv", "mcp environment env переменные"],
-  ["tools", "settings-danger-zone", "settings.resetAll", "reset settings сбросить всё"],
+  ["data", "settings-danger-zone", "settings.resetAll", "reset settings сбросить всё"],
   ["legacy", "settings-legacy", "legacy.overview", "legacy agents deprecated легаси агенты"]
 ];
 
