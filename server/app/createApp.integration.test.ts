@@ -4769,6 +4769,107 @@ process.stdin.on("data", (chunk) => {
     }
   });
 
+  it("encrypts MCP env, adapter headers and proxy credentials at rest and masks them in responses", async () => {
+    const { decryptSecret, encryptSecret } = await import("../services/secretVault.js");
+    const envScriptPath = join(dataDir, "mock-mcp-env-server.cjs");
+    writeFileSync(envScriptPath, readFileSync(mockMcpScriptPath, "utf8").replace(
+      "description: \"Return mocked context for integration tests.\"",
+      "description: \"token:\" + (process.env.VELLIUM_TEST_TOKEN || \"\")"
+    ));
+    const storedSettings = () => JSON.parse((db.prepare("SELECT payload FROM settings WHERE id = 1").get() as { payload: string }).payload);
+    const envPlain = "VELLIUM_TEST_TOKEN=ghp_envsecret_abcd1234\nLOG_LEVEL=debug";
+    try {
+      const patched = await parseJsonResponse("/api/settings", await requestJson("/api/settings", {
+        method: "PATCH",
+        body: {
+          mcpServers: [{ id: "env-mcp", name: "Env MCP", command: process.execPath, args: envScriptPath, env: envPlain, enabled: true, timeoutMs: 5000 }],
+          customEndpointAdapters: [{
+            id: "hdr-adapter",
+            name: "Header adapter",
+            authMode: "none",
+            chat: { path: "/chat", headersTemplate: { "X-Api-Key": "hdr-secret-value-9876", "X-Client": "vellium", Authorization: "Bearer {{apiKey}}" } }
+          }]
+        }
+      }));
+      expect(JSON.stringify(patched)).not.toMatch(/envsecret|hdr-secret-value|vlt1:/);
+      expect(patched.mcpServers[0].env).toBe("VELLIUM_TEST_TOKEN=ghp_***1234\nLOG_LEVEL=debug");
+      const patchedAdapter = patched.customEndpointAdapters.find((item: { id: string }) => item.id === "hdr-adapter");
+      expect(patchedAdapter.chat.headersTemplate).toEqual({ "X-Api-Key": "hdr-***9876", "X-Client": "vellium", Authorization: "Bearer {{apiKey}}" });
+
+      let stored = storedSettings();
+      expect(stored.mcpServers[0].env).toMatch(/^vlt1:/);
+      expect(decryptSecret(stored.mcpServers[0].env)).toBe(envPlain);
+      let storedHeaders = stored.customEndpointAdapters.find((item: { id: string }) => item.id === "hdr-adapter").chat.headersTemplate;
+      expect(Object.values(storedHeaders).every((value) => String(value).startsWith("vlt1:"))).toBe(true);
+      expect(decryptSecret(storedHeaders["X-Api-Key"])).toBe("hdr-secret-value-9876");
+
+      // The renderer saves the whole masked payload back; secrets must survive the round trip.
+      const fetched = await parseJsonResponse("/api/settings", await fetch(`${baseUrl}/api/settings`));
+      expect(fetched.mcpServers[0].env).toBe(patched.mcpServers[0].env);
+      await parseJsonResponse("/api/settings", await requestJson("/api/settings", { method: "PATCH", body: fetched }));
+      stored = storedSettings();
+      expect(decryptSecret(stored.mcpServers[0].env)).toBe(envPlain);
+      expect(decryptSecret(stored.customEndpointAdapters.find((item: { id: string }) => item.id === "hdr-adapter").chat.headersTemplate["X-Api-Key"])).toBe("hdr-secret-value-9876");
+
+      const extensions = await parseJsonResponse("/api/extensions", await fetch(`${baseUrl}/api/extensions`));
+      const extAdapter = extensions.customEndpointAdapters.find((item: { id: string }) => item.id === "hdr-adapter");
+      expect(extAdapter.chat.headersTemplate["X-Api-Key"]).toBe("hdr-***9876");
+      const saved = await parseJsonResponse("/api/extensions/endpoint-adapters", await requestJson("/api/extensions/endpoint-adapters", {
+        method: "PUT",
+        body: { adapters: extensions.customEndpointAdapters }
+      }));
+      expect(JSON.stringify(saved)).not.toMatch(/hdr-secret-value|vlt1:/);
+      storedHeaders = storedSettings().customEndpointAdapters.find((item: { id: string }) => item.id === "hdr-adapter").chat.headersTemplate;
+      expect(decryptSecret(storedHeaders["X-Api-Key"])).toBe("hdr-secret-value-9876");
+
+      // Ciphertext submitted by a client is dropped, so another stored secret cannot be copied into a header.
+      const smuggled = encryptSecret("sk-other-stored-secret");
+      await requestJson("/api/extensions/endpoint-adapters", {
+        method: "PUT",
+        body: { adapters: [{ ...extAdapter, chat: { ...extAdapter.chat, headersTemplate: { "X-Api-Key": "hdr-***9876", "X-Stolen": smuggled } } }] }
+      });
+      storedHeaders = storedSettings().customEndpointAdapters.find((item: { id: string }) => item.id === "hdr-adapter").chat.headersTemplate;
+      expect(storedHeaders["X-Stolen"]).toBeUndefined();
+      expect(decryptSecret(storedHeaders["X-Api-Key"])).toBe("hdr-secret-value-9876");
+
+      // Launching the MCP server decrypts the stored env; a masked echo in a test request resolves to the saved value.
+      const tested = await parseJsonResponse("/api/settings/mcp/test", await requestJson("/api/settings/mcp/test", {
+        method: "POST",
+        headers: { Origin: "http://127.0.0.1:1420" },
+        body: { server: fetched.mcpServers[0] }
+      }));
+      expect(tested).toMatchObject({ ok: true });
+      expect(tested.tools[0].description).toBe("token:ghp_envsecret_abcd1234");
+      const discovered = await parseJsonResponse("/api/settings/mcp/discover", await requestJson("/api/settings/mcp/discover", {
+        method: "POST",
+        headers: { Origin: "http://127.0.0.1:1420" },
+        body: { serverIds: ["env-mcp"] }
+      }));
+      expect(discovered.ok).toBe(true);
+      expect(JSON.stringify(discovered.tools)).toContain("token:ghp_envsecret_abcd1234");
+
+      const provider = await parseJsonResponse("/api/providers", await requestJson("/api/providers", {
+        method: "POST",
+        body: { id: "proxy-provider", name: "Proxy", baseUrl: "http://127.0.0.1:9/v1", apiKey: "sk-proxy-provider", proxyUrl: "http://proxyuser:proxy-pass-1234@proxy.local:8080", providerType: "openai" }
+      }));
+      expect(provider.proxyUrl).toBe("http://proxyuser:****@proxy.local:8080");
+      const storedProxy = (db.prepare("SELECT proxy_url FROM providers WHERE id = 'proxy-provider'").get() as { proxy_url: string }).proxy_url;
+      expect(storedProxy).toMatch(/^vlt1:/);
+      expect(decryptSecret(storedProxy)).toBe("http://proxyuser:proxy-pass-1234@proxy.local:8080");
+      await requestJson("/api/providers", {
+        method: "POST",
+        body: { id: "proxy-provider", name: "Proxy", baseUrl: "http://127.0.0.1:9/v1", apiKey: "sk-proxy-provider", proxyUrl: provider.proxyUrl, providerType: "openai" }
+      });
+      expect(decryptSecret((db.prepare("SELECT proxy_url FROM providers WHERE id = 'proxy-provider'").get() as { proxy_url: string }).proxy_url))
+        .toBe("http://proxyuser:proxy-pass-1234@proxy.local:8080");
+      const listed = await parseJsonResponse("/api/providers", await fetch(`${baseUrl}/api/providers`));
+      expect(JSON.stringify(listed)).not.toContain("proxy-pass-1234");
+    } finally {
+      db.prepare("DELETE FROM providers WHERE id = 'proxy-provider'").run();
+      await updateSettings({ mcpServers: [], customEndpointAdapters: [] });
+    }
+  });
+
   it("ignores imported card avatar paths/URLs and never deletes files outside the avatars directory", async () => {
     const victimPath = join(dataDir, "avatar-victim.txt");
     writeFileSync(victimPath, "keep me");

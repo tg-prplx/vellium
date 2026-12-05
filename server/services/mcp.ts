@@ -1,6 +1,7 @@
 import { accessSync, constants } from "fs";
 import { spawn, spawnSync, type ChildProcessWithoutNullStreams } from "child_process";
 import { basename, delimiter, join } from "path";
+import { openMcpEnv } from "./secretFields.js";
 
 export interface McpServerConfig {
   id: string;
@@ -548,13 +549,15 @@ class McpStdioClient {
   private stderrTail = "";
 
   constructor(private readonly config: McpServerConfig, wireFormat?: StdioWireFormat) {
-    const blockedReason = describeBlockedMcpLaunch(config.command, config.args, config.env);
+    // Saved env text is encrypted at rest; decrypt before validating and launching.
+    const envText = openMcpEnv(config.env);
+    const blockedReason = describeBlockedMcpLaunch(config.command, config.args, envText);
     if (blockedReason) {
       throw new Error(blockedReason);
     }
     this.wireFormat = wireFormat ?? detectStdioWireFormat(config);
     const args = parseArgs(config.args);
-    const envPatch = parseEnv(config.env);
+    const envPatch = parseEnv(envText);
     const spawnEnv = buildSpawnEnv(envPatch);
     const resolvedCommand = resolveSpawnCommand(config.command, spawnEnv);
     this.proc = spawn(resolvedCommand, args, {

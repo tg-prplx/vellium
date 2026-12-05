@@ -186,6 +186,9 @@ startup (`server/db/paths.ts`); switching selects it and restarts the app.
 API keys are encrypted at rest (`server/services/secretVault.ts`); read
 provider rows only through `server/services/providerStore.ts`. Never delete
 `keys/master.key`. Vitest always runs on a temporary `SLV_DATA_DIR`.
+Connections run with `secure_delete` and `trusted_schema = OFF`
+(`server/db/hardening.ts`); backups snapshot with `VACUUM INTO`, and restore
+drops triggers/views because Vellium's schema defines none.
 
 Development data defaults to `data/`. Packaged Electron sets `SLV_DATA_DIR` to
 `<userData>/data`. Tests set it to a temporary directory before importing DB code.
@@ -471,7 +474,9 @@ Preserve these guarantees:
 - New external navigation is denied unless explicitly allowlisted.
 - Provider URLs are validated against local/security mode policies.
 - API keys are masked at response boundaries and never logged in tests or errors.
-  Settings secrets (`ttsApiKey`, `sttApiKey`) go through `settingsSecrets.ts`.
+  Settings secrets (`ttsApiKey`, `sttApiKey`) go through `settingsSecrets.ts`;
+  MCP `env`, adapter `headersTemplate` values and provider `proxy_url` are
+  sealed/masked through `secretFields.ts` (client-sent ciphertext is refused).
 - Imported character cards never set `avatar_path` (card paths enabled file
   deletion, remote URLs act as tracking pixels); local avatar files are
   resolved with `resolveStoredAvatarFile` before any deletion.

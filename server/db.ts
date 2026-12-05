@@ -1,9 +1,11 @@
 import Database from "better-sqlite3";
-import { DEFAULT_SETTINGS, migrateDefaultSystemPrompt, migratePureChatSystemPrompt } from "./db/defaultSettings.js";
+import { DEFAULT_SETTINGS } from "./db/defaultSettings.js";
+import { applyConnectionHardening, scrubFreedPagesOnce } from "./db/hardening.js";
 import { applyMigrations } from "./db/migrations.js";
 import { encryptStoredSecrets } from "./db/secretMigration.js";
 import { ensureDataDirs, resolveDbPath, DATA_DIR, AVATARS_DIR, UPLOADS_DIR, PLUGINS_DIR, BUNDLED_PLUGINS_DIR, INOCHI_DIR, INOCHI_MODELS_DIR } from "./db/paths.js";
 import { applySchema, applySchemaIndexes } from "./db/schema.js";
+import { ensureDefaultSettingsRow } from "./db/settingsRow.js";
 import { hashSecret, isLocalhostUrl, maskApiKey, needsSecretRehash, newId, now, roughTokenCount, verifySecret } from "./db/utils.js";
 
 ensureDataDirs();
@@ -11,6 +13,7 @@ ensureDataDirs();
 const db = new Database(resolveDbPath());
 db.pragma("journal_mode = WAL");
 db.pragma("foreign_keys = ON");
+applyConnectionHardening(db);
 
 applySchema(db);
 applySchemaIndexes(db);
@@ -19,8 +22,9 @@ applyMigrations(db);
 reconcileKoboldProviderLocalMode();
 backfillMessageSortOrder();
 backfillCharacterSortOrder();
-ensureDefaultSettingsRow();
+ensureDefaultSettingsRow(db, DATA_DIR);
 encryptStoredSecrets(db);
+scrubFreedPagesOnce(db);
 
 function reconcileKoboldProviderLocalMode() {
   try {
@@ -77,37 +81,6 @@ function backfillCharacterSortOrder() {
     })();
   } catch {
     // Ignore if the characters table is unavailable during first boot.
-  }
-}
-
-function ensureDefaultSettingsRow() {
-  const existingSettings = db.prepare("SELECT payload FROM settings WHERE id = 1").get() as { payload: string } | undefined;
-  if (!existingSettings) {
-    db.prepare("INSERT INTO settings (id, payload) VALUES (1, ?)").run(JSON.stringify(DEFAULT_SETTINGS));
-    return;
-  }
-
-  try {
-    const parsed = JSON.parse(existingSettings.payload) as Record<string, unknown>;
-    let changed = false;
-    if (typeof parsed.onboardingCompleted !== "boolean") {
-      parsed.onboardingCompleted = true;
-      changed = true;
-    }
-    const migratedSystemPrompt = migrateDefaultSystemPrompt(parsed.defaultSystemPrompt);
-    if (migratedSystemPrompt !== parsed.defaultSystemPrompt) {
-      parsed.defaultSystemPrompt = migratedSystemPrompt;
-      changed = true;
-    }
-    if (typeof parsed.pureChatSystemPrompt !== "string") {
-      parsed.pureChatSystemPrompt = migratePureChatSystemPrompt(parsed);
-      changed = true;
-    }
-    if (changed) {
-      db.prepare("UPDATE settings SET payload = ? WHERE id = 1").run(JSON.stringify(parsed));
-    }
-  } catch {
-    db.prepare("UPDATE settings SET payload = ? WHERE id = 1").run(JSON.stringify(DEFAULT_SETTINGS));
   }
 }
 

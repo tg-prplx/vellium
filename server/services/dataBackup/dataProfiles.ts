@@ -17,7 +17,8 @@ import {
   writeProfileRegistry,
   type DataProfileEntry
 } from "../../db/profiles.js";
-import { ENCRYPTED_SETTINGS_SECRET_KEYS } from "../../db/secretMigration.js";
+import { applyConnectionHardening, dropForeignSchemaObjects } from "../../db/hardening.js";
+import { transformSettingsSecrets } from "../secretFields.js";
 import { exportMasterKey, rekeySecret } from "../secretVault.js";
 import {
   SPECIAL_ENTRY_PREFIX,
@@ -191,13 +192,15 @@ export async function createBackup(params: { profileId?: unknown; password?: unk
     await mkdir(workDir, { recursive: true });
     try {
       const snapshot = join(workDir, "vellum.db");
+      // VACUUM INTO writes a compact, consistent copy without free pages, so
+      // rows deleted before the backup never travel inside the archive.
       if (profileId === ACTIVE_PROFILE_ID) {
-        await db.backup(snapshot);
+        db.prepare("VACUUM INTO ?").run(snapshot);
       } else {
         const sourcePath = profileDbPath(profileId);
         if (!sourcePath) throw new Error("This profile has no database yet");
         const source = new Database(sourcePath, { readonly: true, fileMustExist: true });
-        try { await source.backup(snapshot); } finally { source.close(); }
+        try { source.prepare("VACUUM INTO ?").run(snapshot); } finally { source.close(); }
       }
       const files = [{ archivePath: "vellum.db", sourcePath: snapshot }, ...await collectProfileFiles(profileId, profileDataDir(DATA_ROOT, profileId))];
       const masterKey = password ? exportMasterKey() : null;
@@ -258,28 +261,44 @@ export function uploadedBackupPath(): { file: string; path: string } {
   return { file, path: join(BACKUPS_DIR, file) };
 }
 
-/** Re-encrypts stored API keys from the backup's master key to this installation's key. */
-function rekeyRestoredSecrets(dbPath: string, sourceKey: Buffer | null) {
+/**
+ * Prepares a restored database before it becomes a profile: checks integrity,
+ * removes triggers and views (Vellium defines none, so a backup from someone
+ * else cannot plant SQL that runs on later writes) and re-encrypts stored
+ * secrets from the backup's master key to this installation's key.
+ */
+function prepareRestoredDatabase(dbPath: string, sourceKey: Buffer | null) {
   const restored = new Database(dbPath);
   try {
+    applyConnectionHardening(restored);
     const check = restored.pragma("quick_check", { simple: true });
     if (check !== "ok") throw new Error("The restored database failed its integrity check");
+    const dropped = dropForeignSchemaObjects(restored);
+    if (dropped.length > 0) console.warn(`[backup] Removed schema objects Vellium does not define from a restored backup: ${dropped.join(", ")}`);
     if (!sourceKey) return;
-    const providers = restored.prepare("SELECT id, api_key_cipher FROM providers").all() as Array<{ id: string; api_key_cipher: string }>;
+    const rekey = (value: string) => rekeySecret(value, sourceKey);
+    const providers = restored.prepare("SELECT * FROM providers").all() as Array<{ id: string; api_key_cipher: string | null; proxy_url?: string | null }>;
     const settingsRow = restored.prepare("SELECT payload FROM settings WHERE id = 1").get() as { payload: string } | undefined;
     restored.transaction(() => {
-      const update = restored.prepare("UPDATE providers SET api_key_cipher = ? WHERE id = ?");
+      const updateKey = restored.prepare("UPDATE providers SET api_key_cipher = ? WHERE id = ?");
+      const updateProxy = restored.prepare("UPDATE providers SET proxy_url = ? WHERE id = ?");
       for (const row of providers) {
-        const next = rekeySecret(row.api_key_cipher, sourceKey);
-        if (next !== null && next !== row.api_key_cipher) update.run(next, row.id);
+        const nextKey = row.api_key_cipher ? rekey(row.api_key_cipher) : null;
+        if (nextKey !== null && nextKey !== row.api_key_cipher) updateKey.run(nextKey, row.id);
+        const nextProxy = row.proxy_url ? rekey(row.proxy_url) : null;
+        if (nextProxy !== null && nextProxy !== row.proxy_url) updateProxy.run(nextProxy, row.id);
       }
       if (!settingsRow) return;
-      const settings = JSON.parse(settingsRow.payload) as Record<string, unknown>;
-      for (const key of ENCRYPTED_SETTINGS_SECRET_KEYS) {
-        const next = rekeySecret(settings[key], sourceKey);
-        if (next !== null) settings[key] = next;
+      let settings: Record<string, unknown>;
+      try {
+        settings = JSON.parse(settingsRow.payload) as Record<string, unknown>;
+      } catch {
+        return;
       }
-      restored.prepare("UPDATE settings SET payload = ? WHERE id = 1").run(JSON.stringify(settings));
+      if (!settings || typeof settings !== "object" || Array.isArray(settings)) return;
+      if (transformSettingsSecrets(settings, rekey)) {
+        restored.prepare("UPDATE settings SET payload = ? WHERE id = 1").run(JSON.stringify(settings));
+      }
     })();
   } finally {
     restored.close();
@@ -300,7 +319,7 @@ export async function restoreBackup(params: { file: unknown; password?: unknown;
       const dbPath = join(staging, "vellum.db");
       if (!existsSync(dbPath)) throw new Error("The backup does not contain a database");
       const sourceKey = special.get(MASTER_KEY_ENTRY);
-      rekeyRestoredSecrets(dbPath, sourceKey && sourceKey.length === 32 ? sourceKey : null);
+      prepareRestoredDatabase(dbPath, sourceKey && sourceKey.length === 32 ? sourceKey : null);
       const target = profileDataDir(DATA_ROOT, entry.id);
       await rename(staging, target);
       const registry = readProfileRegistry(DATA_ROOT);

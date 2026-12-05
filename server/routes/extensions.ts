@@ -3,6 +3,7 @@ import {
   getExtensionsState,
   normalizeCustomEndpointAdapters,
   normalizeCustomInspectorFields,
+  presentCustomEndpointAdapters,
   saveCustomEndpointAdapters,
   saveCustomInspectorFields
 } from "../services/extensions.js";
@@ -10,7 +11,8 @@ import {
 const router = Router();
 
 router.get("/", (_req, res) => {
-  res.json(getExtensionsState());
+  const state = getExtensionsState();
+  res.json({ ...state, customEndpointAdapters: presentCustomEndpointAdapters(state.customEndpointAdapters) });
 });
 
 router.get("/inspector-fields", (_req, res) => {
@@ -26,7 +28,7 @@ router.post("/inspector-fields/validate", (req, res) => {
 });
 
 router.get("/endpoint-adapters", (_req, res) => {
-  res.json(getExtensionsState().customEndpointAdapters);
+  res.json(presentCustomEndpointAdapters(getExtensionsState().customEndpointAdapters));
 });
 
 router.put("/endpoint-adapters", (req, res) => {

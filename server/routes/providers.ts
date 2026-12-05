@@ -10,6 +10,7 @@ import { maskSettingsSecrets } from "../services/settingsSecrets.js";
 import { normalizeSamplerPresets, resolveModelSamplerPreset } from "../../src/shared/samplerPresets.js";
 import { getProviderRow, listProviderRows } from "../services/providerStore.js";
 import { encryptSecret } from "../services/secretVault.js";
+import { presentProxyUrl, sealProxyUrl } from "../services/secretFields.js";
 
 const router = Router();
 const MODEL_FETCH_RETRY_DELAYS_MS = [0, 250, 750];
@@ -85,7 +86,7 @@ function rowToProfile(row: ProviderRow) {
     name: row.name,
     baseUrl: row.base_url,
     apiKeyMasked: maskApiKey(row.api_key_cipher),
-    proxyUrl: row.proxy_url,
+    proxyUrl: presentProxyUrl(row.proxy_url),
     fullLocalOnly: Boolean(row.full_local_only),
     providerType: normalizeProviderType(row.provider_type),
     adapterId: row.adapter_id,
@@ -291,6 +292,7 @@ router.post("/", (req, res) => {
   const normalizedManualModels = Array.isArray(manualModels)
     ? [...new Set(manualModels.map((item) => String(item || "").trim()).filter(Boolean))]
     : [];
+  const storedProxyUrl = getProviderRow<ProviderRow>(typeof id === "string" ? id : null)?.proxy_url;
 
   db.prepare(`
     INSERT INTO providers (id, name, base_url, api_key_cipher, proxy_url, full_local_only, provider_type, adapter_id, manual_models, llama_cpp_management_enabled)
@@ -310,7 +312,7 @@ router.post("/", (req, res) => {
     name,
     baseUrl,
     encryptSecret(apiKey || "local-key"),
-    proxyUrl || null,
+    sealProxyUrl(proxyUrl, storedProxyUrl),
     fullLocalOnly ? 1 : 0,
     normalizedType,
     normalizedAdapterId,

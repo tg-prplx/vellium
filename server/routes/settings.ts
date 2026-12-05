@@ -12,6 +12,7 @@ import { LOCAL_INFERENCE_URL } from "../services/localInference.js";
 import { LOCAL_TERATTS_MODEL_ID, LOCAL_TERATTS_VOICES } from "../../src/shared/localModelConfig.js";
 import { normalizeSamplerPresets } from "../../src/shared/samplerPresets.js";
 import { maskSettingsSecrets, resolveDiscoverySecret, storeSettingsSecret } from "../services/settingsSecrets.js";
+import { resolveMcpEnv, sealAdapterHeaders, sealMcpServers, storedMcpEnvFor } from "../services/secretFields.js";
 import { checkComfyWorkflow, normalizeComfySettings } from "../services/comfyui.js";
 
 const router = Router();
@@ -559,9 +560,12 @@ router.patch("/", (req, res) => {
     customInspectorFields: normalizeCustomInspectorFields(
       (patchData as { customInspectorFields?: unknown }).customInspectorFields ?? current.customInspectorFields
     ),
-    customEndpointAdapters: normalizeCustomEndpointAdapters(
+    mcpServers: patchData.mcpServers === undefined
+      ? current.mcpServers
+      : sealMcpServers(patchData.mcpServers, current.mcpServers),
+    customEndpointAdapters: sealAdapterHeaders(normalizeCustomEndpointAdapters(
       (patchData as { customEndpointAdapters?: unknown }).customEndpointAdapters ?? current.customEndpointAdapters
-    )
+    ), current.customEndpointAdapters)
   };
   db.prepare("UPDATE settings SET payload = ? WHERE id = 1").run(JSON.stringify(updated));
   res.json(maskSettingsSecrets(updated));
@@ -712,7 +716,8 @@ router.post("/mcp/test", async (req, res) => {
     name: String(row.name || "MCP Test"),
     command: String(row.command || ""),
     args: String(row.args || ""),
-    env: String(row.env || ""),
+    // The renderer sends masked env values back; restore them from the saved server with the same id.
+    env: resolveMcpEnv(row.env, storedMcpEnvFor(getSettings().mcpServers, row.id)),
     enabled: row.enabled !== false,
     timeoutMs: Number.isFinite(timeoutMs) ? timeoutMs : 15000
   };

@@ -1,4 +1,5 @@
 import { getCustomEndpointAdapter, type CustomEndpointAdapter, type CustomEndpointAdapterEndpoint } from "./extensions.js";
+import { openAdapterHeaders } from "./secretFields.js";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -78,7 +79,7 @@ function buildHeaders(provider: CustomProviderLike, adapter: CustomEndpointAdapt
     headers[adapter.authHeader || "X-API-Key"] = apiKey;
   }
   const templatedHeaders = endpoint.headersTemplate
-    ? applyTemplate(endpoint.headersTemplate, context)
+    ? applyTemplate(openAdapterHeaders(endpoint.headersTemplate), context)
     : undefined;
   if (templatedHeaders && typeof templatedHeaders === "object" && !Array.isArray(templatedHeaders)) {
     for (const [key, value] of Object.entries(templatedHeaders as UnknownRecord)) {

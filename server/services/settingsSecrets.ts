@@ -1,5 +1,6 @@
 import { maskApiKey } from "../db/utils.js";
-import { decryptSecret, encryptSecret } from "./secretVault.js";
+import { presentAdapterHeaders, presentMcpServers } from "./secretFields.js";
+import { decryptSecret, encryptSecret, isEncryptedSecret } from "./secretVault.js";
 
 export const MASKED_SETTINGS_SECRET_KEYS = ["ttsApiKey", "sttApiKey"] as const;
 
@@ -13,12 +14,14 @@ export function maskSettingsSecret(raw: unknown): string {
   return value ? maskApiKey(value) : "";
 }
 
-/** Replaces stored secrets with their masked form before a settings payload leaves the server. */
+/** Replaces stored secrets (keys, MCP env, adapter headers) with masked forms before a settings payload leaves the server. */
 export function maskSettingsSecrets<T extends Record<string, unknown>>(settings: T): T {
   const masked: Record<string, unknown> = { ...settings };
   for (const key of MASKED_SETTINGS_SECRET_KEYS) {
     if (key in masked) masked[key] = maskSettingsSecret(masked[key]);
   }
+  if ("mcpServers" in masked) masked.mcpServers = presentMcpServers(masked.mcpServers);
+  if ("customEndpointAdapters" in masked) masked.customEndpointAdapters = presentAdapterHeaders(masked.customEndpointAdapters);
   return masked as T;
 }
 
@@ -29,6 +32,8 @@ export function maskSettingsSecrets<T extends Record<string, unknown>>(settings:
 export function resolveSettingsSecretPatch(patchValue: unknown, currentValue: unknown): string {
   const current = readSettingsSecret(currentValue);
   if (patchValue === undefined || patchValue === null) return current;
+  // Ciphertext never comes from a client; it could carry another stored secret.
+  if (isEncryptedSecret(patchValue)) return patchValue === currentValue ? current : "";
   const next = String(patchValue).trim();
   if (current && next === maskSettingsSecret(current)) return current;
   return next;

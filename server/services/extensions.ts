@@ -1,4 +1,6 @@
 import { db, DEFAULT_SETTINGS } from "../db.js";
+import { presentAdapterHeaders, sealAdapterHeaders } from "./secretFields.js";
+import { isEncryptedSecret } from "./secretVault.js";
 
 type UnknownRecord = Record<string, unknown>;
 
@@ -79,6 +81,11 @@ function normalizeHeadersTemplate(raw: unknown): Record<string, string> | undefi
     const header = String(key || "").trim();
     const headerValue = String(value || "").trim();
     if (!header || !headerValue) continue;
+    // Stored values are vault ciphertext: truncating one would make it unreadable.
+    if (isEncryptedSecret(headerValue)) {
+      if (headerValue.length <= 4096) out[header.slice(0, 100)] = headerValue;
+      continue;
+    }
     out[header.slice(0, 100)] = headerValue.slice(0, 500);
   }
   return Object.keys(out).length > 0 ? out : undefined;
@@ -198,10 +205,15 @@ export function saveCustomInspectorFields(fields: unknown) {
 
 export function saveCustomEndpointAdapters(adapters: unknown) {
   const payload = readSettingsPayload();
-  const normalized = normalizeCustomEndpointAdapters(adapters);
+  const normalized = sealAdapterHeaders(normalizeCustomEndpointAdapters(adapters), payload.customEndpointAdapters) as CustomEndpointAdapter[];
   payload.customEndpointAdapters = normalized;
   writeSettingsPayload(payload);
-  return normalized;
+  return presentCustomEndpointAdapters(normalized);
+}
+
+/** Adapters as sent to the renderer: header secrets masked, other header values decrypted. */
+export function presentCustomEndpointAdapters(adapters: CustomEndpointAdapter[]): CustomEndpointAdapter[] {
+  return presentAdapterHeaders(adapters) as CustomEndpointAdapter[];
 }
 
 export function getCustomEndpointAdapter(adapterId: string) {
