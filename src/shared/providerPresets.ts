@@ -166,6 +166,17 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
       providerType: "openai"
     },
   {
+    key: "impactrelay",
+    label: "Impact Relay",
+    description: "Impact Relay OpenAI-compatible API",
+    baseUrl: "https://api.impact-relay.com/v1",
+    defaultId: "impactrelay",
+    defaultName: "Impact Relay",
+    apiKeyHint: "sk-imp-...",
+    localOnly: false,
+    providerType: "openai"
+  },
+  {
     key: "custom",
     label: "Custom",
     description: "Any OpenAI-compatible provider",
