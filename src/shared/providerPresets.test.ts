@@ -127,4 +127,19 @@ describe("provider presets", () => {
       providerType: "openai"
     });
   });
+
+  it("includes the optional Impact Relay OpenAI-compatible profile", () => {
+    expect(PROVIDER_PRESETS).toContainEqual({
+      key: "impactrelay",
+      label: "Impact Relay",
+      description: "Impact Relay OpenAI-compatible API",
+      baseUrl: "https://api.impact-relay.com/v1",
+      defaultId: "impactrelay",
+      defaultName: "Impact Relay",
+      apiKeyHint: "sk-imp-...",
+      localOnly: false,
+      providerType: "openai"
+    });
+    expect(PROVIDER_PRESETS.filter((entry) => entry.defaultId === "impactrelay")).toHaveLength(1);
+  });
 });
