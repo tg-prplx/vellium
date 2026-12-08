@@ -127,4 +127,18 @@ describe("provider presets", () => {
       providerType: "openai"
     });
   });
+
+  it("includes the optional WorldRouter OpenAI-compatible profile", () => {
+    expect(PROVIDER_PRESETS).toContainEqual({
+      key: "worldrouter",
+      label: "WorldRouter",
+      description: "WorldRouter OpenAI-compatible API",
+      baseUrl: "https://inference-api.worldrouter.ai/v1",
+      defaultId: "worldrouter",
+      defaultName: "WorldRouter",
+      apiKeyHint: "sk-...",
+      localOnly: false,
+      providerType: "openai"
+    });
+  });
 });

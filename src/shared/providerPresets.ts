@@ -165,6 +165,17 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
       localOnly: false,
       providerType: "openai"
     },
+    {
+      key: "worldrouter",
+      label: "WorldRouter",
+      description: "WorldRouter OpenAI-compatible API",
+      baseUrl: "https://inference-api.worldrouter.ai/v1",
+      defaultId: "worldrouter",
+      defaultName: "WorldRouter",
+      apiKeyHint: "sk-...",
+      localOnly: false,
+      providerType: "openai"
+    },
   {
     key: "custom",
     label: "Custom",
