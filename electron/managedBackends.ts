@@ -1,10 +1,62 @@
-import { spawn, type ChildProcessWithoutNullStreams } from "child_process";
+import { execFileSync, spawn, type ChildProcess, type ChildProcessWithoutNullStreams } from "child_process";
 import type { BrowserWindow } from "electron";
 import { buildManagedBackendLaunch, parseManagedBackendEnv, resolveManagedBackendBaseUrl } from "../src/shared/managedBackends";
 import type { ManagedBackendConfig, ManagedBackendLogEntry, ManagedBackendRuntimeState } from "../src/shared/types/contracts";
 
 const LOG_LIMIT = 800;
 const POLL_INTERVAL_MS = 1200;
+const FORCE_KILL_AFTER_MS = 3_000;
+
+function hasExited(child: ChildProcess): boolean {
+  // ChildProcess.killed only means a signal was sent, not that the process exited.
+  return child.exitCode !== null || child.signalCode !== null;
+}
+
+function listDescendantPids(rootPid: number): number[] {
+  const descendants: number[] = [];
+  const stack = [rootPid];
+  while (stack.length) {
+    const parent = stack.pop()!;
+    let output = "";
+    try {
+      output = execFileSync("pgrep", ["-P", String(parent)], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    } catch {
+      continue; // pgrep exits 1 when there are no children.
+    }
+    for (const line of output.split(/\r?\n/)) {
+      const childPid = Number(line.trim());
+      if (Number.isInteger(childPid) && childPid > 0 && !descendants.includes(childPid)) {
+        descendants.push(childPid);
+        stack.push(childPid);
+      }
+    }
+  }
+  return descendants;
+}
+
+/**
+ * Signals a managed process and every descendant (llama.cpp launchers and
+ * wrapper scripts spawn workers that otherwise outlive the app). Returns the
+ * descendants it saw, so a later SIGKILL can still reach them after the parent
+ * exits and they are reparented away from it.
+ */
+export function signalProcessTree(pid: number, signal: "SIGTERM" | "SIGKILL", knownDescendants: number[] = []): number[] {
+  if (process.platform === "win32") {
+    // Node's kill() on Windows terminates only one process; taskkill /T takes the tree.
+    try {
+      execFileSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
+    } catch {
+      // Already gone.
+    }
+    return [];
+  }
+  const descendants = [...new Set([...knownDescendants, ...listDescendantPids(pid)])];
+  for (const childPid of [...descendants].reverse()) {
+    try { process.kill(childPid, signal); } catch { /* already gone */ }
+  }
+  try { process.kill(pid, signal); } catch { /* already gone */ }
+  return descendants;
+}
 
 function nowIso() {
   return new Date().toISOString();
@@ -299,16 +351,19 @@ export class ManagedBackendManager {
     const state = this.states.get(backendId);
     if (!state) return null;
     this.cleanupTimers(state);
-    if (state.child && !state.child.killed) {
+    if (state.child && !hasExited(state.child)) {
+      const child = state.child;
       state.runtime.status = "stopping";
       state.runtime.progressLabel = "Stopping process...";
       this.emitUpdate();
-      state.child.kill("SIGTERM");
+      const pid = child.pid;
+      const descendants = pid ? signalProcessTree(pid, "SIGTERM") : [];
+      if (!pid) child.kill("SIGTERM");
       setTimeout(() => {
-        if (state.child && !state.child.killed) {
-          state.child.kill("SIGKILL");
-        }
-      }, 3000);
+        // Descendants are killed even if the parent already exited on SIGTERM.
+        if (pid) signalProcessTree(pid, "SIGKILL", descendants);
+        if (!hasExited(child)) child.kill("SIGKILL");
+      }, FORCE_KILL_AFTER_MS).unref();
     } else {
       state.runtime.status = "stopped";
       state.runtime.pid = null;
@@ -326,10 +381,16 @@ export class ManagedBackendManager {
     await this.stop(this.activeBackendId);
   }
 
+  /** Signals every managed backend; on quit this runs synchronously up to the SIGTERM. */
+  async stopAllAndWait(): Promise<void> {
+    const ids = Array.from(this.states.keys());
+    await Promise.all(ids.map((id) => this.stopAndWait(id).catch(() => undefined)));
+  }
+
   /** Updates must wait for the owned process to release model files and DLLs. */
   async stopAndWait(backendId: string): Promise<void> {
     const child = this.states.get(backendId)?.child;
-    if (!child || child.exitCode !== null || child.signalCode !== null) {
+    if (!child || hasExited(child)) {
       await this.stop(backendId);
       return;
     }
@@ -337,9 +398,8 @@ export class ManagedBackendManager {
       const finish = () => { clearTimeout(force); clearTimeout(deadline); resolve(); };
       child.once("close", finish);
       const force = setTimeout(() => {
-        // ChildProcess.killed means a signal was sent, not that it exited.
-        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
-      }, 3_000);
+        if (!hasExited(child)) child.kill("SIGKILL");
+      }, FORCE_KILL_AFTER_MS);
       const deadline = setTimeout(() => {
         child.removeListener("close", finish);
         clearTimeout(force);

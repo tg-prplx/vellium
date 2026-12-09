@@ -1473,5 +1473,5 @@ app.on("activate", () => {
 // Bundled server runs in-process; no child teardown needed.
 app.on("before-quit", () => {
   desktopPetWindow?.close();
-  void managedBackendManager.stopActive();
+  void managedBackendManager.stopAllAndWait(); // signals every backend tree before exit
 });

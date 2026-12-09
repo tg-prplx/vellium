@@ -64,3 +64,78 @@ it("waits for a real disposable Node process to exit", async () => {
     expect(child.exitCode !== null || child.signalCode !== null).toBe(true);
   } finally { if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL"); }
 });
+
+it("force-kills a stuck process from stop() after ChildProcess.killed becomes true", async () => {
+  vi.useFakeTimers();
+  const { child, manager } = managedProcess();
+  await manager.stop("local");
+  expect(child.kill).toHaveBeenCalledWith("SIGTERM");
+  expect(child.killed).toBe(true);
+  await vi.advanceTimersByTimeAsync(3_000);
+  expect(child.kill).toHaveBeenCalledWith("SIGKILL");
+});
+
+function isAlive(pid: number): boolean {
+  try { process.kill(pid, 0); return true; } catch { return false; }
+}
+
+async function waitUntilGone(pid: number, timeoutMs: number): Promise<boolean> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    if (!isAlive(pid)) return true;
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  }
+  return !isAlive(pid);
+}
+
+/** Starts a disposable Node parent that spawns a SIGTERM-ignoring grandchild. */
+async function spawnTree(parentIgnoresTerm: boolean) {
+  const parentScript = `
+    const { spawn } = require("node:child_process");
+    ${parentIgnoresTerm ? 'process.on("SIGTERM", () => {});' : ""}
+    const child = spawn(process.execPath, ["-e", "process.on('SIGTERM',()=>{});setInterval(()=>{},1000)"], { stdio: "ignore" });
+    console.log(child.pid);
+    setInterval(() => {}, 1000);
+  `;
+  const child = spawn(process.execPath, ["-e", parentScript], { stdio: ["ignore", "pipe", "ignore"] });
+  const manager = new ManagedBackendManager();
+  (manager as unknown as { states: Map<string, unknown> }).states.set("tree", {
+    config: { id: "tree" }, child, pollTimer: null, startDeadline: null,
+    runtime: { backendId: "tree", status: "running", models: [] }, logs: []
+  });
+  const grandchild = await new Promise<number>((resolve, reject) => {
+    let buffer = "";
+    child.stdout!.on("data", (chunk) => {
+      buffer += chunk.toString();
+      const match = buffer.match(/^(\d+)\s/);
+      if (match) resolve(Number(match[1]));
+    });
+    child.once("error", reject);
+  });
+  const cleanup = () => {
+    for (const pid of [child.pid, grandchild]) {
+      if (pid) try { process.kill(pid, "SIGKILL"); } catch { /* already gone */ }
+    }
+  };
+  return { child, grandchild, manager, cleanup };
+}
+
+it.skipIf(process.platform === "win32")("kills a SIGTERM-ignoring managed process tree on quit", async () => {
+  const { child, grandchild, manager, cleanup } = await spawnTree(true);
+  try {
+    await manager.stopAllAndWait();
+    expect(await waitUntilGone(child.pid!, 1_000)).toBe(true);
+    expect(await waitUntilGone(grandchild, 1_000)).toBe(true);
+  } finally { cleanup(); }
+}, 12_000);
+
+it.skipIf(process.platform === "win32")("still kills a descendant orphaned when its parent exits on SIGTERM", async () => {
+  const { child, grandchild, manager, cleanup } = await spawnTree(false);
+  try {
+    await manager.stop("tree");
+    expect(await waitUntilGone(child.pid!, 1_000)).toBe(true);
+    // The grandchild ignores SIGTERM and is reparented; only the remembered SIGKILL reaches it.
+    expect(isAlive(grandchild)).toBe(true);
+    expect(await waitUntilGone(grandchild, 5_000)).toBe(true);
+  } finally { cleanup(); }
+}, 12_000);

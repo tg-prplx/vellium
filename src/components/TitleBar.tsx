@@ -16,7 +16,8 @@ export function TitleBar({ children, immersive = false }: TitleBarProps) {
     if (!isElectron) return;
     window.electronAPI!.getPlatform().then(setPlatform);
     window.electronAPI!.isMaximized().then(setIsMaximized);
-    window.electronAPI!.onMaximizedChange(setIsMaximized);
+    // Unsubscribe on unmount so remounts (StrictMode, layout switches) don't stack IPC listeners.
+    return window.electronAPI!.onMaximizedChange(setIsMaximized);
   }, [isElectron]);
 
   if (!isElectron) return null;

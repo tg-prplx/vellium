@@ -48,9 +48,9 @@ contextBridge.exposeInMainWorld("electronAPI", {
   stopActiveManagedBackend: () => ipcRenderer.invoke("managed-backends:stop-active") as Promise<{ ok: boolean }>,
   getManagedBackendLogs: (backendId: string) => ipcRenderer.invoke("managed-backends:logs", backendId) as Promise<ManagedBackendLogEntry[]>,
   onMaximizedChange: (callback: (maximized: boolean) => void) => {
-    ipcRenderer.on("window:maximized", (_event, maximized: boolean) => {
-      callback(maximized);
-    });
+    const listener = (_event: IpcRendererEvent, maximized: boolean) => callback(maximized);
+    ipcRenderer.on("window:maximized", listener);
+    return () => ipcRenderer.removeListener("window:maximized", listener);
   },
   onManagedBackendsUpdate: (callback: (states: ManagedBackendRuntimeState[]) => void) => {
     const listener = (_event: IpcRendererEvent, states: ManagedBackendRuntimeState[]) => callback(states);

@@ -37,7 +37,7 @@ export interface ElectronAPI {
   stopManagedBackend: (backendId: string) => Promise<ManagedBackendRuntimeState | null>;
   stopActiveManagedBackend: () => Promise<{ ok: boolean }>;
   getManagedBackendLogs: (backendId: string) => Promise<ManagedBackendLogEntry[]>;
-  onMaximizedChange: (callback: (maximized: boolean) => void) => void;
+  onMaximizedChange: (callback: (maximized: boolean) => void) => () => void;
   onManagedBackendsUpdate: (callback: (states: ManagedBackendRuntimeState[]) => void) => () => void;
   discoverLlamaCpp: () => Promise<LlamaCppDiscoveryResult>;
   pickLlamaCppExecutable: () => Promise<LlamaCppPickedFile>;
