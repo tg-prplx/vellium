@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { UPLOADS_DIR } from "../db.js";
 import { COMFY_CHAT_TOOL_NAME, comfyChatTool } from "./comfyChatTool.js";
+import { normalizeComfySettings } from "./comfyui.js";
+import { MAX_COMFY_CHAT_TOOL_DESCRIPTION_CHARS } from "../../src/shared/types/comfy.js";
 
 type Graph = Record<string, { class_type: string; inputs: Record<string, unknown> }>;
 const PNG = Buffer.from("89504e470d0a1a0a", "hex");
@@ -36,6 +38,26 @@ describe("built-in ComfyUI chat tool", () => {
     expect(tool.definition.function.name).toBe(COMFY_CHAT_TOOL_NAME);
     expect(tool.definition.function.description).toContain('"Photo" (default)');
     expect(tool.definition.function.parameters).toMatchObject({ properties: { workflow: { enum: ["Anime", "Photo"] } }, required: ["prompt"] });
+  });
+
+  it("uses the user's tool description and still appends the workflow list", () => {
+    const builtIn = comfyChatTool(settings())!.definition.function.description;
+    expect(builtIn).toMatch(/^Draw an image with the user's ComfyUI and show it in the chat\. Workflows: /);
+    expect(comfyChatTool({ ...settings(), comfyChatToolDescription: "   " })!.definition.function.description).toBe(builtIn);
+    const custom = comfyChatTool({ ...settings(), comfyChatToolDescription: "  Only draw when the user asks for a picture. Use danbooru tags.  " })!;
+    expect(custom.definition.function.description).toBe(
+      'Only draw when the user asks for a picture. Use danbooru tags. Workflows: "Anime": anime tags; "Photo" (default)'
+    );
+  });
+
+  it("bounds a malformed or oversized tool description at the settings boundary", () => {
+    expect(normalizeComfySettings({ comfyChatToolDescription: 42 }).comfyChatToolDescription).toBe("");
+    expect(normalizeComfySettings({}).comfyChatToolDescription).toBe("");
+    const long = normalizeComfySettings({ comfyChatToolDescription: "x".repeat(MAX_COMFY_CHAT_TOOL_DESCRIPTION_CHARS + 50) });
+    expect(long.comfyChatToolDescription).toHaveLength(MAX_COMFY_CHAT_TOOL_DESCRIPTION_CHARS);
+    const tool = comfyChatTool({ ...settings(), comfyChatToolDescription: "y".repeat(5000) })!;
+    expect(tool.definition.function.description.length).toBeLessThanOrEqual(1000);
+    expect(tool.definition.function.description).toContain(" Workflows: ");
   });
 
   it("renders with the chosen workflow, stores the image and returns it as media", async () => {

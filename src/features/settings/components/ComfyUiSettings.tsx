@@ -2,8 +2,8 @@ import { useRef, useState } from "react";
 import { api } from "../../../shared/api";
 import { useI18n } from "../../../shared/i18n";
 import type { AppSettings } from "../../../shared/types/contracts";
-import { isComfyApiWorkflow, MAX_COMFY_WORKFLOWS, MAX_COMFY_WORKFLOW_CHARS, type ComfyWorkflowPreset } from "../../../shared/types/comfy";
-import { InputField, ToggleSwitch } from "./FormControls";
+import { DEFAULT_COMFY_CHAT_TOOL_DESCRIPTION, isComfyApiWorkflow, MAX_COMFY_CHAT_TOOL_DESCRIPTION_CHARS, MAX_COMFY_WORKFLOWS, MAX_COMFY_WORKFLOW_CHARS, type ComfyWorkflowPreset } from "../../../shared/types/comfy";
+import { InputField, TextareaField, ToggleSwitch } from "./FormControls";
 import { SettingRow, SettingsGroup } from "./SettingRow";
 
 interface ComfyUiSettingsProps {
@@ -68,6 +68,15 @@ export function ComfyUiSettings({ settings, onPatch, autosaveProps }: ComfyUiSet
       </SettingRow>
       <SettingRow toggle label={t("settings.comfyChatTool")} description={t("settings.comfyChatToolDesc")}>
         <ToggleSwitch ariaLabel={t("settings.comfyChatTool")} checked={settings.comfyChatToolEnabled === true} onChange={(event) => void onPatch({ comfyChatToolEnabled: event.target.checked })} />
+      </SettingRow>
+      <SettingRow label={t("settings.comfyChatToolDescription")}
+        description={t("settings.comfyChatToolDescriptionHint").replace("{count}", String(MAX_COMFY_CHAT_TOOL_DESCRIPTION_CHARS))}>
+        <div className="flex w-full flex-col items-end gap-1.5">
+          <TextareaField rows={3} value={settings.comfyChatToolDescription || ""} placeholder={DEFAULT_COMFY_CHAT_TOOL_DESCRIPTION}
+            onChange={(value) => void onPatch({ comfyChatToolDescription: value })} {...autosaveProps} />
+          <button type="button" className="setting-inline-button" disabled={!settings.comfyChatToolDescription}
+            onClick={() => void onPatch({ comfyChatToolDescription: "" })}>{t("settings.comfyChatToolDescriptionReset")}</button>
+        </div>
       </SettingRow>
       {!workflows.length && <p className="settings-group-note">{t("settings.comfyEmpty")}</p>}
       {statusLine("")}

@@ -257,6 +257,7 @@ export const DEFAULT_SETTINGS = {
   comfyWorkflows: [] as ComfyWorkflowPreset[],
   comfyDefaultWorkflowId: "",
   comfyChatToolEnabled: false,
+  comfyChatToolDescription: "",
   pluginStates: {} as Record<string, boolean>,
   pluginStateConfigured: {} as Record<string, boolean>,
   pluginData: {} as Record<string, Record<string, unknown>>,

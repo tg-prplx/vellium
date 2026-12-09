@@ -1,6 +1,7 @@
 import type { OpenAIToolDefinition } from "./mcp.js";
 import { fetchComfyImage, findComfyPreset, normalizeComfySettings, storeComfyImage, submitComfyJob } from "./comfyui.js";
 import { patchComfyWorkflow } from "./comfyWorkflow.js";
+import { DEFAULT_COMFY_CHAT_TOOL_DESCRIPTION } from "../../src/shared/types/comfy.js";
 
 export const COMFY_CHAT_TOOL_NAME = "comfyui_generate_image";
 
@@ -16,7 +17,7 @@ export function comfyChatTool(settings: unknown) {
     type: "function",
     function: {
       name: COMFY_CHAT_TOOL_NAME,
-      description: `Draw an image with the user's ComfyUI and show it in the chat. Workflows: ${catalogue}`.slice(0, 1000),
+      description: `${comfy.comfyChatToolDescription || DEFAULT_COMFY_CHAT_TOOL_DESCRIPTION} Workflows: ${catalogue}`.slice(0, 1000),
       parameters: {
         type: "object",
         properties: {

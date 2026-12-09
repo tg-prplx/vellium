@@ -16,7 +16,12 @@ export interface ComfySettings {
   comfyDefaultWorkflowId: string;
   /** Offer `comfyui_generate_image` to chat models when tool calling is on. */
   comfyChatToolEnabled: boolean;
+  /** User text for the tool description; "" uses DEFAULT_COMFY_CHAT_TOOL_DESCRIPTION.
+   * The workflow list is always appended so the model can pick one. */
+  comfyChatToolDescription: string;
 }
+export const DEFAULT_COMFY_CHAT_TOOL_DESCRIPTION = "Draw an image with the user's ComfyUI and show it in the chat.";
+export const MAX_COMFY_CHAT_TOOL_DESCRIPTION_CHARS = 800;
 export interface ComfyCheckResult { reachable: boolean; workflowOk: boolean; positiveNode?: string; negativeNode?: string; error?: string }
 export const DEFAULT_COMFY_URL = "http://127.0.0.1:8188";
 export const MAX_COMFY_WORKFLOWS = 12;

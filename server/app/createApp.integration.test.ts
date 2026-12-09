@@ -2426,6 +2426,24 @@ process.stdin.on("data", (chunk) => {
     });
   });
 
+  it("persists a custom ComfyUI chat tool description and clears it back to the default", async () => {
+    const patchSettings = (body: Record<string, unknown>) => fetch(`${baseUrl}/api/settings`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body)
+    });
+    const updated = await patchSettings({ comfyChatToolDescription: "  Draw only on request.  " });
+    expect(updated.ok).toBe(true);
+    expect(await updated.json()).toMatchObject({ comfyChatToolDescription: "Draw only on request." });
+    const persisted = await fetch(`${baseUrl}/api/settings`);
+    expect(await persisted.json()).toMatchObject({ comfyChatToolDescription: "Draw only on request." });
+
+    // A malformed value is normalized field-by-field; unrelated settings survive.
+    const malformed = await patchSettings({ comfyChatToolDescription: { injected: true }, comfyUrl: "http://127.0.0.1:8188" });
+    expect(malformed.ok).toBe(true);
+    expect(await malformed.json()).toMatchObject({ comfyChatToolDescription: "", comfyUrl: "http://127.0.0.1:8188" });
+  });
+
   it("normalizes advanced runtime settings and keeps old payload defaults", async () => {
     const initialResponse = await fetch(`${baseUrl}/api/settings`);
     expect(initialResponse.ok).toBe(true);

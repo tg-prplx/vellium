@@ -144,6 +144,7 @@ const SEARCH_DEFINITIONS: SearchDefinition[] = [
   ["tools", "settings-tools-core", "settings.mcpAutoAttachTools", "mcp auto attach автоматическое подключение"],
   ["tools", "settings-comfyui", "settings.comfy", "comfyui workflow image generation картинки генерация воркфлоу"],
   ["tools", "settings-comfyui", "settings.comfyChatTool", "comfyui chat tool image рисовать в чате"],
+  ["tools", "settings-comfyui", "settings.comfyChatToolDescription", "comfyui tool description prompt описание инструмента"],
   ["tools", "settings-security", "settings.securitySanitizeMarkdown", "sanitize markdown безопасность"],
   ["tools", "settings-security", "settings.securityAllowExternalLinks", "external links ссылки"],
   ["tools", "settings-security", "settings.securityAllowRemoteImages", "remote images изображения"],

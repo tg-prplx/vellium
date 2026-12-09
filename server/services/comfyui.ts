@@ -4,9 +4,9 @@ import { join } from "path";
 import { randomUUID } from "crypto";
 import { UPLOADS_DIR } from "../db.js";
 import { assertNovelEndpoint } from "../modules/novels/endpoint.js";
-import { patchComfyWorkflow, type ComfyPatchOptions } from "./comfyWorkflow.js";
+import { hasComfyText, patchComfyWorkflow, type ComfyPatchOptions } from "./comfyWorkflow.js";
 import {
-  DEFAULT_COMFY_URL, MAX_COMFY_WORKFLOWS, MAX_COMFY_WORKFLOW_CHARS,
+  DEFAULT_COMFY_URL, MAX_COMFY_CHAT_TOOL_DESCRIPTION_CHARS, MAX_COMFY_WORKFLOWS, MAX_COMFY_WORKFLOW_CHARS,
   type ComfyCheckResult, type ComfySettings, type ComfyWorkflowPreset
 } from "../../src/shared/types/comfy.js";
 
@@ -33,7 +33,8 @@ export function normalizeComfySettings(raw: unknown): ComfySettings {
     comfyUrl: text(source.comfyUrl, 2000) || DEFAULT_COMFY_URL,
     comfyWorkflows,
     comfyDefaultWorkflowId: ids.has(preferred) ? preferred : comfyWorkflows[0]?.id || "",
-    comfyChatToolEnabled: source.comfyChatToolEnabled === true
+    comfyChatToolEnabled: source.comfyChatToolEnabled === true,
+    comfyChatToolDescription: text(source.comfyChatToolDescription, MAX_COMFY_CHAT_TOOL_DESCRIPTION_CHARS)
   };
 }
 
@@ -46,12 +47,17 @@ export function findComfyPreset(settings: ComfySettings, key?: string) {
     || settings.comfyWorkflows[0];
 }
 
-async function comfyFetch(base: string, path: string, signal: AbortSignal, init?: RequestInit) {
+/** Put an API path under the configured base, keeping a base path such as /comfy. */
+function comfyEndpoint(base: string, path: string) {
   const root = assertNovelEndpoint(base);
   const [pathname, query] = path.split("?");
   root.pathname = `${root.pathname.replace(/\/$/, "")}/${pathname}`;
   root.search = query || "";
-  const response = await fetch(root, { ...init, signal, redirect: "error" });
+  return root;
+}
+
+async function comfyFetch(base: string, path: string, signal: AbortSignal, init?: RequestInit) {
+  const response = await fetch(comfyEndpoint(base, path), { ...init, signal, redirect: "error" });
   if (!response.ok) throw new Error(`ComfyUI request failed (${response.status})`);
   return response;
 }
@@ -64,22 +70,28 @@ export async function submitComfyJob(base: string, graph: Record<string, unknown
   return promptId;
 }
 
+/** One pass over the job outputs, preferring the final SaveImage over preview nodes. */
+function pickComfyImage(outputs: unknown, saveImageIds: Set<string>) {
+  let fallback: Record<string, unknown> | undefined;
+  for (const [id, output] of Object.entries(record(outputs))) {
+    const images = record(output).images;
+    if (!Array.isArray(images) || !images.length) continue;
+    if (saveImageIds.has(id)) return record(images[0]);
+    fallback ||= record(images[0]);
+  }
+  return fallback;
+}
+
 /** Wait for a queued job and download its first image, preferring SaveImage over previews. */
 export async function fetchComfyImage(base: string, promptId: string, graph: Record<string, unknown>, signal: AbortSignal) {
+  const saveImageIds = new Set(Object.keys(graph).filter((id) => record(graph[id]).class_type === "SaveImage"));
   let image: Record<string, unknown> | undefined;
   for (let attempt = 0; attempt < 600; attempt++) {
     signal.throwIfAborted();
     const history = record(await (await comfyFetch(base, `history/${encodeURIComponent(promptId)}`, signal)).json());
     const job = record(history[promptId]); const status = record(job.status);
     if (status.status_str === "error") throw new Error("ComfyUI image job failed");
-    const outputs = Object.entries(record(job.outputs)).sort(([a], [b]) => {
-      const score = (id: string) => record(graph[id]).class_type === "SaveImage" ? 0 : 1;
-      return score(a) - score(b);
-    });
-    for (const [, output] of outputs) {
-      const images = record(output).images;
-      if (Array.isArray(images) && images.length) { image = record(images[0]); break; }
-    }
+    image = pickComfyImage(job.outputs, saveImageIds);
     if (image) break;
     if (status.completed === true) throw new Error("Workflow finished without an image output");
     await pause(2000, undefined, { signal });
@@ -94,6 +106,7 @@ export async function fetchComfyImage(base: string, promptId: string, graph: Rec
   const chunks: Uint8Array[] = []; let bytes = 0;
   try { while (true) { const part = await reader.read(); if (part.done) break; bytes += part.value.length; if (bytes > 20 * 1024 * 1024) throw new Error("Image exceeds 20 MB"); chunks.push(part.value); } }
   finally { await reader.cancel().catch(() => {}); }
+  if (!bytes) throw new Error("Empty image response");
   return { data: Buffer.concat(chunks), ext };
 }
 
@@ -108,9 +121,7 @@ export async function storeComfyImage(data: Buffer, ext: string, prefix: string)
 export async function checkComfyWorkflow(base: string, workflow: Record<string, unknown> | null, options: ComfyPatchOptions, signal: AbortSignal, missing = "Import a ComfyUI API workflow first"): Promise<ComfyCheckResult> {
   const result: ComfyCheckResult = { reachable: false, workflowOk: false };
   try {
-    const url = assertNovelEndpoint(base);
-    url.pathname = `${url.pathname.replace(/\/$/, "")}/system_stats`;
-    const response = await fetch(url, { signal, redirect: "error" });
+    const response = await fetch(comfyEndpoint(base, "system_stats"), { signal, redirect: "error" });
     result.reachable = response.ok;
     if (!response.ok) result.error = `ComfyUI answered ${response.status}`;
   } catch (error) { result.error = error instanceof Error ? error.message.slice(0, 300) : "ComfyUI is unreachable"; }
@@ -118,8 +129,8 @@ export async function checkComfyWorkflow(base: string, workflow: Record<string, 
   try {
     const marker = "__vellium_check__";
     const graph = patchComfyWorkflow(workflow, options, marker, 1);
-    result.positiveNode = Object.entries(graph).find(([, node]) => record(record(node).inputs).text === marker)?.[0];
-    const negative = options.negativeNode && record(record(graph[options.negativeNode]).inputs).text !== undefined ? options.negativeNode : undefined;
+    result.positiveNode = Object.entries(graph).find(([, node]) => hasComfyText(record(node).inputs, marker))?.[0];
+    const negative = options.negativeNode && hasComfyText(record(graph[options.negativeNode]).inputs) ? options.negativeNode : undefined;
     if (negative) result.negativeNode = negative;
     result.workflowOk = true;
   } catch (error) { result.error = result.error || (error instanceof Error ? error.message.slice(0, 300) : "Workflow is not usable"); }
