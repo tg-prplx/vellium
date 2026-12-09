@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from "react";
 import { useI18n } from "../../../shared/i18n";
+import { useWinterSeason } from "../../../shared/useWinterSeason";
 import {
   buildSettingsSearchEntries,
   searchSettingsEntries,
@@ -35,12 +36,13 @@ function ResultIcon({ section }: { section: boolean }) {
 
 export function SettingsCommandPalette({ onNavigate }: SettingsCommandPaletteProps) {
   const { t } = useI18n();
+  const { state: winter } = useWinterSeason();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
-  const entries = useMemo(() => buildSettingsSearchEntries(t), [t]);
+  const entries = useMemo(() => buildSettingsSearchEntries(t, winter.inSeason), [t, winter.inSeason]);
   const results = useMemo(() => searchSettingsEntries(entries, query), [entries, query]);
   const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 

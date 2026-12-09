@@ -1,4 +1,11 @@
 export const ja = {
+  "settings.winterTitle": "Vellium の冬",
+  "settings.winterDates": "12月1日から2月末まで · 毎年冬に登場",
+  "settings.winterEnabled": "冬のテーマ",
+  "settings.winterDescription": "氷のようなブルー、銀色の縁取り、やわらかな冬の光。",
+  "settings.winterSnow": "雪を降らせる",
+  "settings.winterSnowDescription": "ワークスペースの端に、ゆっくりとやさしく雪が舞います。",
+  "settings.winterReducedMotion": "システムで視差効果を減らす設定が有効なため、雪は停止しています。冬の配色はそのままです。",
   "ce.consolidationEnabled": "記憶の統合を有効化",
   "ce.setting.consolidationMinAgeMessages": "統合する記憶の最低経過メッセージ数",
   "ce.setting.developmentRate": "人格発展の速度（0=新しい変化なし）",

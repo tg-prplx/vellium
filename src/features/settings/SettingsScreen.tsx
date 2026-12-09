@@ -18,6 +18,8 @@ import { CharacterEngineSettings } from "./components/CharacterEngineSettings";
 import { ProviderEditorModal, type ProviderEditorStep } from "./components/ProviderEditorModal";
 import { LlamaCppQuickSetup } from "../../components/LlamaCppQuickSetup";
 import { WallpaperThemePanel } from "./components/WallpaperThemePanel";
+import { WinterThemePanel } from "./components/WinterThemePanel";
+import { useWinterSeason } from "../../shared/useWinterSeason";
 import { RuntimeTuningSettings } from "./components/RuntimeTuningSettings";
 import { SpeechToTextSettings } from "./components/SpeechToTextSettings";
 import { TextToSpeechSettings } from "./components/TextToSpeechSettings";
@@ -63,6 +65,7 @@ export function SettingsScreen({
   isActive?: boolean;
 } = {}) {
   const { t } = useI18n();
+  const winterSeason = useWinterSeason();
   const { catalog: pluginCatalog, plugins, loading: pluginsLoading, error: pluginError, setPluginEnabled, refresh: refreshPlugins, pendingPluginStates } = usePlugins();
   const [settings, setSettings] = useState<AppSettings | null>(null);
   const settingsRef = useRef(settings);
@@ -920,7 +923,7 @@ export function SettingsScreen({
     [settings?.promptStack]
   );
 
-  const { categoryNav, categorySections } = useMemo(() => buildSettingsNavigation(t), [t]);
+  const { categoryNav, categorySections } = useMemo(() => buildSettingsNavigation(t, winterSeason.state.inSeason), [t, winterSeason.state.inSeason]);
 
   const activeCategoryConfig = categoryNav.find((item) => item.id === activeCategory) ?? categoryNav[0];
   const autosaveProps = { commitMode: "debounced" as const, debounceMs: 420 };
@@ -1012,6 +1015,7 @@ export function SettingsScreen({
           {/* ===== INTERFACE ===== */}
           {activeCategory === "interface" && (
             <div className="space-y-4">
+              <WinterThemePanel season={winterSeason} t={t} />
               <SettingsGroup id="settings-general" title={t("settings.theme")}>
                   <SettingRow label={t("settings.themeMode")}>
                     <SelectField value={settings.theme} onChange={handleThemeModeChange}>

@@ -1,0 +1,185 @@
+/* Seasonal winter look (Dec 1 – end of Feb), toggled by src/shared/winterSeason.ts via :root[data-season="winter"].
+   Only tokens and soft overlays change; every surface keeps its own opaque background as fallback. */
+:root[data-season="winter"] {
+  --winter-snow-rgb: 236, 245, 255;
+  --winter-frost-edge: rgba(190, 225, 255, 0.14);
+  --winter-frost-glint: rgba(200, 230, 255, 0.05);
+
+  --color-bg-primary: #11161d;
+  --color-bg-secondary: #171e27;
+  --color-bg-tertiary: #1e2732;
+  --color-bg-hover: #25303d;
+  --color-bg-active: #2d3a49;
+  --color-border: #2c3846;
+  --color-border-subtle: #222c37;
+  --color-border-strong: #3d4b5c;
+  --color-text-primary: #eef4fa;
+  --color-text-secondary: #b3c0cd;
+  --color-text-tertiary: #8c9aa9;
+  --color-text-inverse: #0b1118;
+  --color-accent: #8fd3ff;
+  --color-accent-hover: #74c2f2;
+  --color-accent-subtle: rgba(143, 211, 255, 0.12);
+  --color-accent-border: rgba(143, 211, 255, 0.3);
+  --color-accent-secondary: #c4b5fd;
+  --color-accent-tertiary: #d8e3ee;
+  --scrollbar-thumb: #33404f;
+  --scrollbar-thumb-hover: #44536a;
+  --range-track: #2a3542;
+  --checkbox-bg: #1e2732;
+  --checkbox-border: #3d4b5c;
+  --checkbox-check: #0b1118;
+  --prose-em: #c3d0dd;
+  --prose-blockquote: #9fb0c2;
+  --shadow-panel: 0 14px 34px rgba(2, 8, 20, 0.36);
+  --shadow-float: 0 10px 22px rgba(2, 8, 20, 0.32);
+  --shadow-settings-tab: 0 8px 20px rgba(143, 211, 255, 0.26);
+}
+
+:root[data-season="winter"].theme-light {
+  --winter-snow-rgb: 150, 180, 208;
+  --winter-frost-edge: rgba(255, 255, 255, 0.75);
+  --winter-frost-glint: rgba(255, 255, 255, 0.35);
+
+  --color-bg-primary: #eef3f8;
+  --color-bg-secondary: #e4ebf2;
+  --color-bg-tertiary: #d9e2eb;
+  --color-bg-hover: #ced9e4;
+  --color-bg-active: #c3d0dd;
+  --color-border: #c9d5e1;
+  --color-border-subtle: #d9e2eb;
+  --color-border-strong: #b0bfcf;
+  --color-text-primary: #121a24;
+  --color-text-secondary: #4a5868;
+  --color-text-tertiary: #5f6e7e;
+  --color-text-inverse: #f6f9fc;
+  --color-accent: #2f7fb8;
+  --color-accent-hover: #256a9c;
+  --color-accent-subtle: rgba(47, 127, 184, 0.1);
+  --color-accent-border: rgba(47, 127, 184, 0.26);
+  --color-accent-secondary: #6d5bd0;
+  --color-accent-tertiary: #5b7a99;
+  --scrollbar-thumb: #b9c6d3;
+  --scrollbar-thumb-hover: #a5b4c3;
+  --range-track: #cfd9e3;
+  --checkbox-bg: #e4ebf2;
+  --checkbox-border: #b0bfcf;
+  --checkbox-check: #f6f9fc;
+  --prose-em: #4a5868;
+  --prose-blockquote: #5f6e7e;
+  --shadow-panel: 0 14px 34px rgba(30, 60, 90, 0.09);
+  --shadow-float: 0 10px 22px rgba(30, 60, 90, 0.11);
+  --shadow-settings-tab: 0 8px 20px rgba(47, 127, 184, 0.2);
+}
+
+/* Faint polar glow behind the shell; the solid token color stays underneath. */
+:root[data-season="winter"] :is(body, .app-shell) {
+  background:
+    radial-gradient(1200px 520px at 15% -10%, rgba(143, 211, 255, 0.07), transparent 70%),
+    radial-gradient(900px 420px at 95% 0%, rgba(196, 181, 253, 0.05), transparent 70%),
+    var(--color-bg-primary);
+}
+
+/* Frost: a cold top edge and a soft inner glint on panels. No new blur, no transparency change. */
+:root[data-season="winter"] :is(.ui-panel-shell, .panel-shell, .settings-group, .vellium-modal) {
+  box-shadow: inset 0 1px 0 var(--winter-frost-edge), inset 0 24px 48px -36px var(--winter-frost-glint), var(--shadow-panel);
+}
+
+.winter-snow {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  z-index: 130;
+  pointer-events: none;
+  /* Keep the reading column calm; snowfall belongs to the periphery. */
+  -webkit-mask-image: linear-gradient(90deg, #000, #0008 12%, #0001 30%, #0001 70%, #0008 88%, #000);
+  mask-image: linear-gradient(90deg, #000, #0008 12%, #0001 30%, #0001 70%, #0008 88%, #000);
+}
+
+:root[data-season="winter"] .app-header {
+  border-bottom-color: var(--color-accent-border);
+  box-shadow: inset 0 1px 0 var(--winter-frost-edge), 0 1px 24px -8px var(--color-accent-subtle);
+}
+
+:root[data-season="winter"] .app-brand-mark {
+  position: relative;
+  box-shadow: 0 0 22px -6px var(--color-accent), inset 0 1px 0 #ffffff80;
+}
+
+:root[data-season="winter"] .app-brand-mark::after {
+  content: "";
+  position: absolute;
+  top: -2px;
+  left: 5px;
+  right: 5px;
+  height: 4px;
+  border-radius: 80% 60% 40% 40%;
+  background: #e7f5ff;
+  box-shadow: 0 2px 6px #bde8ff55;
+  pointer-events: none;
+}
+
+/* A small, static sample remains visible even when the seasonal theme is off. */
+.winter-theme-preview {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  height: 94px;
+  margin: 4px 16px 8px;
+  padding: 18px 24px;
+  overflow: hidden;
+  border: 1px solid #b2d8fa30;
+  border-radius: 12px;
+  background: radial-gradient(ellipse at 0% 0%, #365a7580, transparent 70%), #142330;
+  color: #c5e8ff;
+  box-shadow: inset 0 1px 0 #c5e8ff33;
+}
+
+.winter-theme-crystal { width: 58px; height: 58px; flex: none; }
+.winter-theme-preview-lines { display: grid; gap: 9px; width: min(44%, 200px); }
+.winter-theme-preview-lines i { display: block; height: 4px; border-radius: 4px; background: #b7d5eb30; }
+.winter-theme-preview-lines i:first-child { width: 46%; background: #a7ddff99; }
+.winter-theme-preview-lines i:last-child { width: 72%; }
+.winter-theme-preview-orbit {
+  position: absolute;
+  right: -24px;
+  top: -66px;
+  width: 210px;
+  height: 210px;
+  border: 1px solid #c5e8ff24;
+  border-radius: 50%;
+  box-shadow: 0 0 0 24px #c5e8ff06, 0 0 0 48px #c5e8ff04;
+}
+.winter-theme-preview::after {
+  content: "";
+  position: absolute;
+  top: 24px;
+  right: 42px;
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: #effaff;
+  box-shadow: -45px 28px 0 0 #effaff99, 14px 40px 0 -0.5px #effaff88, -96px -9px 0 -0.5px #effaff88, -120px 46px 0 0 #effaff44;
+}
+.winter-motion-note { margin: 0; padding: 6px 20px 16px; font-size: 12px; color: var(--color-text-secondary); }
+
+:root.theme-light .winter-theme-preview {
+  background: radial-gradient(ellipse at 0% 0%, #c3e3f7, transparent 70%), #e4eff7;
+  border-color: #9ab7cf70;
+  color: #3a749d;
+}
+:root.theme-light .winter-theme-preview-lines i { background: #3a749d30; }
+:root.theme-light .winter-theme-preview-lines i:first-child { background: #3a749d90; }
+
+@media (max-width: 640px) {
+  .winter-snow {
+    -webkit-mask-image: linear-gradient(90deg, #0009, #0001 20%, #0001 80%, #0009);
+    mask-image: linear-gradient(90deg, #0009, #0001 20%, #0001 80%, #0009);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .winter-snow { display: none; }
+}

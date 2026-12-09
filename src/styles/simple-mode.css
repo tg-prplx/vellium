@@ -38,9 +38,9 @@ body {
 }
 
 .app-nav {
-  border-color: transparent !important;
-  border-radius: 0 !important;
-  background: transparent !important;
+  border: 0 !important;
+  border-radius: calc(var(--control-radius) + 4px) !important;
+  background: var(--color-bg-secondary) !important;
   box-shadow: none;
 }
 

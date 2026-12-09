@@ -1,4 +1,11 @@
 export const zh = {
+  "settings.winterTitle": "Vellium 的冬日",
+  "settings.winterDates": "12 月 1 日至 2 月底 · 每年冬季回归",
+  "settings.winterEnabled": "冬日主题",
+  "settings.winterDescription": "冰蓝点缀、银色边缘与柔和的冬日微光。",
+  "settings.winterSnow": "飘雪",
+  "settings.winterSnowDescription": "工作区边缘缓缓飘落的轻柔雪花。",
+  "settings.winterReducedMotion": "系统已启用减少动态效果，因此飘雪已暂停。冬日配色仍然保留。",
   "ce.consolidationEnabled": "启用记忆整合",
   "ce.setting.consolidationMinAgeMessages": "整合最低记忆年龄（消息）",
   "ce.setting.developmentRate": "人格发展速率（0=无新变化）",

@@ -3,6 +3,7 @@ import { en } from "../../shared/locales/en";
 import { ja } from "../../shared/locales/ja";
 import { ru } from "../../shared/locales/ru";
 import { zh } from "../../shared/locales/zh";
+import { isWinterSeasonDate } from "../../shared/winterSeason";
 import {
   buildSettingsNavigation,
   type SettingsCategory
@@ -64,6 +65,8 @@ const SEARCH_DEFINITIONS: SearchDefinition[] = [
   ["backends", "settings-managed-backends", "settings.managedBackends", "llama cpp backend local server бекенд"],
   ["backends", "settings-managed-backends", "settings.backendStartTimeout", "backend startup timeout запуск модели таймаут"],
   ["interface", "settings-general", "settings.theme", "theme dark light cream rose розовая кремовая тема"],
+  ["interface", "settings-winter", "settings.winterEnabled", "winter frost seasonal зима зимняя тема иней 冬 冬季"],
+  ["interface", "settings-winter", "settings.winterSnow", "snow snowfall snowflakes снег снежинки 雪 降雪"],
   ["interface", "settings-general", "settings.pluginTheme", "plugin theme тема плагина"],
   ["interface", "settings-wallpaper", "settings.wallpaperActive", "wallpaper background обои фон"],
   ["interface", "settings-wallpaper", "settings.wallpaperDim", "wallpaper dim затемнение обоев"],
@@ -182,8 +185,8 @@ function translatedAliases(key: TranslationKey): string {
     .join(" ");
 }
 
-export function buildSettingsSearchEntries(t: (key: TranslationKey) => string): SettingsSearchEntry[] {
-  const { categoryNav, categorySections } = buildSettingsNavigation(t);
+export function buildSettingsSearchEntries(t: (key: TranslationKey) => string, inWinterSeason = isWinterSeasonDate(new Date())): SettingsSearchEntry[] {
+  const { categoryNav, categorySections } = buildSettingsNavigation(t, inWinterSeason);
   const categoryLabels = new Map(categoryNav.map((category) => [category.id, category.label]));
   const sectionLabels = new Map<string, string>();
   const sections: SettingsSearchEntry[] = [];
@@ -204,7 +207,7 @@ export function buildSettingsSearchEntries(t: (key: TranslationKey) => string): 
     }
   }
 
-  const settings = SEARCH_DEFINITIONS.map(([category, sectionId, labelKey, aliases = ""]) => {
+  const settings = SEARCH_DEFINITIONS.filter(([, sectionId]) => inWinterSeason || sectionId !== "settings-winter").map(([category, sectionId, labelKey, aliases = ""]) => {
     const label = t(labelKey);
     const categoryLabel = categoryLabels.get(category) || category;
     const sectionLabel = sectionLabels.get(sectionId) || label;

@@ -95,4 +95,13 @@ describe("settings search", () => {
     expect(searchSettingsEntries(entries, "")).toHaveLength(18);
     expect(searchSettingsEntries(entries, "").every((entry) => entry.kind === "section")).toBe(true);
   });
+
+  it("finds the winter controls in every locale and hides their targets outside winter", () => {
+    const winter = buildSettingsSearchEntries((key) => en[key], true);
+    for (const query of ["winter theme", "зимняя тема", "冬日主题", "冬のテーマ", "snowfall", "снегопад", "飘雪"]) {
+      expect(searchSettingsEntries(winter, query)[0]).toMatchObject({ category: "interface", sectionId: "settings-winter" });
+    }
+    const summer = buildSettingsSearchEntries((key) => en[key], false);
+    expect(summer.some((entry) => entry.sectionId === "settings-winter")).toBe(false);
+  });
 });

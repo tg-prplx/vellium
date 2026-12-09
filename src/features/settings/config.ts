@@ -1,4 +1,5 @@
 import type { ApiParamPolicy, AppSettings, PromptBlock } from "../../shared/types/contracts";
+import { isWinterSeasonDate } from "../../shared/winterSeason";
 
 export type SettingsCategory = "connection" | "backends" | "voice" | "interface" | "data" | "generation" | "context" | "characterEngine" | "prompts" | "tools" | "legacy";
 
@@ -109,7 +110,7 @@ export const PROMPT_STACK_COLORS: Record<PromptBlock["kind"], string> = {
   history: "border-slate-500/30 bg-slate-500/8"
 };
 
-export function buildSettingsNavigation(t: (key: any) => string) {
+export function buildSettingsNavigation(t: (key: any) => string, inWinterSeason = isWinterSeasonDate(new Date())) {
   const categoryNav: SettingsCategoryNavItem[] = [
     { id: "connection", label: t("settings.categoryConnection"), description: t("settings.categoryConnectionDesc"), group: "main", icon: "M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9" },
     { id: "backends", label: t("settings.categoryBackends"), description: t("settings.categoryBackendsDesc"), group: "main", icon: "M4 7h16M4 12h16M4 17h16M8 4v16m8-16v16" },
@@ -140,6 +141,7 @@ export function buildSettingsNavigation(t: (key: any) => string) {
       { id: "settings-stt", label: t("settings.stt") }
     ],
     interface: [
+      ...(inWinterSeason ? [{ id: "settings-winter", label: t("settings.winterTitle") }] : []),
       { id: "settings-general", label: t("settings.theme") },
       { id: "settings-wallpaper", label: t("settings.wallpaperTitle") },
       { id: "settings-text-language", label: t("settings.textAndLanguage") },

@@ -93,8 +93,9 @@ async function spawnTree(parentIgnoresTerm: boolean) {
   const parentScript = `
     const { spawn } = require("node:child_process");
     ${parentIgnoresTerm ? 'process.on("SIGTERM", () => {});' : ""}
-    const child = spawn(process.execPath, ["-e", "process.on('SIGTERM',()=>{});setInterval(()=>{},1000)"], { stdio: "ignore" });
-    console.log(child.pid);
+    const child = spawn(process.execPath, ["-e", "process.on('SIGTERM',()=>{});console.log('ready');setInterval(()=>{},1000)"], { stdio: ["ignore", "pipe", "ignore"] });
+    // Publish the PID only after the grandchild has installed its signal handler.
+    child.stdout.once("data", () => console.log(child.pid));
     setInterval(() => {}, 1000);
   `;
   const child = spawn(process.execPath, ["-e", parentScript], { stdio: ["ignore", "pipe", "ignore"] });

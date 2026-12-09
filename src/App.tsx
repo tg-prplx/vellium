@@ -19,6 +19,7 @@ import {
   readWallpaperThemePalette,
   storeWallpaperThemePalette
 } from "./shared/wallpaperTheme";
+import { WinterSeason } from "./components/WinterSeason";
 import { SettingsCommandPalette } from "./features/settings/components/SettingsCommandPalette";
 
 const NovelsScreen = lazy(() => import("./features/novels/NovelsScreen").then((module) => ({ default: module.NovelsScreen })));
@@ -755,6 +756,7 @@ export function App() {
         && !initialSettings.fullLocalMode
         ? <UpdateNotification />
         : null}
+      <WinterSeason />
     </I18nContext.Provider>
   );
 }
