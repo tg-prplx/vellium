@@ -63,7 +63,7 @@
     "@vitejs/plugin-react": "^6.0.1",
     "concurrently": "^9.2.5",
     "electron": "^45.1.0",
-    "electron-builder": "27.0.0-alpha.16",
+    "electron-builder": "27.0.0-alpha.17",
     "esbuild": "^0.28.1",
     "postcss": "^8.5.14",
     "tailwindcss": "^4.3.3",
@@ -82,9 +82,7 @@
     "path-to-regexp": "0.1.13",
     "esbuild": "$esbuild",
     "cross-spawn": "7.1.2",
-    "node-gyp": {
-      "tar": "7.5.22"
-    },
+    "node-gyp": "13.2.0",
     "rollup": "4.59.0",
     "anymatch": {
       "picomatch": "2.3.2"
