@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ClipboardEvent as ReactClipboardEvent, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
 import { useNovelFromChat, useOpenChatRequest } from "./hooks/useNovelBridge";
 import { AvatarBadge } from "../../components/AvatarBadge";
 import { ModalShell } from "../../components/ModalShell";
@@ -40,18 +40,14 @@ import type {
 import {
   DEFAULT_AUTHOR_NOTE,
   DEFAULT_CHAT_SECURITY_SETTINGS,
-  DEFAULT_PROMPT_STACK,
   DEFAULT_SCENE_FIELD_VISIBILITY,
   DEFAULT_SCENE_STATE,
   MESSAGE_DELETE_ANIMATION_MS,
-  REASONING_CALL_NAME,
   type ChatMode
 } from "./constants";
 import {
-  guessMimeType,
   imageSourceFromAttachment,
   normalizeReasoningDisplayText,
-  normalizePromptStack,
   parseInlineReasoning,
   parseToolCallContent,
   parseToolResultDisplay,
@@ -110,14 +106,9 @@ import { usePureChatSystemPrompt } from "./hooks/usePureChatSystemPrompt";
 import { useTtsPlayback } from "./hooks/useTtsPlayback";
 import { useComposerFileDrop } from "./hooks/useComposerFileDrop";
 import { useLiveChatContextSync } from "./hooks/useLiveChatContextSync";
-
-interface StreamingToolCall {
-  callId: string;
-  name: string;
-  args: string;
-  status: "running" | "done";
-  result?: string;
-}
+import { useChatStreaming } from "./hooks/useChatStreaming";
+import { usePromptStack } from "./hooks/usePromptStack";
+import { useComposerAttachments } from "./hooks/useComposerAttachments";
 
 /** Second line in character pickers: tags, else the description; nothing rather than filler. */
 function characterMeta(character: { tags?: string[]; description?: string; personality?: string }) {
@@ -139,24 +130,23 @@ export function ChatScreen() {
   const [sceneFieldVisibility, setSceneFieldVisibility] = useState({ ...DEFAULT_SCENE_FIELD_VISIBILITY });
   const [securitySettings, setSecuritySettings] = useState<SecuritySettings>({ ...DEFAULT_CHAT_SECURITY_SETTINGS });
   const [customInspectorFields, setCustomInspectorFields] = useState<CustomInspectorField[]>([]);
-  const [promptStack, setPromptStack] = useState<PromptBlock[]>([...DEFAULT_PROMPT_STACK]);
+  const { orderedBlocks, setPromptStack, savePromptStack, flushPromptStack } = usePromptStack();
   const [contextManagerOpen, setContextManagerOpen] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editingValue, setEditingValue] = useState("");
-  const [streamText, setStreamText] = useState("");
-  const [streaming, setStreaming] = useState(false);
-  const [streamingChatId, setStreamingChatId] = useState<string | null>(null);
-  const [streamingCharacterName, setStreamingCharacterName] = useState<string | null>(null);
-  const [streamingToolCalls, setStreamingToolCalls] = useState<StreamingToolCall[]>([]);
-  const [streamingReasoningCalls, setStreamingReasoningCalls] = useState<StreamingToolCall[]>([]);
-  const [streamingToolsExpanded, setStreamingToolsExpanded] = useState(false);
-  const [streamingReasoningExpanded, setStreamingReasoningExpanded] = useState(false);
   const [errorText, setErrorText] = useState<string>("");
   const [ttsRealtime, setTtsRealtime] = useState(false);
   const { ttsLoadingId, ttsPlayingId, handleTts } = useTtsPlayback(ttsRealtime, setErrorText);
   const { rpReasoningEnabled, setRpReasoningEnabled, savingRpReasoning, toggleRpReasoning } = useRpReasoningToggle(setErrorText);
   const { branches, setBranches, activeBranchId, setActiveBranchId, forkBranch: handleFork, renameBranch, removeBranch } = useBranchManagement({ activeChat, setMessages, setErrorText });
   const { generationFailure, clearGenerationFailure, reportGenerationFailure } = useChatGenerationFailure(activeChat?.id || null, activeBranchId, setMessages);
+  const {
+    streamText, streaming, streamingChatId, streamingCharacterName,
+    streamingToolCalls, streamingReasoningCalls,
+    streamingToolsExpanded, setStreamingToolsExpanded,
+    streamingReasoningExpanded, setStreamingReasoningExpanded,
+    startStreamingUi, stopStreamingUi, handleStreamingToolEvent, appendStreamDelta
+  } = useChatStreaming(activeBranchId, clearGenerationFailure);
   const { exportingChat, exportChat: exportChatJson } = useChatJsonExport(setErrorText);
   const novelBridge = useNovelFromChat(setErrorText);
   useOpenChatRequest((list, chat) => { setChats(list); activeChatIdRef.current = chat.id; setActiveChat(chat); });
@@ -205,9 +195,10 @@ export function ChatScreen() {
   });
   const [samplerPresets, setSamplerPresets] = useState<SamplerPreset[]>([]);
 
-  const [attachments, setAttachments] = useState<FileAttachment[]>([]);
-  const [uploading, setUploading] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
+  const {
+    attachments, setAttachments, uploading, fileInputRef,
+    uploadComposerFiles, handleFileUpload, handleComposerPaste, removeAttachment
+  } = useComposerAttachments(setErrorText);
   const [compressing, setCompressing] = useState(false);
   const [attachmentViewer, setAttachmentViewer] = useState<AttachmentViewerState | null>(null);
 
@@ -238,7 +229,6 @@ export function ChatScreen() {
   // Per-chat sampler — auto-save debounce
   const [samplerSaved, setSamplerSaved] = useState(false);
   const samplerSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const promptStackSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const samplerInitializedRef = useRef(false);
   const authorNoteSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const sceneStateSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -277,18 +267,10 @@ export function ChatScreen() {
   const sidebarSearchInputRef = useRef<HTMLInputElement>(null);
   const modelSelectorRef = useRef<HTMLDivElement>(null);
   const modelSelectorTriggerRef = useRef<HTMLButtonElement>(null);
-  const promptStackRef = useRef<PromptBlock[]>([...DEFAULT_PROMPT_STACK]);
   const backgroundChatTaskIdRef = useRef<string | null>(null);
   const shouldStickToBottomRef = useRef(true);
   const activeChatIdRef = useRef<string | null>(null);
 
-  const orderedBlocks = useMemo(
-    () => normalizePromptStack(promptStack),
-    [promptStack]
-  );
-  useEffect(() => {
-    promptStackRef.current = promptStack;
-  }, [promptStack]);
   const chatMode = resolveChatMode(sceneState);
   const activeModelDisplayLabel = modelDisplayName(activeModelLabel);
   const needsModel = modelStatusLoaded && !activeModelLabel;
@@ -589,14 +571,6 @@ export function ChatScreen() {
     return () => window.removeEventListener("active-model-change", handler);
   }, []);
 
-  useEffect(() => {
-    return () => {
-      if (promptStackSaveTimerRef.current) {
-        clearTimeout(promptStackSaveTimerRef.current);
-      }
-    };
-  }, []);
-
   useProviderModelLoader({
     chatProviderId,
     setModels,
@@ -673,29 +647,6 @@ export function ChatScreen() {
     setMessages(await api.chatTimeline(activeChat.id, activeBranchId || undefined));
   }, [activeChat, activeBranchId]);
 
-  function startStreamingUi(characterName: string | null, chatId: string, branchId = activeBranchId) {
-    clearGenerationFailure(chatId, branchId);
-    setStreamText("");
-    setStreaming(true);
-    setStreamingChatId(chatId);
-    setStreamingCharacterName(characterName);
-    setStreamingToolCalls([]);
-    setStreamingReasoningCalls([]);
-    setStreamingToolsExpanded(false);
-    setStreamingReasoningExpanded(false);
-  }
-
-  function stopStreamingUi() {
-    setStreaming(false);
-    setStreamingChatId(null);
-    setStreamText("");
-    setStreamingCharacterName(null);
-    setStreamingToolCalls([]);
-    setStreamingReasoningCalls([]);
-    setStreamingToolsExpanded(false);
-    setStreamingReasoningExpanded(false);
-  }
-
   function resolveActiveChatTaskId() {
     return backgroundChatTaskIdRef.current || activeBackgroundChatTask?.id || null;
   }
@@ -735,82 +686,6 @@ export function ChatScreen() {
       backgroundChatTaskIdRef.current = null;
     }
   }
-
-  function handleStreamingToolEvent(event: {
-    phase: "start" | "delta" | "done";
-    callId: string;
-    name: string;
-    args?: string;
-    result?: string;
-  }) {
-    if (event.name === REASONING_CALL_NAME) {
-      if (event.phase !== "done") setStreamingReasoningExpanded(true);
-    } else if (event.phase !== "done") {
-      setStreamingToolsExpanded(true);
-    }
-    const targetSetter = event.name === REASONING_CALL_NAME ? setStreamingReasoningCalls : setStreamingToolCalls;
-    targetSetter((prev) => {
-      const callId = String(event.callId || "").trim() || `${event.name || "tool"}-${Date.now()}`;
-      const idx = prev.findIndex((item) => item.callId === callId);
-      if (idx === -1) {
-        const next: StreamingToolCall = {
-          callId,
-          name: event.name || "tool",
-          args: event.args || "{}",
-          status: event.phase === "done" ? "done" : "running",
-          result: event.result || ""
-        };
-        return [...prev, next];
-      }
-      const updated = [...prev];
-      const prevResult = updated[idx].result || "";
-      const deltaResult = event.result || "";
-      const mergedResult = event.phase === "delta"
-        ? `${prevResult}${deltaResult}`
-        : (event.result ?? prevResult);
-      updated[idx] = {
-        ...updated[idx],
-        name: event.name || updated[idx].name,
-        args: event.args ?? updated[idx].args,
-        status: event.phase === "done" ? "done" : "running",
-        result: mergedResult
-      };
-      return updated;
-    });
-  }
-
-  const appendStreamDelta = useCallback((delta: string) => {
-    if (!delta) return;
-    setStreamText((prev) => prev + delta);
-  }, []);
-
-  const savePromptStack = useCallback(
-    (newBlocks: PromptBlock[]) => {
-      const normalized = normalizePromptStack(newBlocks);
-      promptStackRef.current = normalized;
-      setPromptStack(normalized);
-      if (promptStackSaveTimerRef.current) clearTimeout(promptStackSaveTimerRef.current);
-      promptStackSaveTimerRef.current = setTimeout(() => {
-        api.settingsUpdate({ promptStack: normalized }).then((updated) => {
-          const persisted = normalizePromptStack(updated.promptStack);
-          promptStackRef.current = persisted;
-          setPromptStack(persisted);
-        }).catch(() => {});
-      }, 350);
-    },
-    []
-  );
-
-  const flushPromptStack = useCallback(async () => {
-    if (!promptStackSaveTimerRef.current) return;
-    clearTimeout(promptStackSaveTimerRef.current);
-    promptStackSaveTimerRef.current = null;
-    const normalized = normalizePromptStack(promptStackRef.current);
-    const updated = await api.settingsUpdate({ promptStack: normalized });
-    const persisted = normalizePromptStack(updated.promptStack);
-    promptStackRef.current = persisted;
-    setPromptStack(persisted);
-  }, []);
 
   async function handleCreateChat(characterId?: string, multiCharIds?: string[]) {
     const ids = multiCharIds || (characterId ? [characterId] : []);
@@ -1021,75 +896,6 @@ export function ChatScreen() {
     setErrorText(""); return exportChatJson(activeChat.id, activeChat.title, activeBranchId || undefined);
   }
 
-  function buildClipboardFilename(file: File, index: number): string {
-    const original = String(file.name || "").trim();
-    if (original) return original;
-    const type = String(file.type || "").toLowerCase();
-    const ext = type.startsWith("image/")
-      ? type.slice("image/".length).replace(/[^a-z0-9]+/gi, "") || "png"
-      : "bin";
-    return `pasted-image-${Date.now()}-${index + 1}.${ext}`;
-  }
-
-  async function readFileAsBase64(file: File): Promise<string> {
-    return new Promise<string>((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onload = () => {
-        const result = reader.result as string;
-        resolve(result.split(",")[1] || result);
-      };
-      reader.onerror = reject;
-      reader.readAsDataURL(file);
-    });
-  }
-
-  async function uploadComposerFiles(files: File[]) {
-    if (!files.length) return;
-    setUploading(true);
-    try {
-      for (const [index, file] of files.entries()) {
-        const uploadFile = file.name
-          ? file
-          : new File([file], buildClipboardFilename(file, index), { type: file.type || "image/png" });
-        const base64 = await readFileAsBase64(uploadFile);
-        const attachment = await api.uploadFile(base64, uploadFile.name);
-        const mimeType = attachment.mimeType || file.type || guessMimeType(file.name);
-        const normalizedAttachment: FileAttachment = {
-          ...attachment,
-          mimeType
-        };
-        if (attachment.type === "image") {
-          normalizedAttachment.dataUrl = `data:${mimeType};base64,${base64}`;
-        }
-        setAttachments((prev) => [...prev, normalizedAttachment]);
-      }
-    } catch (error) {
-      setErrorText(String(error));
-    } finally {
-      setUploading(false);
-      if (fileInputRef.current) fileInputRef.current.value = "";
-    }
-  }
-
-  async function handleFileUpload(e: React.ChangeEvent<HTMLInputElement>) {
-    const files = Array.from(e.target.files || []);
-    if (!files.length) return;
-    await uploadComposerFiles(files);
-  }
-
-  function handleComposerPaste(e: ReactClipboardEvent<HTMLTextAreaElement>) {
-    const items = Array.from(e.clipboardData?.items || []);
-    const imageFiles = items
-      .filter((item) => item.kind === "file" && String(item.type || "").startsWith("image/"))
-      .map((item) => item.getAsFile())
-      .filter((item): item is File => Boolean(item));
-
-    if (imageFiles.length === 0) return;
-    e.preventDefault();
-    setErrorText("");
-    void uploadComposerFiles(imageFiles);
-  }
-
   function renderToolResultPreview(result: string, summary?: string, media?: ToolResultMediaItem[]) {
     return (
       <ToolResultPreview
@@ -1101,8 +907,6 @@ export function ChatScreen() {
       />
     );
   }
-
-  function removeAttachment(id: string) { setAttachments((prev) => prev.filter((a) => a.id !== id)); }
 
   function resolveAttachmentHref(att: FileAttachment): string | null {
     return imageSourceFromAttachment(att) || resolveApiAssetUrl(att.url);

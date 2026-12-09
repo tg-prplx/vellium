@@ -1,14 +1,9 @@
 import { Router } from "express";
-import { db, isLocalhostUrl, newId, now, roughTokenCount, nextSortOrder } from "../db.js";
-import type { Response } from "express";
+import { db, newId, now } from "../db.js";
 import {
-  autoIngestTextAttachmentsForChat,
-  buildPromptContentWithAttachments,
   normalizeCharacterIdList,
   normalizeLorebookIdList,
-  resolveLorebookIds,
-  sanitizeAttachments,
-  selectFirstResponderByMention
+  resolveLorebookIds
 } from "../modules/chat/attachments.js";
 import {
   getSettings,
@@ -16,15 +11,15 @@ import {
   parseCardData,
   pickInitialGreeting,
   pickStringList,
-  resolveBranch,
-  type MessageRow,
-  type ProviderRow,
-  type UserPersonaPayload
+  resolveBranch
 } from "../modules/chat/routeHelpers.js";
+import { desktopPetReply } from "../modules/chat/desktopPetHandlers.js";
 import {
-  activeAbortControllers,
-  streamLlmResponse
-} from "../modules/chat/chatOrchestrator.js";
+  abortChatGeneration,
+  nextCharacterTurn,
+  regenerateChatReply,
+  sendChatMessage
+} from "../modules/chat/generationHandlers.js";
 import {
   compressChat,
   translateMessage,
@@ -33,7 +28,6 @@ import {
   ttsTextRealtime,
   ttsText
 } from "../modules/chat/contentHandlers.js";
-import { completeProviderOnce, countProviderTokensDetailed } from "../modules/chat/providerExecution.js";
 import {
   deleteBranch,
   deleteChatCascade,
@@ -42,7 +36,7 @@ import {
   listBranches,
   renameBranch
 } from "../modules/chat/repository.js";
-import { selectReplyVariant, stashReplyVariant } from "../modules/chat/replyVariants.js";
+import { selectReplyVariant } from "../modules/chat/replyVariants.js";
 import {
   getChatPreset,
   getChatSampler,
@@ -55,7 +49,6 @@ import { readCharacterSceneDefaults } from "../modules/chat/characterSceneDefaul
 
 import { getChatContextBudget, previewChatContext, updateChatContext } from "../modules/chat/contextHandlers.js";
 import { suggestReplies } from "../modules/chat/replySuggestions.js";
-import { getProviderRow } from "../services/providerStore.js";
 import { initSessionForNewChat } from "../modules/characterEngine/config.js";
 import { scheduleAnalysis } from "../modules/characterEngine/pipeline.js";
 
@@ -68,17 +61,7 @@ router.patch("/:id/context", updateChatContext);
 // --- Routes ---
 
 // Abort/interrupt stream
-router.post("/:id/abort", (req, res) => {
-  const chatId = req.params.id;
-  const controller = activeAbortControllers.get(chatId);
-  if (controller) {
-    controller.abort();
-    activeAbortControllers.delete(chatId);
-    res.json({ ok: true, interrupted: true });
-  } else {
-    res.json({ ok: true, interrupted: false });
-  }
-});
+router.post("/:id/abort", abortChatGeneration);
 
 router.post("/", (req, res) => {
   const { title, characterId, characterIds } = req.body;
@@ -138,97 +121,7 @@ router.get("/", (_req, res) => {
   }));
 });
 
-router.post("/desktop-pet/reply", async (req, res) => {
-  const content = String(req.body?.content || "").trim().slice(0, 1000);
-  if (!content) {
-    res.status(400).json({ error: "content is required" });
-    return;
-  }
-
-  const settings = getSettings();
-  const providerId = String(settings.activeProviderId || "").trim();
-  const modelId = String(settings.activeModel || "").trim();
-  if (!providerId || !modelId) {
-    res.json({ reply: "[No provider configured] Configure a provider in Settings." });
-    return;
-  }
-
-  const provider = getProviderRow<ProviderRow>(providerId);
-  if (!provider) {
-    res.json({ reply: "[Provider not found] Configure a provider in Settings." });
-    return;
-  }
-  if (settings.fullLocalMode && !isLocalhostUrl(provider.base_url)) {
-    res.status(400).json({ error: "Provider blocked by Full Local Mode" });
-    return;
-  }
-
-  const pet = req.body?.pet && typeof req.body.pet === "object" && !Array.isArray(req.body.pet)
-    ? req.body.pet as Record<string, unknown>
-    : {};
-  const name = String(pet.name || "Desktop Pet").trim().slice(0, 80);
-  const history: Array<{ role: "assistant" | "user"; content: string }> = Array.isArray(req.body?.history)
-    ? req.body.history.flatMap((item: unknown): Array<{ role: "assistant" | "user"; content: string }> => {
-      if (!item || typeof item !== "object" || Array.isArray(item)) return [];
-      const record = item as Record<string, unknown>;
-      const role = record.role === "assistant" ? "assistant" as const : record.role === "user" ? "user" as const : null;
-      const historyContent = String(record.content || "").replace(/\s+/g, " ").trim().slice(0, 1200);
-      return role && historyContent ? [{ role, content: historyContent }] : [];
-    }).slice(-12)
-    : [];
-  const recentConversation = history
-    .map((item) => `${item.role === "assistant" ? name : "User"}: ${item.content}`)
-    .join("\n");
-  const rawScreenContexts = Array.isArray(req.body?.screenContexts)
-    ? req.body.screenContexts
-    : req.body?.screenContext
-      ? [req.body.screenContext]
-      : [];
-  const screenContexts: Array<{ dataUrl: string }> = rawScreenContexts.flatMap((item: unknown): Array<{ dataUrl: string }> => {
-    const row = item && typeof item === "object" && !Array.isArray(item) ? item as Record<string, unknown> : {};
-    const dataUrl = String(row.dataUrl || "").slice(0, 8 * 1024 * 1024);
-    return dataUrl.startsWith("data:image/") ? [{ dataUrl }] : [];
-  }).slice(0, 2);
-  const systemPrompt = [
-    String(settings.defaultSystemPrompt || "").trim(),
-    String(pet.systemPrompt || "").trim().slice(0, 4000),
-    `[Pet Character]\nName: ${name}\nDescription: ${String(pet.description || "").trim().slice(0, 2000)}\nPersonality: ${String(pet.personality || "").trim().slice(0, 4000)}\nScenario: ${String(pet.scenario || "").trim().slice(0, 4000)}`,
-    String(req.body?.runtimeSystemPrompt || "").trim().slice(0, 4000)
-  ].filter(Boolean).join("\n\n");
-
-  const controller = new AbortController();
-  const abortDisconnectedRequest = () => {
-    if (!res.writableEnded) controller.abort(new Error("Client disconnected"));
-  };
-  req.once("aborted", abortDisconnectedRequest);
-  res.once("close", abortDisconnectedRequest);
-  try {
-    const reply = await completeProviderOnce({
-      provider,
-      modelId,
-      systemPrompt,
-      userPrompt: [
-        recentConversation ? `[Recent Pet Conversation]\n${recentConversation}` : "",
-        screenContexts.length ? `[Screen Context]\nUp to two recent screenshots from this pet chat are attached. The desktop pet itself was hidden before capture, so do not claim to see the pet in the image unless it is actually visible.` : "",
-        `[Current User Message]\n${content}`
-      ].filter(Boolean).join("\n\n"),
-      imageDataUrls: screenContexts.map((item) => item.dataUrl),
-      samplerConfig: {
-        ...((settings.samplerConfig as Record<string, unknown> | undefined) || {}),
-        maxTokens: 420
-      },
-      apiParamPolicy: settings.apiParamPolicy,
-      signal: controller.signal
-    });
-    res.json({ reply: reply.trim() || "..." });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : "Desktop pet LLM request failed";
-    res.status(500).json({ error: message });
-  } finally {
-    req.off("aborted", abortDisconnectedRequest);
-    res.off("close", abortDisconnectedRequest);
-  }
-});
+router.post("/desktop-pet/reply", desktopPetReply);
 
 // Rename chat
 router.patch("/:id", (req, res) => {
@@ -346,95 +239,7 @@ router.get("/:id/timeline", (req, res) => {
   res.json(getTimeline(req.params.id, branchId));
 });
 
-router.post("/:id/send", async (req, res: Response) => {
-  const chatId = req.params.id;
-  const { content, branchId: reqBranchId, userName, userPersona, attachments: rawAttachments, runtimeSystemPrompt, liveAvatar } = req.body;
-  const branchId = resolveBranch(chatId, reqBranchId);
-  const persona: UserPersonaPayload = {
-    name: String(userPersona?.name || userName || "User"),
-    description: String(userPersona?.description || ""),
-    personality: String(userPersona?.personality || ""),
-    scenario: String(userPersona?.scenario || "")
-  };
-  const attachments = sanitizeAttachments(rawAttachments);
-
-  // In multi-char mode, store who sent the message (user persona name)
-  const chat = db.prepare("SELECT character_ids FROM chats WHERE id = ?").get(chatId) as { character_ids: string | null } | undefined;
-  let charIds: string[] = [];
-  try { charIds = JSON.parse(chat?.character_ids || "[]"); } catch { /* empty */ }
-  const isMultiChar = charIds.length > 1;
-  const senderName = (persona.name || "").trim() || "User";
-  const settings = getSettings();
-  const activeProviderId = String(settings.activeProviderId || "").trim();
-  const activeProvider = activeProviderId
-    ? getProviderRow<ProviderRow>(activeProviderId)
-    : undefined;
-  const userTokenCount = await countProviderTokensDetailed(
-    activeProvider,
-    buildPromptContentWithAttachments(String(content || ""), attachments)
-  );
-
-  // Insert user message — with character_name set to user persona name in multi-char mode
-  const userId = newId();
-  const userTs = now();
-  db.prepare(
-    "INSERT INTO messages (id, chat_id, branch_id, role, content, attachments, token_count, parent_id, deleted, created_at, character_name, sort_order) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0, ?, ?, ?)"
-  ).run(
-    userId,
-    chatId,
-    branchId,
-    "user",
-    String(content || ""),
-    JSON.stringify(attachments),
-    userTokenCount.tokens,
-    null,
-    userTs,
-    isMultiChar ? senderName : "",
-    nextSortOrder(chatId, branchId)
-  );
-
-  db.prepare("UPDATE messages SET token_count_source = ? WHERE id = ?").run(userTokenCount.source, userId);
-
-  void autoIngestTextAttachmentsForChat({
-    chatId,
-    messageId: userId,
-    attachments,
-    settings: settings as Record<string, unknown>
-  });
-
-  // In multi-char mode, pick first responder by mentioned character name (fallback: first in chat order)
-  if (isMultiChar && charIds.length > 0) {
-    const placeholders = charIds.map(() => "?").join(",");
-    const rows = db.prepare(`SELECT id, name FROM characters WHERE id IN (${placeholders})`).all(...charIds) as { id: string; name: string }[];
-    const nameById = new Map(rows.map((row) => [row.id, row.name]));
-    const orderedNames = charIds
-      .map((id) => nameById.get(id))
-      .filter((name): name is string => Boolean(name));
-    const firstResponder = selectFirstResponderByMention(String(content || ""), orderedNames) ?? orderedNames[0];
-    await streamLlmResponse({
-      chatId,
-      branchId,
-      res,
-      parentMsgId: userId,
-      overrideCharacterName: firstResponder,
-      isAutoConvo: false,
-      userPersona: persona,
-      runtimeSystemPrompt: typeof runtimeSystemPrompt === "string" ? runtimeSystemPrompt : undefined,
-      liveAvatar
-    });
-  } else {
-    await streamLlmResponse({
-      chatId,
-      branchId,
-      res,
-      parentMsgId: userId,
-      isAutoConvo: false,
-      userPersona: persona,
-      runtimeSystemPrompt: typeof runtimeSystemPrompt === "string" ? runtimeSystemPrompt : undefined,
-      liveAvatar
-    });
-  }
-});
+router.post("/:id/send", sendChatMessage);
 
 router.post("/:id/fork", (req, res) => {
   const chatId = req.params.id;
@@ -452,45 +257,7 @@ router.post("/:id/fork", (req, res) => {
   res.json(branch);
 });
 
-router.post("/:id/regenerate", async (req, res: Response) => {
-  const chatId = req.params.id;
-  const { branchId: reqBranchId, liveAvatar } = req.body ?? {};
-  const branchId = resolveBranch(chatId, reqBranchId);
-
-  // Regenerate must operate on the timeline tail only:
-  // - tail assistant -> replace that assistant turn
-  // - tail user -> keep history and generate a new assistant reply for that user
-  const tail = db.prepare(
-    "SELECT * FROM messages WHERE chat_id = ? AND branch_id = ? AND role IN ('user', 'assistant') AND deleted = 0 ORDER BY sort_order DESC, created_at DESC, id DESC LIMIT 1"
-  ).get(chatId, branchId) as MessageRow | undefined;
-
-  let parentMsgId: string | null = null;
-  let overrideCharacterName: string | undefined;
-
-  if (tail?.role === "assistant") {
-    overrideCharacterName = tail.character_name || undefined;
-    parentMsgId = tail.parent_id ?? null;
-    if (!parentMsgId) {
-      const previousUser = db.prepare(
-        "SELECT id FROM messages WHERE chat_id = ? AND branch_id = ? AND role = 'user' AND deleted = 0 AND sort_order < ? ORDER BY sort_order DESC, created_at DESC, id DESC LIMIT 1"
-      ).get(chatId, branchId, tail.sort_order) as { id: string } | undefined;
-      parentMsgId = previousUser?.id ?? null;
-    }
-    // Keep the replaced reply so the user can switch back to it.
-    stashReplyVariant(chatId, branchId, tail.id, parentMsgId);
-  } else if (tail?.role === "user") {
-    parentMsgId = tail.id;
-  }
-
-  await streamLlmResponse({
-    chatId,
-    branchId,
-    res,
-    parentMsgId,
-    overrideCharacterName,
-    liveAvatar
-  });
-});
+router.post("/:id/regenerate", regenerateChatReply);
 
 // Switch the tail reply to the previous or next regenerated variant.
 router.post("/:id/variants", (req, res) => {
@@ -516,29 +283,7 @@ router.post("/:id/variants", (req, res) => {
 });
 
 // Multi-character: generate next turn for a specific character
-router.post("/:id/next-turn", async (req, res: Response) => {
-  const chatId = req.params.id;
-  const { characterName, branchId: reqBranchId, isAutoConvo, userName, userPersona, runtimeSystemPrompt, liveAvatar } = req.body;
-  const branchId = resolveBranch(chatId, reqBranchId);
-  const persona: UserPersonaPayload = {
-    name: String(userPersona?.name || userName || "User"),
-    description: String(userPersona?.description || ""),
-    personality: String(userPersona?.personality || ""),
-    scenario: String(userPersona?.scenario || "")
-  };
-
-  await streamLlmResponse({
-    chatId,
-    branchId,
-    res,
-    parentMsgId: null,
-    overrideCharacterName: characterName,
-    isAutoConvo,
-    userPersona: persona,
-    runtimeSystemPrompt: typeof runtimeSystemPrompt === "string" ? runtimeSystemPrompt : undefined,
-    liveAvatar
-  });
-});
+router.post("/:id/next-turn", nextCharacterTurn);
 
 router.post("/:id/compress", compressChat);
 

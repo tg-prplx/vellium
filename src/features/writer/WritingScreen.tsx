@@ -40,9 +40,10 @@ import type {
   WriterSummaryLens,
   WriterSummaryLensScope
 } from "../../shared/types/contracts";
-import type { BackgroundTask, CharacterEditDraft, CharacterEditStatus, LensPresetId, WritingWorkspaceMode } from "./types";
+import type { BackgroundTask, CharacterEditDraft, CharacterEditStatus, WritingWorkspaceMode } from "./types";
 import { EMPTY_CHARACTER_EDIT_DRAFT_TYPED } from "./types";
-import { clamp01 } from "./utils";
+import { clamp01, groupScenesByChapter } from "./utils";
+import { SUMMARY_LENS_PRESETS, useSummaryLenses } from "./hooks/useSummaryLenses";
 import {
   failBackgroundTask,
   finishBackgroundTask,
@@ -55,6 +56,8 @@ interface WritingScreenProps {
   lockWorkspaceMode?: boolean;
 }
 
+const EMPTY_SCENES: Scene[] = [];
+
 export function WritingScreen({ initialWorkspaceMode = "books", lockWorkspaceMode = false }: WritingScreenProps = {}) {
   const { t } = useI18n();
   const [projects, setProjects] = useState<BookProject[]>([]);
@@ -63,6 +66,7 @@ export function WritingScreen({ initialWorkspaceMode = "books", lockWorkspaceMod
   const [characters, setCharacters] = useState<CharacterDetail[]>([]);
   const [chapters, setChapters] = useState<Chapter[]>([]);
   const [scenes, setScenes] = useState<Scene[]>([]);
+  const scenesByChapterId = useMemo(() => groupScenesByChapter(scenes), [scenes]);
   const [issues, setIssues] = useState<ConsistencyIssue[]>([]);
   const [chapterPrompt, setChapterPrompt] = useState("");
   const [selectedChapterId, setSelectedChapterId] = useState<string | null>(null);
@@ -99,13 +103,13 @@ export function WritingScreen({ initialWorkspaceMode = "books", lockWorkspaceMod
   const [activatingModel, setActivatingModel] = useState(false);
   const [activeModelLabel, setActiveModelLabel] = useState("");
   const [loadingModels, setLoadingModels] = useState(false);
-  const [summaryLenses, setSummaryLenses] = useState<WriterSummaryLens[]>([]);
-  const [lensNameDraft, setLensNameDraft] = useState("");
-  const [lensPromptDraft, setLensPromptDraft] = useState("");
-  const [lensScopeDraft, setLensScopeDraft] = useState<WriterSummaryLensScope>("project");
-  const [lensTargetDraft, setLensTargetDraft] = useState("");
-  const [lensBusyId, setLensBusyId] = useState<string | null>(null);
-  const [lensOutputExpanded, setLensOutputExpanded] = useState<Record<string, boolean>>({});
+  const {
+    summaryLenses, replaceSummaryLenses, resetLensDraft,
+    lensNameDraft, setLensNameDraft, lensPromptDraft, setLensPromptDraft,
+    lensScopeDraft, setLensScopeDraft, lensTargetDraft, setLensTargetDraft,
+    lensBusyId, lensOutputExpanded, setLensOutputExpanded,
+    applyLensPreset, createSummaryLens, runSummaryLens, removeSummaryLens
+  } = useSummaryLenses({ projectId: activeProject?.id ?? null, selectedChapterId, selectedSceneId, t, log });
   const [docxParseMode, setDocxParseMode] = useState<WriterDocxParseMode>("auto");
   const [docxImportAsBook, setDocxImportAsBook] = useState(false);
   const [docxBookNameDraft, setDocxBookNameDraft] = useState("");
@@ -245,12 +249,8 @@ export function WritingScreen({ initialWorkspaceMode = "books", lockWorkspaceMod
     setSelectedChapterId(null);
     setSelectedSceneId(null);
     setChapterSettings({ ...DEFAULT_CHAPTER_SETTINGS });
-    setSummaryLenses([]);
-    setLensOutputExpanded({});
-    setLensNameDraft("");
-    setLensPromptDraft("");
-    setLensScopeDraft("project");
-    setLensTargetDraft("");
+    replaceSummaryLenses([]);
+    resetLensDraft();
     setWriterRagEnabled(false);
     setWriterRagCollectionIds([]);
   }
@@ -301,8 +301,7 @@ export function WritingScreen({ initialWorkspaceMode = "books", lockWorkspaceMod
         setSelectedChapterId(null);
         setSelectedSceneId(null);
         setChapterSettings({ ...DEFAULT_CHAPTER_SETTINGS });
-        setSummaryLenses([]);
-        setLensOutputExpanded({});
+        replaceSummaryLenses([]);
         setWriterRagEnabled(false);
         setWriterRagCollectionIds([]);
       }
@@ -441,8 +440,7 @@ export function WritingScreen({ initialWorkspaceMode = "books", lockWorkspaceMod
     setSelectedChapterId(loaded.chapters[0]?.id ?? null);
     setSelectedSceneId(loaded.scenes[0]?.id ?? null);
     setChapterSettings(loaded.chapters[0]?.settings ?? { ...DEFAULT_CHAPTER_SETTINGS });
-    setSummaryLenses(lenses);
-    setLensOutputExpanded(Object.fromEntries(lenses.map((lens) => [lens.id, false])));
+    replaceSummaryLenses(lenses);
     setWriterRagEnabled(ragBinding.enabled === true);
     setWriterRagCollectionIds(Array.isArray(ragBinding.collectionIds) ? ragBinding.collectionIds : []);
   }
@@ -762,130 +760,12 @@ export function WritingScreen({ initialWorkspaceMode = "books", lockWorkspaceMod
     }
   }
 
-  function applyLensPreset(presetId: LensPresetId) {
-    switch (presetId) {
-      case "characterArc":
-        setLensNameDraft(t("writing.lensPresetCharacterArc"));
-        setLensPromptDraft(t("writing.lensPresetCharacterArcPrompt"));
-        setLensScopeDraft("project");
-        setLensTargetDraft("");
-        break;
-      case "objectTracker":
-        setLensNameDraft(t("writing.lensPresetObjectTracker"));
-        setLensPromptDraft(t("writing.lensPresetObjectTrackerPrompt"));
-        setLensScopeDraft("project");
-        setLensTargetDraft("");
-        break;
-      case "settingEvolution":
-        setLensNameDraft(t("writing.lensPresetSettingEvolution"));
-        setLensPromptDraft(t("writing.lensPresetSettingEvolutionPrompt"));
-        setLensScopeDraft("project");
-        setLensTargetDraft("");
-        break;
-      case "timelineProgression":
-        setLensNameDraft(t("writing.lensPresetTimeline"));
-        setLensPromptDraft(t("writing.lensPresetTimelinePrompt"));
-        setLensScopeDraft("project");
-        setLensTargetDraft("");
-        break;
-      case "themeDevelopment":
-        setLensNameDraft(t("writing.lensPresetTheme"));
-        setLensPromptDraft(t("writing.lensPresetThemePrompt"));
-        setLensScopeDraft("project");
-        setLensTargetDraft("");
-        break;
-      default:
-        break;
-    }
-  }
-
-  async function createSummaryLens() {
-    if (!activeProject) return;
-    const prompt = lensPromptDraft.trim();
-    if (!prompt) {
-      log(`${t("writing.logError")}: ${t("writing.lensPromptRequired")}`);
-      return;
-    }
-    const targetId = lensScopeDraft === "project"
-      ? null
-      : (lensTargetDraft || (lensScopeDraft === "chapter" ? selectedChapterId : selectedSceneId) || null);
-    try {
-      const created = await api.writerSummaryLensCreate(activeProject.id, {
-        name: lensNameDraft.trim() || t("writing.lensDefaultName"),
-        prompt,
-        scope: lensScopeDraft,
-        targetId
-      });
-      setSummaryLenses((prev) => [created, ...prev]);
-      setLensOutputExpanded((prev) => ({ ...prev, [created.id]: false }));
-      setLensNameDraft("");
-      setLensPromptDraft("");
-      log(`${t("writing.logLensCreated")}: ${created.name}`);
-    } catch (err) {
-      log(`${t("writing.logError")}: ${String(err)}`);
-    }
-  }
-
-  async function runSummaryLens(lensId: string, force = false) {
-    if (!activeProject || lensBusyId) return;
-    const lens = summaryLenses.find((item) => item.id === lensId);
-    if (!lens) return;
-    const taskId = startBgTask("summarize", `${t("writing.taskLensRun")}: ${lens.name}`);
-    setLensBusyId(lensId);
-    try {
-      const result = await api.writerSummaryLensRun(activeProject.id, lensId, force);
-      setSummaryLenses((prev) => prev.map((item) => (item.id === lensId ? result.lens : item)));
-      setLensOutputExpanded((prev) => ({ ...prev, [lensId]: true }));
-      log(`${t("writing.logLensReady")}: ${result.lens.name}${result.cached ? ` (${t("writing.summaryCached")})` : ""}`);
-      finishBgTask(taskId, "done", `${Math.round(result.sourceChars / 1000)}k`);
-    } catch (err) {
-      log(`${t("writing.logError")}: ${String(err)}`);
-      finishBgTask(taskId, "error", String(err));
-    } finally {
-      setLensBusyId(null);
-    }
-  }
-
-  async function removeSummaryLens(lensId: string) {
-    if (!activeProject) return;
-    if (!confirm(t("writing.confirmDeleteLens"))) return;
-    try {
-      await api.writerSummaryLensDelete(activeProject.id, lensId);
-      setSummaryLenses((prev) => prev.filter((item) => item.id !== lensId));
-      setLensOutputExpanded((prev) => {
-        const next = { ...prev };
-        delete next[lensId];
-        return next;
-      });
-      log(t("writing.logLensDeleted"));
-    } catch (err) {
-      log(`${t("writing.logError")}: ${String(err)}`);
-    }
-  }
-
   function loadLensToDraft(lens: WriterSummaryLens) {
     setLensNameDraft(lens.name);
     setLensPromptDraft(lens.prompt);
     setLensScopeDraft(lens.scope);
     setLensTargetDraft(lens.targetId || "");
     setRightSidebarTab("lenses");
-  }
-
-  function lensPresetLabel(presetId: LensPresetId): string {
-    switch (presetId) {
-      case "characterArc":
-        return t("writing.lensPresetCharacterArc");
-      case "objectTracker":
-        return t("writing.lensPresetObjectTracker");
-      case "settingEvolution":
-        return t("writing.lensPresetSettingEvolution");
-      case "timelineProgression":
-        return t("writing.lensPresetTimeline");
-      case "themeDevelopment":
-        return t("writing.lensPresetTheme");
-      default:
-        return presetId;
-    }
   }
 
   async function toggleProjectCharacter(characterId: string) {
@@ -1103,20 +983,6 @@ export function WritingScreen({ initialWorkspaceMode = "books", lockWorkspaceMod
   }, [activeProject?.id]);
 
   useEffect(() => {
-    if (lensScopeDraft === "project") {
-      if (lensTargetDraft) setLensTargetDraft("");
-      return;
-    }
-    if (lensScopeDraft === "chapter" && !lensTargetDraft && selectedChapterId) {
-      setLensTargetDraft(selectedChapterId);
-      return;
-    }
-    if (lensScopeDraft === "scene" && !lensTargetDraft && selectedSceneId) {
-      setLensTargetDraft(selectedSceneId);
-    }
-  }, [lensScopeDraft, lensTargetDraft, selectedChapterId, selectedSceneId]);
-
-  useEffect(() => {
     return () => {
       if (chapterSettingsTimerRef.current) clearTimeout(chapterSettingsTimerRef.current);
       if (projectNotesTimerRef.current) clearTimeout(projectNotesTimerRef.current);
@@ -1163,19 +1029,12 @@ export function WritingScreen({ initialWorkspaceMode = "books", lockWorkspaceMod
       return haystack.includes(q);
     });
   }, [projects, bookSearchQuery]);
-  const lensSceneOptions = useMemo(() => {
-    if (lensScopeDraft === "chapter" && lensTargetDraft) {
-      return scenes.filter((scene) => scene.chapterId === lensTargetDraft);
-    }
-    if (selectedChapterId) {
-      return scenes.filter((scene) => scene.chapterId === selectedChapterId);
-    }
-    return scenes;
-  }, [scenes, lensScopeDraft, lensTargetDraft, selectedChapterId]);
-  const selectedChapterScenes = useMemo(() => {
-    if (!selectedChapterId) return [];
-    return scenes.filter((scene) => scene.chapterId === selectedChapterId);
-  }, [scenes, selectedChapterId]);
+  const selectedChapterScenes = selectedChapterId
+    ? scenesByChapterId.get(selectedChapterId) || EMPTY_SCENES
+    : EMPTY_SCENES;
+  const lensSceneOptions = lensScopeDraft === "chapter" && lensTargetDraft
+    ? scenesByChapterId.get(lensTargetDraft) || EMPTY_SCENES
+    : selectedChapterId ? selectedChapterScenes : scenes;
   const simpleSceneDraftDirty = Boolean(
     selectedScene && simpleSceneDraftId === selectedScene.id && simpleSceneDraftContent !== selectedScene.content
   );
@@ -1209,7 +1068,7 @@ export function WritingScreen({ initialWorkspaceMode = "books", lockWorkspaceMod
 
   useEffect(() => {
     if (!writingSimpleModeActive || !selectedChapterId) return;
-    const chapterScenes = scenes.filter((scene) => scene.chapterId === selectedChapterId);
+    const chapterScenes = selectedChapterScenes;
     if (chapterScenes.length === 0) {
       if (selectedSceneId && !scenes.some((scene) => scene.id === selectedSceneId)) {
         setSelectedSceneId(null);
@@ -1219,7 +1078,7 @@ export function WritingScreen({ initialWorkspaceMode = "books", lockWorkspaceMod
     if (!selectedSceneId || !chapterScenes.some((scene) => scene.id === selectedSceneId)) {
       setSelectedSceneId(chapterScenes[0].id);
     }
-  }, [writingSimpleModeActive, selectedChapterId, selectedSceneId, scenes]);
+  }, [writingSimpleModeActive, selectedChapterId, selectedSceneId, scenes, selectedChapterScenes]);
 
   const runningTasks = bgTasks.filter((t) => t.status === "running");
 
@@ -1961,8 +1820,7 @@ export function WritingScreen({ initialWorkspaceMode = "books", lockWorkspaceMod
                           <Badge>{chapter.settings.pacing}</Badge>
                           <Badge>{chapter.settings.pov.replace("_", " ")}</Badge>
                         </div>
-                        {scenes
-                          .filter((scene) => scene.chapterId === chapter.id)
+                        {(scenesByChapterId.get(chapter.id) || EMPTY_SCENES)
                           .map((scene) => {
                             const isInlineEditing = editingSceneId === scene.id;
                             const isSavingInline = sceneEditBusyId === scene.id;
@@ -2239,7 +2097,7 @@ export function WritingScreen({ initialWorkspaceMode = "books", lockWorkspaceMod
                         onClick={() => applyLensPreset(presetId)}
                         className="rounded-md border border-border-subtle px-2 py-0.5 text-[10px] text-text-tertiary hover:bg-bg-hover"
                       >
-                        {lensPresetLabel(presetId)}
+                        {t(SUMMARY_LENS_PRESETS[presetId].name)}
                       </button>
                     ))}
                   </div>

@@ -2,11 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { isPluginDevAutoRefreshEnabled, PluginSlotMount, setPluginDevAutoRefreshEnabled, usePlugins } from "../plugins/PluginHost";
 import { api } from "../../shared/api";
 import { useI18n } from "../../shared/i18n";
-import { triggerBlobDownload } from "../../shared/download";
 import { pickLoadedModelId } from "../../shared/modelSelection";
 import { useDataCatalogRefresh } from "../../shared/useDataCatalogRefresh";
 import { buildManagedBackendCommand, defaultManagedBackendConfig, defaultManagedBackendLlamaCppOptions, normalizeManagedBackends, parseManagedBackendCommand, resolveManagedBackendBaseUrl } from "../../shared/managedBackends";
-import type { ApiParamPolicy, AppSettings, ManagedBackendConfig, ManagedBackendLogEntry, ManagedBackendRuntimeState, McpDiscoveredTool, McpServerConfig, McpServerTestResult, PluginDescriptor, PromptBlock, PromptTemplates, ProviderModel, ProviderProfile, SamplerConfig } from "../../shared/types/contracts";
+import type { ApiParamPolicy, AppSettings, ManagedBackendConfig, ManagedBackendLogEntry, ManagedBackendRuntimeState, McpDiscoveredTool, McpServerConfig, McpServerTestResult, PromptBlock, PromptTemplates, ProviderModel, ProviderProfile, SamplerConfig } from "../../shared/types/contracts";
 import { FieldLabel, InputField, SelectField, TextareaField, ToggleSwitch } from "./components/FormControls";
 import { ModalShell } from "../../components/ModalShell";
 import { IconButton } from "../../components/IconButton";
@@ -29,10 +28,11 @@ import { SamplerPresetSettings } from "./components/SamplerPresetSettings";
 import { LocalModelsSetup } from "../../components/LocalModelsSetup";
 import { LegacyScreen } from "../legacy/public";
 import { buildSettingsNavigation, DEFAULT_PROMPT_STACK, DEFAULT_SCENE_FIELD_VISIBILITY, PROMPT_STACK_COLORS, type SettingsCategory } from "./config";
-import { buildPluginPermissionDraft, buildPluginSettingsDraft, hasHighRiskPluginPermissions, normalizeApiParamPolicy, normalizePromptStack, pluginPermissionDescription, pluginPermissionTone, promptBlockLabel, scrollToSettingsSection, sanitizePluginSettingsFieldValue } from "./utils";
+import { hasHighRiskPluginPermissions, normalizeApiParamPolicy, normalizePromptStack, pluginPermissionDescription, pluginPermissionTone, promptBlockLabel, scrollToSettingsSection } from "./utils";
 import { useInitialSettingsNavigation } from "./hooks/useInitialSettingsNavigation";
+import { usePluginManagement } from "./hooks/usePluginManagement";
 import { useProviderDraft } from "./hooks/useProviderDraft";
-import { applyWallpaperThemePalette, clearWallpaperTheme, generateWallpaperThemePalette, isWallpaperThemeEnabled, readWallpaperThemePalette, setWallpaperThemeEnabled, storeWallpaperThemePalette } from "../../shared/wallpaperTheme";
+import { useWallpaperSettings } from "./hooks/useWallpaperSettings";
 function clampInteger(raw: string, fallback: number, min: number, max: number): number {
   const parsed = Number(raw);
   if (!Number.isFinite(parsed)) return fallback;
@@ -43,37 +43,6 @@ function clampDecimal(raw: string, fallback: number, min: number, max: number, p
   const parsed = Number(raw);
   if (!Number.isFinite(parsed)) return fallback;
   return Number(Math.max(min, Math.min(max, parsed)).toFixed(precision));
-}
-
-async function prepareSimpleModeWallpaper(file: File, t: (key: any) => string): Promise<string> {
-  if (!file.type.startsWith("image/")) {
-    throw new Error(t("settings.wallpaperInvalidFile"));
-  }
-  if (file.size > 12 * 1024 * 1024) {
-    throw new Error(t("settings.wallpaperTooLarge"));
-  }
-
-  const objectUrl = URL.createObjectURL(file);
-  try {
-    const image = new Image();
-    await new Promise<void>((resolve, reject) => {
-      image.onload = () => resolve();
-      image.onerror = () => reject(new Error(t("settings.wallpaperUnreadable")));
-      image.src = objectUrl;
-    });
-
-    const maxEdge = 2560;
-    const scale = Math.min(1, maxEdge / Math.max(image.naturalWidth, image.naturalHeight));
-    const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-    canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
-    const context = canvas.getContext("2d");
-    if (!context) throw new Error(t("settings.wallpaperProcessingUnavailable"));
-    context.drawImage(image, 0, 0, canvas.width, canvas.height);
-    return canvas.toDataURL("image/jpeg", 0.88);
-  } finally {
-    URL.revokeObjectURL(objectUrl);
-  }
 }
 
 export function SettingsScreen({
@@ -169,20 +138,6 @@ export function SettingsScreen({
   const [koboldBansInput, setKoboldBansInput] = useState("");
   const [draggedPromptBlockId, setDraggedPromptBlockId] = useState<string | null>(null);
   const [pluginDevAutoRefresh, setPluginDevAutoRefresh] = useState<boolean>(isPluginDevAutoRefreshEnabled());
-  const [pluginSettingsPlugin, setPluginSettingsPlugin] = useState<PluginDescriptor | null>(null);
-  const [pluginSettingsDraft, setPluginSettingsDraft] = useState<Record<string, string | number | boolean>>({});
-  const [pluginSettingsLoading, setPluginSettingsLoading] = useState(false);
-  const [pluginSettingsSaving, setPluginSettingsSaving] = useState(false);
-  const [pluginPermissionsPlugin, setPluginPermissionsPlugin] = useState<PluginDescriptor | null>(null);
-  const [pluginPermissionsDraft, setPluginPermissionsDraft] = useState<Record<string, boolean>>({});
-  const [pluginPermissionsSaving, setPluginPermissionsSaving] = useState(false);
-  const [pluginPermissionsEnableAfterSave, setPluginPermissionsEnableAfterSave] = useState(false);
-  const [pluginInstallBusy, setPluginInstallBusy] = useState(false);
-  const [wallpaperThemeEnabled, setWallpaperThemeEnabledState] = useState(isWallpaperThemeEnabled);
-  const [wallpaperThemePalette, setWallpaperThemePalette] = useState(readWallpaperThemePalette);
-  const [wallpaperThemeGenerating, setWallpaperThemeGenerating] = useState(false);
-  const pluginInstallInputRef = useRef<HTMLInputElement | null>(null);
-  const wallpaperInputRef = useRef<HTMLInputElement | null>(null);
   const [managedBackendImportCommands, setManagedBackendImportCommands] = useState<Record<string, string>>({});
   const [settingsSaveState, setSettingsSaveState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [settingsActionBusy, setSettingsActionBusy] = useState(false);
@@ -192,6 +147,39 @@ export function SettingsScreen({
   const wallpaperPatchDraftRef = useRef<Partial<AppSettings>>({});
   const managedBackendsSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const managedBackendsDraftRef = useRef<ManagedBackendConfig[]>([]);
+  const {
+    pluginSettingsPlugin,
+    setPluginSettingsPlugin,
+    pluginSettingsDraft,
+    setPluginSettingsDraft,
+    pluginSettingsLoading,
+    pluginSettingsSaving,
+    pluginPermissionsPlugin,
+    setPluginPermissionsPlugin,
+    pluginPermissionsDraft,
+    setPluginPermissionsDraft,
+    pluginPermissionsSaving,
+    pluginPermissionsEnableAfterSave,
+    setPluginPermissionsEnableAfterSave,
+    pluginInstallBusy,
+    pluginInstallInputRef,
+    openPluginSettings,
+    savePluginSettings,
+    openPluginPermissions,
+    savePluginPermissions,
+    installPluginfile,
+    exportPluginfile
+  } = usePluginManagement({ t, showResult, refreshPlugins, setPluginEnabled });
+  const {
+    wallpaperThemeEnabled,
+    wallpaperThemePalette,
+    wallpaperThemeGenerating,
+    wallpaperInputRef,
+    handleWallpaperFile,
+    regenerateWallpaperTheme,
+    handleWallpaperThemeToggle,
+    handleWallpaperRemove
+  } = useWallpaperSettings({ settings, patch, t, showResult, setSettingsSaveState });
   useEffect(() => {
     void Promise.all([api.settingsGet(), api.providerList()])
       .then(([s, p]) => {
@@ -280,102 +268,6 @@ export function SettingsScreen({
       showResult(error instanceof Error ? error.message : String(error), "error");
     } finally { setSettingsActionBusy(false); }
   }
-  async function openPluginSettings(plugin: PluginDescriptor) {
-    if (plugin.settingsFields.length === 0) return;
-    setPluginSettingsPlugin(plugin);
-    setPluginSettingsLoading(true);
-    try {
-      const current = await api.pluginGetSettings(plugin.id);
-      setPluginSettingsDraft(buildPluginSettingsDraft(plugin, current));
-    } catch (error) {
-      showResult(String(error), "error");
-      setPluginSettingsPlugin(null);
-    } finally {
-      setPluginSettingsLoading(false);
-    }
-  }
-
-  async function savePluginSettings() {
-    if (!pluginSettingsPlugin) return;
-    setPluginSettingsSaving(true);
-    try {
-      const payload = Object.fromEntries(
-        pluginSettingsPlugin.settingsFields.map((field) => [
-          field.key,
-          sanitizePluginSettingsFieldValue(field, pluginSettingsDraft[field.key] ?? field.defaultValue ?? "")
-        ])
-      );
-      await api.pluginPatchSettings(pluginSettingsPlugin.id, payload);
-      showResult(t("settings.pluginSettingsSaved"), "success");
-      setPluginSettingsPlugin(null);
-    } catch (error) {
-      showResult(String(error), "error");
-    } finally {
-      setPluginSettingsSaving(false);
-    }
-  }
-
-  function openPluginPermissions(plugin: PluginDescriptor, options?: { enableAfterSave?: boolean }) {
-    setPluginPermissionsPlugin(plugin);
-    setPluginPermissionsDraft(buildPluginPermissionDraft(plugin));
-    setPluginPermissionsEnableAfterSave(options?.enableAfterSave === true && !plugin.enabled);
-  }
-
-  async function savePluginPermissions() {
-    if (!pluginPermissionsPlugin) return;
-    setPluginPermissionsSaving(true);
-    try {
-      const result = await api.pluginPatchPermissions(pluginPermissionsPlugin.id, pluginPermissionsDraft);
-      const nextGranted = result.granted ?? [];
-      const nextConfigured = result.configured === true;
-      const targetPluginId = pluginPermissionsPlugin.id;
-      const targetEnabled = pluginPermissionsEnableAfterSave && !pluginPermissionsPlugin.enabled;
-      const targetPluginName = pluginPermissionsPlugin.name;
-      setPluginPermissionsPlugin(null);
-      setPluginPermissionsEnableAfterSave(false);
-      await refreshPlugins({ force: true, silent: true }).catch(() => {
-        // Ignore follow-up refresh failures; the permission save already succeeded.
-      });
-      if (targetEnabled) {
-        await setPluginEnabled(targetPluginId, true);
-      }
-      showResult(`${targetPluginName}: ${t("settings.pluginPermissionsSaved")} (${nextGranted.length}${nextConfigured ? "" : "*"})`, "success");
-    } catch (error) {
-      showResult(error instanceof Error ? error.message : String(error), "error");
-    } finally {
-      setPluginPermissionsSaving(false);
-    }
-  }
-
-  async function installPluginfile(file: File) {
-    setPluginInstallBusy(true);
-    try {
-      const rawJson = await file.text();
-      const parsed = JSON.parse(rawJson) as unknown;
-      const result = await api.pluginInstallPluginfile(parsed);
-      await refreshPlugins({ force: true, silent: true }).catch(() => {
-        // ignore follow-up refresh failures; install already succeeded
-      });
-      showResult(`${t("settings.pluginInstalled")}: ${result.plugin.name}`, "success");
-    } catch (error) {
-      showResult(error instanceof Error ? error.message : String(error), "error");
-    } finally {
-      setPluginInstallBusy(false);
-      if (pluginInstallInputRef.current) {
-        pluginInstallInputRef.current.value = "";
-      }
-    }
-  }
-
-  async function exportPluginfile(plugin: PluginDescriptor) {
-    try {
-      const blob = await api.pluginExportPluginfile(plugin.id);
-      await triggerBlobDownload(blob, `${plugin.id}.pluginfile.json`);
-      showResult(`${t("settings.pluginfileExported")}: ${plugin.name}`, "success");
-    } catch (error) {
-      showResult(error instanceof Error ? error.message : String(error), "error");
-    }
-  }
 
   function openProviderEditor(provider?: ProviderProfile) {
     setProviderResult("");
@@ -459,57 +351,6 @@ export function SettingsScreen({
       wallpaperPatchTimerRef.current = null;
       void patch(queued);
     }, 180);
-  }
-
-  async function handleWallpaperFile(file: File | null) {
-    if (!file) return;
-    setSettingsSaveState("saving");
-    try {
-      const dataUrl = await prepareSimpleModeWallpaper(file, t);
-      await patch({ simpleModeWallpaper: dataUrl });
-      if (wallpaperThemeEnabled) {
-        await regenerateWallpaperTheme(dataUrl, false);
-      }
-      showResult(t("settings.wallpaperApplied"), "success");
-    } catch (error) {
-      setSettingsSaveState("error");
-      showResult(error instanceof Error ? error.message : String(error), "error");
-    } finally {
-      if (wallpaperInputRef.current) wallpaperInputRef.current.value = "";
-    }
-  }
-
-  async function regenerateWallpaperTheme(source = settings?.simpleModeWallpaper || "", announce = true) {
-    if (!source || wallpaperThemeGenerating) return;
-    setWallpaperThemeGenerating(true);
-    try {
-      const palette = await generateWallpaperThemePalette(source);
-      storeWallpaperThemePalette(palette);
-      applyWallpaperThemePalette(palette);
-      setWallpaperThemePalette(palette);
-      if (announce) showResult(t("settings.wallpaperThemeGenerated"), "success");
-    } catch {
-      showResult(t("settings.wallpaperThemeError"), "error");
-    } finally {
-      setWallpaperThemeGenerating(false);
-    }
-  }
-
-  function handleWallpaperThemeToggle(enabled: boolean) {
-    setWallpaperThemeEnabled(enabled);
-    setWallpaperThemeEnabledState(enabled);
-    if (!enabled) {
-      clearWallpaperTheme();
-      return;
-    }
-    if (settings?.simpleModeWallpaper) {
-      void regenerateWallpaperTheme(settings.simpleModeWallpaper);
-    }
-  }
-
-  async function handleWallpaperRemove() {
-    await patch({ simpleModeWallpaper: "" });
-    clearWallpaperTheme();
   }
 
   function handleThemeModeChange(nextValue: string) {
