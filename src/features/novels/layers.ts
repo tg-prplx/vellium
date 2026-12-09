@@ -1,11 +1,6 @@
-import type { NovelAsset, NovelConfig, NovelIllustration, NovelScene, NovelStory } from "../../shared/types/novels";
+import type { NovelConfig, NovelIllustration, NovelScene, NovelStory } from "../../shared/types/novels";
 
 export const usesLayers = (config: NovelConfig) => config.imagesEnabled && config.generationMode === "lite" && config.visualMode === "layers";
-
-/** Render order matches the server: backgrounds, sprites, then frames. */
-export function novelImageQueue(story: NovelStory): Array<NovelIllustration | NovelAsset> {
-  return [...Object.values(story.backgrounds || {}), ...Object.values(story.sprites || {}), ...story.scenes.flatMap((scene) => scene.illustrations)];
-}
 
 /** Frames in line order, each starting where it was placed. */
 export const sceneFrames = (frames: NovelIllustration[]) => [...frames].sort((a, b) => a.atLine - b.atLine);

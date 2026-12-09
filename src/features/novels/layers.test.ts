@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_NOVEL_CONFIG, type NovelStory } from "../../shared/types/novels";
-import { novelImageQueue, sceneFrames, stageFor, usesLayers } from "./layers";
+import { sceneFrames, stageFor, usesLayers } from "./layers";
 
 const memory = { summary: "", facts: [], threads: [], characters: ["Mira Sol", "Ren", "Aya"].map((name) => ({ id: name[0].toLowerCase(), name, description: "", appearance: "", personality: "", relationships: "", state: "" })) };
 const asset = (id: string, status: "ready" | "pending", cut = true) => ({ id, kind: "sprite" as const, prompt: "", seed: 1, url: status === "ready" ? `/api/uploads/${id}.png` : null, status, width: 832, height: 1216, cut });
@@ -15,10 +15,10 @@ describe("layered stage", () => {
     expect(stage.sprites.map((s) => [s.characterId, s.slot, s.speaking, s.cut])).toEqual([["m", "left", true, true], ["r", "right", false, false]]);
     expect(stageFor(story, story.scenes[0], "").sprites.every((s) => !s.speaking)).toBe(true);
   });
-  it("queues backgrounds, then sprites, then frames, and needs lite mode", () => {
-    expect(novelImageQueue(story).map((item) => item.id)).toEqual(["bg", "m1", "r1", "a1"]);
+  it("enables layers only for lite stories with images", () => {
     expect(usesLayers(story.config)).toBe(true);
     expect(usesLayers({ ...story.config, generationMode: "json" })).toBe(false);
+    expect(usesLayers({ ...story.config, imagesEnabled: false })).toBe(false);
   });
   it("keeps an action frame at its own line", () => {
     const frame = (atLine: number) => ({ id: String(atLine), prompt: "", characterIds: [], atLine, seed: 1, url: null, status: "ready" as const });

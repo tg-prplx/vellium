@@ -3,7 +3,8 @@ import { api } from "../../shared/api";
 import { startBackgroundTask, finishBackgroundTask, failBackgroundTask, updateBackgroundTask } from "../../shared/backgroundTasks";
 import type { NovelConfig, NovelPreviewScene, NovelStory, NovelSummary } from "../../shared/types/novels";
 import { withPreviewScenes } from "./preview";
-import { novelImageQueue, usesLayers } from "./layers";
+import { usesLayers } from "./layers";
+import { findNovelImage, novelImageQueue } from "./imageQueue";
 import { novelImagesReady } from "./setup";
 import { requestOpenChat } from "../../shared/appNavigation";
 import { directorNote } from "./directorNote";
@@ -73,7 +74,7 @@ export function useNovelWorkspace() {
           // Publish each completed shot immediately; a later slow job must not
           // hide the opening image until the entire batch has finished.
           if (currentId.current === next.id) setStory(next);
-          const completed=novelImageQueue(next).find(frame=>frame.id===frames[i].id);
+          const completed = findNovelImage(next, frames[i].id);
           if(completed?.status==="error")failures.push(completed.error || t("novel.imageFailed"));
         }
         if(failures.length)throw new Error(`${t("novel.imageFailed")}: ${[...new Set(failures)].join("; ")}`);
@@ -138,9 +139,12 @@ export function useNovelWorkspace() {
     finally { running.current = false; setBusy(false); }
   }
   async function progress(cursor: NovelStory["cursor"]) {
-    if (!story || currentId.current !== story.id) return;
-    try { await api.novelProgress(story.id, cursor); return true; }
-    catch (e) { if(currentId.current===story.id)setError(String(e)); return false; }
+    // The reader's unmount save runs after close() cleared currentId; keep the
+    // cursor bound to the story that owned it, but surface errors only while open.
+    if (!story) return;
+    const storyId = story.id;
+    try { await api.novelProgress(storyId, cursor); return true; }
+    catch (e) { if(currentId.current===storyId)setError(String(e)); return false; }
   }
   async function reset() {
     if(!story || running.current)return;

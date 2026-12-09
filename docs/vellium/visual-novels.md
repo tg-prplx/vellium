@@ -111,7 +111,7 @@ In first-person image-camera mode, the camera is the viewpoint character's eyes,
 
 On the first launch containing Novels, a one-time announcement links directly to Work → Novels and explains the hidden top navigation. It waits until the welcome tour closes. Closing it, pressing Escape or opening Novels acknowledges it for future launches.
 
-Each book in the library has a separate delete button on its cover. Confirmation names the selected book; cancellation leaves it untouched. Successful deletion removes it immediately without reload. Errors remain in the confirmation dialog for retry. Deletion is disabled during active work. Story Settings also provides deletion for the currently open novel.
+Each book in the library has a separate delete button on its cover. The cover uses a ready full-frame illustration, or a ready scene background when no full frame is available. Confirmation names the selected book; cancellation leaves it untouched. Successful deletion removes it immediately without reload. Errors remain in the confirmation dialog for retry. Deletion is disabled during active work. Story Settings also provides deletion for the currently open novel.
 
 
 Visual changes are explicit events. A new location label or a repeated outfit does not replace the current anchors. To move location, the model supplies `locationChange: lineIndex` referencing the complete scene line describing the move. Outfit changes use `outfitChanges: {characterId: lineIndex}` separately. The legacy `{line, quote}` forms are also accepted. Invalid references are ignored. Current visual snapshots override older clothing data in context. Free-form shot sentences that introduce competing outfits, appearance or setting are filtered from image prompts. Each scene and shot has a distinct deterministic noise seed, retained on retries; continuity is supplied by explicit visual anchors rather than identical noise.
@@ -146,7 +146,7 @@ Story Settings is available from the reading toolbar and with **S**, as well as 
 
 Novel generation accepts 1–20 scenes per request (6 by default for newly created novels). Existing chosen batch sizes remain unchanged. The reply-token budget is not raised automatically; the model may complete fewer scenes or stop at a reader choice. Every scene gets its own image plan. A fixed location does not require identical framing: shots use independent seeds while retaining the same place, clothes and style. ComfyUI final SaveImage output takes precedence over preview outputs.
 
-**Reset history** in Story Settings clears generated scenes and image references, reading progress, generated cast, usage statistics and context checkpoints. It retains the novel ID, title, configuration, workflow and original cast snapshot. The reset has a named confirmation, rejects stale revisions and is blocked during generation. It makes no model calls. Start a new opening afterward in the same novel. Existing uploaded image files are not deleted as part of this reset.
+**Reset history** in Story Settings clears generated scenes and image references, including layered backgrounds and sprites, reading progress, generated cast, usage statistics and context checkpoints. It retains the novel ID, title, configuration, workflow and original cast snapshot. The reset has a named confirmation, rejects stale revisions and is blocked during generation. It makes no model calls. Start a new opening afterward in the same novel. Existing uploaded image files are not deleted as part of this reset.
 
 ### Editable generation system prompt
 

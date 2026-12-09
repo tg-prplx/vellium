@@ -9,9 +9,16 @@ export function listNovels(): NovelSummary[] {
   // Return metadata only; listing books does not ship every saved scene to the renderer.
   return db.prepare(`SELECT id, title, updated_at AS updatedAt,
     json_array_length(payload, '$.scenes') AS sceneCount,
-    (SELECT json_extract(frame.value, '$.url') FROM json_each(novels.payload, '$.scenes') AS scene,
-      json_each(scene.value, '$.illustrations') AS frame
-      WHERE json_extract(frame.value, '$.status') = 'ready' LIMIT 1) AS cover
+    COALESCE(
+      (SELECT json_extract(frame.value, '$.url') FROM json_each(novels.payload, '$.scenes') AS scene,
+        json_each(scene.value, '$.illustrations') AS frame
+        WHERE json_extract(frame.value, '$.status') = 'ready' LIMIT 1),
+      (SELECT json_extract(background.value, '$.url')
+        FROM json_each(novels.payload, '$.scenes') AS scene
+        JOIN json_each(novels.payload, '$.backgrounds') AS background
+          ON background.key = json_extract(scene.value, '$.background')
+        WHERE json_extract(background.value, '$.status') = 'ready' LIMIT 1)
+    ) AS cover
     FROM novels ORDER BY updated_at DESC, id ASC`).all() as NovelSummary[];
 }
 export function getNovel(id: string): NovelStory {
@@ -59,7 +66,7 @@ export function saveNovelProgress(id: string, value: unknown) {
 export function deleteNovel(id: string) { db.prepare("DELETE FROM novels WHERE id = ?").run(id); }
 export function resetNovelHistory(story:NovelStory) {
   return db.transaction(()=>{
-    const {contextCheckpoint,...rest}=story;
+    const {contextCheckpoint,backgrounds,sprites,...rest}=story;
     const next=writeNovel({...rest,scenes:[],turns:[],cursor:{scene:0,line:0},cache:null,
       memory:{summary:"",facts:[],threads:[],characters:structuredClone(story.cast)}},story.revision);
     db.prepare("UPDATE novels SET reading_cursor = NULL WHERE id = ?").run(story.id);

@@ -81,6 +81,8 @@ describe.sequential("novel layers mode API", () => {
     expect(scene.illustrations[0]).toMatchObject({ atLine: 2, prompt: "Ren vaults over the railing mid-jump." });
     const start = submitted.length;
     story = await json(`/novels/${story.id}/images`, { revision: story.revision });
+    const library = await json("/novels", undefined, "GET");
+    expect(library.find((item: { id: string }) => item.id === story.id).cover).toBe(story.scenes[0].illustrations[0].url);
     const graphs = submitted.slice(start);
     // Backgrounds, then sprites (portrait), then the frame.
     expect(graphs.map((g) => [g["3"].inputs.width, g["3"].inputs.height])).toEqual([[1344, 768], [832, 1216], [832, 1216], [1344, 768]]);
@@ -213,5 +215,18 @@ describe.sequential("novel layers mode API", () => {
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(submitted.length - before).toBe(1);
     expect(textOf(submitted.at(-1)!)).toContain("black braid");
+  });
+  it("uses a ready scene background as the library cover when there are no full frames", async () => {
+    let story = await create();
+    replies = ["## Test room\nMira: This synthetic room is quiet.", "PERSON | Mira | silver hair | green raincoat\nPLACE | Test room | a quiet invented room"];
+    story = await generate(story);
+    expect(story.scenes[0].illustrations).toEqual([]);
+    const pending = await json("/novels", undefined, "GET");
+    expect(pending.find((item: { id: string }) => item.id === story.id).cover).toBeNull();
+    story = await json(`/novels/${story.id}/images`, { revision: story.revision });
+    const background = story.backgrounds![story.scenes[0].background!];
+    expect(background.status).toBe("ready");
+    const ready = await json("/novels", undefined, "GET");
+    expect(ready.find((item: { id: string }) => item.id === story.id).cover).toBe(background.url);
   });
 });

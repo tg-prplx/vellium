@@ -258,14 +258,22 @@ describe.sequential("novel generation API", () => {
   it("resets generated history and checkpoints while keeping the original novel settings and cast",async()=>{
     const {getNovel,writeNovel}=await import("./repository.js");
     const char=await json("/characters/import",{rawJson:JSON.stringify({spec:"chara_card_v2",spec_version:"2.0",data:{name:"Synthetic reset guest",description:"red hair, blue coat"}})});
-    let draft=await json("/novels",{title:"Synthetic reset fixture",config:{...JSON_CONFIG,premise:"Synthetic reset world",providerId:"novel-mock",modelId:"test",characterIds:[char.id],scenesPerTurn:12,artStyle:"custom fixture art"}});
+    let draft=await json("/novels",{title:"Synthetic reset fixture",config:{...JSON_CONFIG,premise:"Synthetic reset world",providerId:"novel-mock",modelId:"test",characterIds:[char.id],scenesPerTurn:12,artStyle:"custom fixture art",comfyUrl:endpoint,workflow}});
     draft=await json(`/novels/${draft.id}/generate`,{revision:draft.revision});
-    draft=writeNovel({...getNovel(draft.id),contextCheckpoint:{text:"Synthetic earlier events",throughTurn:1,passes:1,updatedAt:""}},draft.revision);
+    draft=writeNovel({...getNovel(draft.id),contextCheckpoint:{text:"Synthetic earlier events",throughTurn:1,passes:1,updatedAt:""},
+      backgrounds:{old:{id:"old-background",kind:"background",prompt:"Synthetic old background",seed:1,url:null,status:"pending",width:512,height:512}},
+      sprites:{old:{id:"old-sprite",kind:"sprite",prompt:"Synthetic old sprite",seed:2,url:"/api/uploads/old-sprite.png",status:"ready",width:512,height:512}}
+    },draft.revision);
     await json(`/novels/${draft.id}/progress`,{scene:1,line:1});const calls=count,images=imageCount;
     expect((await req(`/novels/${draft.id}/reset`,{revision:draft.revision-1})).status).toBe(409);
     const reset=await json(`/novels/${draft.id}/reset`,{revision:draft.revision});
     expect(reset.id).toBe(draft.id);expect(reset.title).toBe(draft.title);expect(reset.config).toEqual(draft.config);expect(reset.cast).toEqual(draft.cast);expect(reset.scenes).toEqual([]);expect(reset.turns).toEqual([]);expect(reset.contextCheckpoint).toBeUndefined();expect(reset.cache).toBeNull();expect(reset.memory.characters).toEqual(draft.cast);expect(reset.cursor).toEqual({scene:0,line:0});
-    expect((await json(`/novels/${draft.id}`,undefined,"GET"))).toMatchObject({scenes:[],cursor:{scene:0,line:0}});expect(count).toBe(calls);expect(imageCount).toBe(images);
+    expect(reset.backgrounds).toBeUndefined();expect(reset.sprites).toBeUndefined();
+    const persistedReset=await json(`/novels/${draft.id}`,undefined,"GET");
+    expect(persistedReset).toMatchObject({scenes:[],cursor:{scene:0,line:0}});
+    expect(persistedReset.backgrounds).toBeUndefined();expect(persistedReset.sprites).toBeUndefined();
+    await json(`/novels/${draft.id}/images`,{revision:reset.revision});
+    expect(count).toBe(calls);expect(imageCount).toBe(images);
     const continued=await json(`/novels/${draft.id}/generate`,{revision:reset.revision});expect(continued.scenes.length).toBeGreaterThan(0);expect(continued.turns).toHaveLength(1);
   });
   it("previews the default prompt without model calls and persists custom instructions through reset",async()=>{
