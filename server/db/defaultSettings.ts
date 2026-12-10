@@ -234,6 +234,7 @@ export const DEFAULT_SETTINGS = {
   rpReasoningEnabled: false,
   includeReasoningInContext: true,
   replySuggestionsEnabled: false,
+  homeCharacterSuggestionsEnabled: false,
   contextMaxMessages: 0,
   reasoningMaxChars: 12000,
   contextWindowSize: 8192,

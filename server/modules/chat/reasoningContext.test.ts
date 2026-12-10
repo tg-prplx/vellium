@@ -3,7 +3,8 @@ import {
   buildReasoningAwareTimeline,
   extractStoredMediaReferences,
   extractStoredReasoning,
-  stripStoredMediaLinks
+  stripStoredMediaLinks,
+  extractStoredToolCall
 } from "./reasoningContext.js";
 
 const storedReasoning = JSON.stringify({
@@ -57,14 +58,29 @@ describe("reasoning context", () => {
     expect(timeline[1]?.tokenCount).toBeGreaterThan(1);
   });
 
-  it("omits reasoning when disabled and ignores unrelated or orphan tool rows", () => {
+  it("omits reasoning when disabled, keeps the turn's tool calls and ignores orphan tool rows", () => {
     const timeline = buildReasoningAwareTimeline([
       { id: "assistant-1", role: "assistant", content: "Answer", tokenCount: 2 },
       { id: "tool-1", role: "tool", content: JSON.stringify({ kind: "tool_call", name: "search", result: "data" }), parentId: "assistant-1" },
       { id: "reasoning-1", role: "tool", content: storedReasoning, parentId: "missing-assistant" }
     ], false);
 
-    expect(timeline).toEqual([{ id: "assistant-1", role: "assistant", content: "Answer", tokenCount: 2 }]);
+    expect(timeline).toHaveLength(1);
+    expect(timeline[0]).toMatchObject({ id: "assistant-1", role: "assistant", content: "Answer" });
+    expect(timeline[0].reasoningContent).toBeFalsy();
+    expect(timeline[0].toolHistory).toEqual([{ id: "prior_tool-1", name: "search", args: "{}", result: "data" }]);
+  });
+
+  it("turns stored tool rows into compact prior calls", () => {
+    const longResult = "x".repeat(2000);
+    expect(extractStoredToolCall(JSON.stringify({ kind: "tool_call", callId: "c1", name: "lookup", args: "{\"q\":\"gate\"}", result: longResult }), "fallback"))
+      .toEqual({ id: "c1", name: "lookup", args: "{\"q\":\"gate\"}", result: `${"x".repeat(600)}…` });
+    expect(extractStoredToolCall(JSON.stringify({ kind: "tool_call", name: "lookup", args: "not json", result: "ok" }), "fallback"))
+      .toEqual({ id: "fallback", name: "lookup", args: "{}", result: "ok" });
+    const image = JSON.stringify({ kind: "tool_call", name: "comfy_generate_image", args: "{}", result: JSON.stringify({ kind: "vellium_media_result", media: [{ type: "image", url: "/api/uploads/a.png" }] }) });
+    expect(extractStoredToolCall(image, "f")?.result).toBe("Image generated and shown to the user.");
+    expect(extractStoredToolCall(storedReasoning, "f")).toBeNull();
+    expect(extractStoredToolCall("not json", "f")).toBeNull();
   });
 
   it("parses only the structured reasoning trace format", () => {

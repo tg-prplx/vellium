@@ -1,8 +1,10 @@
 import { useState } from "react";
 import { api } from "../../../shared/api";
 import { useI18n } from "../../../shared/i18n";
-import type { CeMode } from "../../../shared/types/characterEngine";
-import { useCharacterEngineOverview } from "../hooks/useCharacterEngineOverview";
+import { ToggleSwitch } from "../../../components/FormControls";
+import type { CeChatMode, CeMode } from "../../../shared/types/characterEngine";
+import { engineChatStatus } from "../engineStatus";
+import type { CharacterEngineOverviewState } from "../hooks/useCharacterEngineOverview";
 import { errorText } from "../labels";
 import { CharacterInspectorModal } from "./CharacterInspectorModal";
 
@@ -11,18 +13,19 @@ interface CharacterEngineCardProps {
   branchId: string | null;
   /** A reply is streaming or a background chat task runs. */
   busy: boolean;
-  historyRevision?: unknown;
+  /** Shared with the composer status chip, so both read one overview request. */
+  engine: CharacterEngineOverviewState;
+  chatMode: CeChatMode;
   hidden?: boolean;
-  pureChatMode?: boolean;
 }
 
 /**
  * Chat inspector card: per-chat switch, mode, a mood line per character and the
  * entry to the full inspector. Renders nothing while the engine is off globally.
  */
-export function CharacterEngineCard({ chatId, branchId, busy, historyRevision, hidden = false, pureChatMode = false }: CharacterEngineCardProps) {
+export function CharacterEngineCard({ chatId, branchId, busy, engine, chatMode, hidden = false }: CharacterEngineCardProps) {
   const { t } = useI18n();
-  const { overview, setOverview, error, refresh } = useCharacterEngineOverview(chatId, branchId, busy, historyRevision);
+  const { overview, setOverview, error, refresh } = engine;
   const [saving, setSaving] = useState(false);
   const [actionError, setActionError] = useState("");
   const [inspecting, setInspecting] = useState<string | null>(null);
@@ -32,7 +35,9 @@ export function CharacterEngineCard({ chatId, branchId, busy, historyRevision, h
   if (!overview.globalEnabled) return null;
   const session = overview.session;
 
-  async function patchSession(patch: { enabled?: boolean; mode?: CeMode | null }) {
+  const status = engineChatStatus(overview, chatMode);
+
+  async function patchSession(patch: { enabled?: boolean; mode?: CeMode | null; lightRp?: boolean | null }) {
     if (!chatId || saving) return;
     setSaving(true);
     setActionError("");
@@ -47,20 +52,30 @@ export function CharacterEngineCard({ chatId, branchId, busy, historyRevision, h
 
   const job = overview.activeJob;
   return (
-    <div hidden={hidden} className="chat-inspector-section ce-card rounded-lg border border-border-subtle bg-bg-primary p-3">
+    <div id="chat-character-engine-card" hidden={hidden} className="chat-inspector-section ce-card rounded-lg border border-border-subtle bg-bg-primary p-3">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="text-sm font-medium text-text-primary">{t("ce.title")}</div>
           <div className="mt-0.5 text-[11px] text-text-tertiary">{t("ce.cardHint")}</div>
         </div>
-        <input
-          type="checkbox"
-          aria-label={t("ce.enableForChat")}
+        <ToggleSwitch
+          ariaLabel={t("ce.enableForChat")}
           checked={session.enabled}
           disabled={saving}
           onChange={(event) => { void patchSession({ enabled: event.target.checked }); }}
         />
       </div>
+
+      {session.enabled && chatMode === "light_rp" && (
+        <div className={`ce-card-mode-note mt-3 ${status.kind === "paused" ? "is-paused" : ""}`} role="status">
+          <p>{status.kind === "paused" ? t("ce.lightRpPaused") : t("ce.lightRpRunning")}</p>
+          <label className="mt-2 flex items-center justify-between gap-3">
+            <span className="text-[11px] text-text-secondary">{t("ce.lightRpForChat")}</span>
+            <ToggleSwitch ariaLabel={t("ce.lightRpForChat")} checked={overview.runInLightRp} disabled={saving}
+              onChange={(event) => { void patchSession({ lightRp: event.target.checked }); }} />
+          </label>
+        </div>
+      )}
 
       {session.enabled && (
         <div className="mt-3 space-y-2">
@@ -79,7 +94,7 @@ export function CharacterEngineCard({ chatId, branchId, busy, historyRevision, h
             </select>
           </label>
 
-          {pureChatMode && <p className="text-[11px] text-text-tertiary">{t("ce.pureChatInactive")}</p>}
+          {chatMode === "pure_chat" && <p className="text-[11px] text-text-tertiary">{t("ce.pureChatInactive")}</p>}
           {!overview.modelAvailable && <p role="alert" className="text-[11px] text-warning">{t("ce.noModel")}</p>}
           {job && (
             <div className="flex items-center justify-between gap-2 text-[11px] text-text-secondary" role="status">

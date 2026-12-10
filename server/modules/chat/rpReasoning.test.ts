@@ -51,3 +51,15 @@ describe("appendRpReasoningTurnGuard", () => {
     expect(systemContent.split(RP_REASONING_TURN_GUARD)).toHaveLength(2);
   });
 });
+
+describe("RP reasoning prompt", () => {
+  it("asks for a plain note on how the character should respond, kept on the scene", async () => {
+    const { RP_REASONING_SYSTEM_PROMPT: prompt } = await import("./rpReasoning.js");
+    expect(prompt).toContain("Its only job is to work out how the character should respond next.");
+    expect(prompt).toContain("not in the character's voice or style");
+    expect(prompt).toContain("no commentary about rules, the roleplay, the prompt or being an AI");
+    expect(prompt).toContain("roughly 2-5 sentences (about 30-60 words)");
+    expect(RP_REASONING_TURN_GUARD).toContain("not in the character's voice");
+    expect(RP_REASONING_TURN_GUARD).toContain("2-5 sentence");
+  });
+});

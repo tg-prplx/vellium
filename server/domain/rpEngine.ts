@@ -54,10 +54,20 @@ export function replacePromptPlaceholders(text: string, charName?: string, userN
     .replace(/\{\{user\}\}/gi, resolvedUser);
 }
 
+/** A tool call from an earlier assistant turn. Tool-enabled requests replay it so the model sees it really called tools. */
+export interface PriorToolCall {
+  id: string;
+  name: string;
+  args: string;
+  result: string;
+}
+
 export interface ChatCompletionMessage {
   role: "system" | "user" | "assistant";
   content: string | ChatCompletionContentPart[];
   reasoning_content?: string;
+  /** Internal: expanded into tool_calls/tool messages when tools are exposed, stripped before any other request. */
+  tool_history?: PriorToolCall[];
 }
 
 function systemContentToText(content: unknown): string {
@@ -204,7 +214,7 @@ export function buildSystemPrompt(ctx: PromptContext): string {
 
 export function buildMessageArray(
   systemPrompt: string,
-  timeline: { role: string; content: string; reasoningContent?: string; attachments?: ChatAttachment[] }[],
+  timeline: { role: string; content: string; reasoningContent?: string; toolHistory?: PriorToolCall[]; attachments?: ChatAttachment[] }[],
   authorNote: string,
   contextSummary: string,
   charName?: string,
@@ -235,6 +245,7 @@ export function buildMessageArray(
     if (message.role === "assistant" && m.reasoningContent?.trim()) {
       message.reasoning_content = replacePromptPlaceholders(m.reasoningContent, charName, userName);
     }
+    if (message.role === "assistant" && m.toolHistory?.length) message.tool_history = m.toolHistory;
     return message;
   });
 
@@ -268,6 +279,9 @@ export function mergeConsecutiveRoles(messages: ChatCompletionMessage[]): ChatCo
       if (msg.role === "assistant" && msg.reasoning_content) {
         last.reasoning_content = [last.reasoning_content, msg.reasoning_content].filter(Boolean).join("\n\n");
       }
+      if (msg.role === "assistant" && msg.tool_history?.length) {
+        last.tool_history = [...(last.tool_history ?? []), ...msg.tool_history];
+      }
     } else {
       merged.push({ ...msg });
     }
@@ -281,7 +295,7 @@ export function mergeConsecutiveRoles(messages: ChatCompletionMessage[]): ChatCo
 // - All other messages (other bots + real user) → "user" with speaker name prefix
 export function buildMultiCharMessageArray(
   systemPrompt: string,
-  timeline: { role: string; content: string; reasoningContent?: string; characterName?: string; attachments?: ChatAttachment[] }[],
+  timeline: { role: string; content: string; reasoningContent?: string; toolHistory?: PriorToolCall[]; characterName?: string; attachments?: ChatAttachment[] }[],
   currentCharacterName: string,
   authorNote: string,
   contextSummary: string,
@@ -311,7 +325,8 @@ export function buildMultiCharMessageArray(
         content: buildMessageContent(content, visionParts),
         ...(m.reasoningContent?.trim()
           ? { reasoning_content: replacePromptPlaceholders(m.reasoningContent, currentCharacterName, userName) }
-          : {})
+          : {}),
+        ...(m.toolHistory?.length ? { tool_history: m.toolHistory } : {})
       });
     } else {
       // All other messages (other bots, real user) → user with speaker prefix

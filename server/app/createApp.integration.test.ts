@@ -30,6 +30,7 @@ describe.sequential("createApp integration", () => {
     { id: "a2agent-test-model" },
     { id: "a2agent-test-model-large" }
   ];
+  const a2AgentChatBodies: Array<Record<string, unknown>> = [];
   let lastA2AgentAuthorization = "";
   let createApp: typeof import("./createApp.js").createApp;
   let db: typeof import("../db.js").db;
@@ -230,6 +231,7 @@ process.stdin.on("data", (chunk) => {
       }
       if (req.method === "POST" && req.url === "/a2agent/v1/chat/completions") {
         const body = await readJsonBody(req);
+        a2AgentChatBodies.push(body);
         const authorization = String(req.headers.authorization || "");
         res.setHeader("Content-Type", "application/json");
         if (authorization !== "Bearer a2agent-test-key") {
@@ -1860,11 +1862,42 @@ process.stdin.on("data", (chunk) => {
     expect(String(systemMessages[0]?.content || "")).toContain("Base template instruction");
     expect(String(systemMessages[0]?.content || "")).toContain("Persisted summary context");
     expect(String(systemMessages[0]?.content || "")).toContain("Keep the reply grounded");
-    expect(String(systemMessages[0]?.content || "")).toContain("Before every response, write a reasoning block inside <think>...</think> tags.");
-    expect(String(systemMessages[0]?.content || "")).toContain("roughly 2-5 sentences");
+    expect(String(systemMessages[0]?.content || "")).toContain("Before every reply, write a short reasoning block inside <think>...</think>.");
+    expect(String(systemMessages[0]?.content || "")).toContain("not in the character's voice or style");
+    expect(String(systemMessages[0]?.content || "")).toContain("roughly 2-5 sentences (about 30-60 words)");
     expect(String(systemMessages[0]?.content || "").trim()).toMatch(/\[Mandatory format for the next assistant turn\][\s\S]*earlier assistant message omitted the block\.$/);
     expect(lastChatTemplateMessages.slice(1).some((message) => message.role === "system")).toBe(false);
     expect(lastChatTemplateMessages.filter((message) => message.role === "user").at(-1)?.content).toBe("single-system-template-check");
+
+    // Every earlier thought stays in history unchanged, so the prompt prefix (and provider cache) survives each turn.
+    const timeline = await parseJsonResponse(`/api/chats/${created.id}/timeline`, await fetch(`${baseUrl}/api/chats/${created.id}/timeline`));
+    const branchId = timeline[0].branchId as string;
+    const insert = db.prepare("INSERT INTO messages (id, chat_id, branch_id, role, content, token_count, parent_id, deleted, created_at, sort_order) VALUES (?, ?, ?, ?, ?, 10, ?, 0, ?, ?)");
+    for (let turn = 1; turn <= 4; turn += 1) {
+      const assistantId = newId();
+      const order = 100 + turn * 3;
+      insert.run(newId(), created.id, branchId, "user", `seeded question ${turn}`, null, new Date().toISOString(), order);
+      insert.run(assistantId, created.id, branchId, "assistant", `seeded reply ${turn}`, null, new Date().toISOString(), order + 1);
+      insert.run(newId(), created.id, branchId, "tool", JSON.stringify({ kind: "tool_call", callId: `r${turn}`, name: "__reasoning__", args: "{}", result: `seeded thought ${turn}` }), assistantId, new Date().toISOString(), order + 2);
+    }
+    lastChatTemplateMessages = [];
+    const thoughtsResponse = await fetch(`${baseUrl}/api/chats/${created.id}/send`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content: "recent-thoughts-check" })
+    });
+    await thoughtsResponse.text();
+    const history = JSON.stringify(lastChatTemplateMessages.slice(1));
+    for (let turn = 1; turn <= 4; turn += 1) expect(history).toContain(`<think>\\nseeded thought ${turn}\\n</think>\\n\\nseeded reply ${turn}`);
+    const firstRequest = lastChatTemplateMessages.slice(1);
+    lastChatTemplateMessages = [];
+    const nextTurn = await fetch(`${baseUrl}/api/chats/${created.id}/send`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ content: "prefix-stability-check" })
+    });
+    await nextTurn.text();
+    expect(lastChatTemplateMessages.slice(1, firstRequest.length + 1)).toEqual(firstRequest);
     await updateSettings({ rpReasoningEnabled: false });
   });
 
@@ -4435,6 +4468,33 @@ process.stdin.on("data", (chunk) => {
     expect(toolBody).toContain("a2agent-tool-call-1");
     expect(collectSseDeltas(toolBody)).toBe("A2Agent tool call completed.");
     expect(toolBody).toContain('"phase":"done"');
+
+    // The next turn replays the earlier call, so the model sees it really used the tool
+    // instead of only its own text about it.
+    a2AgentChatBodies.length = 0;
+    const followUp = await requestJson(`/api/chats/${toolChat.id}/send`, { method: "POST", body: { content: "and again" } });
+    await followUp.text();
+    const replayed = a2AgentChatBodies.find((body) => Array.isArray(body.tools) && body.tools.length > 0);
+    const replayedMessages = (replayed?.messages ?? []) as Array<Record<string, unknown>>;
+    const priorCallIndex = replayedMessages.findIndex((message) => message.role === "assistant"
+      && JSON.stringify(message.tool_calls ?? []).includes("a2agent-tool-call-1"));
+    expect(priorCallIndex).toBeGreaterThan(0);
+    expect(replayedMessages[priorCallIndex + 1]).toMatchObject({ role: "tool", tool_call_id: "a2agent-tool-call-1" });
+    expect(replayedMessages[priorCallIndex + 2]).toMatchObject({ role: "assistant", content: "A2Agent tool call completed." });
+    expect(replayedMessages.at(-1)).toMatchObject({ role: "user", content: "and again" });
+    expect(String(replayedMessages[0]?.content)).toContain("Never say you are doing, will do or have done what a tool does");
+    expect(JSON.stringify(replayed)).not.toContain("tool_history");
+
+    // Without tools the same history goes out as plain text, with no tool rows at all.
+    await updateSettings({ toolCallingEnabled: false });
+    a2AgentChatBodies.length = 0;
+    const plain = await requestJson(`/api/chats/${toolChat.id}/send`, { method: "POST", body: { content: "no tools now" } });
+    await plain.text();
+    expect(a2AgentChatBodies).toHaveLength(1);
+    const plainBody = JSON.stringify(a2AgentChatBodies[0]);
+    expect(plainBody).not.toContain("tool_history");
+    expect(plainBody).not.toContain("tool_calls");
+    expect(plainBody).not.toContain('"role":"tool"');
 
     await updateSettings({
       activeProviderId: "mock-openai",

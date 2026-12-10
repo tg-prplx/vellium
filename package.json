@@ -1,7 +1,12 @@
 {
   "name": "vellium",
   "private": true,
-  "version": "2.0.0",
+  "version": "2.0.1",
+  "description": "Local-first AI workbench for character chat, roleplay and long-form writing.",
+  "author": {
+    "name": "tg-prplx",
+    "url": "https://github.com/tg-prplx"
+  },
   "type": "module",
   "main": "dist-electron/main.cjs",
   "scripts": {
@@ -105,6 +110,10 @@
     "appId": "com.vellium.app",
     "productName": "Vellium",
     "afterPack": "scripts/after-pack.cjs",
+    "electronFuses": {
+      "enableEmbeddedAsarIntegrityValidation": true,
+      "onlyLoadAppFromAsar": true
+    },
     "directories": {
       "output": "release",
       "buildResources": "build"
@@ -146,7 +155,6 @@
     },
     "mac": {
       "icon": "build/icon.icns",
-      "asarIntegrityDigest": false,
       "extendInfo": {
         "NSLocalNetworkUsageDescription": "Vellium connects to AI providers and tools hosted on devices in your local network.",
         "NSMicrophoneUsageDescription": "Vellium uses the microphone only when you start listening in Live mode."
@@ -167,7 +175,8 @@
           ]
         }
       ],
-      "category": "public.app-category.entertainment"
+      "category": "public.app-category.entertainment",
+      "sign": "scripts/mac-sign.cjs"
     },
     "win": {
       "icon": "build/icon.ico",

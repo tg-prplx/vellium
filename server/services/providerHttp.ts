@@ -1,3 +1,4 @@
+import { applyProviderIdentityHeaders } from "./providerSession.js";
 const DEFAULT_RETRY_DELAYS_MS = [0, 500, 1_500, 3_000, 5_000];
 const DEFAULT_RETRY_STATUSES = new Set([502, 503, 504]);
 const SAFE_CONNECT_ERROR_CODES = new Set([
@@ -132,7 +133,7 @@ export async function fetchProviderResponse(
     ? options.retryDelaysMs.map((value) => Math.max(0, Number(value) || 0))
     : DEFAULT_RETRY_DELAYS_MS;
   const retryStatuses = new Set(options.retryStatuses ?? [...DEFAULT_RETRY_STATUSES]);
-  const headers = new Headers(init.headers);
+  const headers = applyProviderIdentityHeaders(url, new Headers(init.headers));
   if (!headers.has("Connection")) headers.set("Connection", "close");
   if (!headers.has("Cache-Control")) headers.set("Cache-Control", "no-cache");
 

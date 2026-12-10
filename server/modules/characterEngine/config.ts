@@ -6,6 +6,7 @@ import {
   CE_SUBSYSTEMS,
   CE_TRAITS,
   type CeCharacterProfile,
+  type CeChatMode,
   type CeEmotionKey,
   type CeMode,
   type CeSessionConfig,
@@ -107,6 +108,7 @@ export function normalizeSession(chatId: string, raw: unknown, defaults: { enabl
     chatId,
     enabled: typeof input.enabled === "boolean" ? input.enabled : defaults.enabled,
     mode: input.mode === null || input.mode === undefined || input.mode === "" ? null : normalizeCeMode(input.mode),
+    lightRp: typeof input.lightRp === "boolean" ? input.lightRp : null,
     subsystems: normalizeCeSubsystemOverrides(input.subsystems),
     absentCharacterIds: stringList(input.absentCharacterIds, 40, 80),
     frozen,
@@ -168,6 +170,35 @@ export function anySubsystem(flags: CeSubsystemFlags): boolean {
   return CE_SUBSYSTEMS.some((key) => flags[key]);
 }
 
+export function chatModeOf(chatId: string): CeChatMode {
+  const scene = db.prepare("SELECT payload FROM rp_scene_state WHERE chat_id = ?").get(chatId) as { payload: string } | undefined;
+  const mode = parseJson(scene?.payload).chatMode;
+  return mode === "pure_chat" || mode === "light_rp" ? mode : "rp";
+}
+
+/** Whether "run in Light RP" applies to this chat: its own choice, else the global default (off). */
+export function runsInLightRp(engine: CharacterEngineSettings, session: CeSessionConfig) {
+  return session.lightRp ?? engine.runInLightRp;
+}
+
+/** Pure Chat never runs the engine; Light RP pauses it unless allowed. Null means the mode allows it. */
+export function pausedForMode(engine: CharacterEngineSettings, session: CeSessionConfig, chatMode: CeChatMode): Exclude<CeChatMode, "rp"> | null {
+  if (chatMode === "pure_chat") return "pure_chat";
+  if (chatMode === "light_rp" && !runsInLightRp(engine, session)) return "light_rp";
+  return null;
+}
+
+/**
+ * Whether a reply written now counts as engine story. Turns in a mode where the
+ * engine is paused stay out of later analysis, like Pure Chat turns always did.
+ */
+export function turnEligibleForEngine(settings: Record<string, unknown>, chatId: string, chatMode: CeChatMode) {
+  if (chatMode === "rp") return true;
+  if (chatMode === "pure_chat") return false;
+  const engine = engineSettings(settings);
+  return pausedForMode(engine, getSession(chatId, engine), chatMode) === null;
+}
+
 /** Cheap gate used on the hot generation path before any engine query runs. */
 export function isEngineActive(settings: Record<string, unknown>, chatId: string): { engine: CharacterEngineSettings; session: CeSessionConfig } | null {
   const raw = record(settings.characterEngine);
@@ -175,7 +206,6 @@ export function isEngineActive(settings: Record<string, unknown>, chatId: string
   const engine = engineSettings(settings);
   const session = getSession(chatId, engine);
   if (!session.enabled) return null;
-  const scene = db.prepare("SELECT payload FROM rp_scene_state WHERE chat_id = ?").get(chatId) as { payload: string } | undefined;
-  if (parseJson(scene?.payload).chatMode === "pure_chat") return null;
+  if (pausedForMode(engine, session, chatModeOf(chatId))) return null;
   return { engine, session };
 }

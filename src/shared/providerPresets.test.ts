@@ -114,6 +114,21 @@ describe("provider presets", () => {
     expect(PROVIDER_PRESETS.filter((entry) => entry.defaultId === "synap")).toHaveLength(1);
   });
 
+  it("includes the optional OpenCode Go OpenAI-compatible profile", () => {
+    expect(PROVIDER_PRESETS).toContainEqual({
+      key: "opencode-go",
+      label: "OpenCode Go",
+      description: "OpenCode Go subscription for open models",
+      baseUrl: "https://opencode.ai/inference/go/v1",
+      defaultId: "opencode-go",
+      defaultName: "OpenCode Go",
+      apiKeyHint: "OpenCode API key",
+      localOnly: false,
+      providerType: "openai"
+    });
+    expect(PROVIDER_PRESETS[PROVIDER_PRESETS.length - 1].key).toBe("custom");
+  });
+
   it("includes the optional OpenLLM OpenAI-compatible profile", () => {
     expect(PROVIDER_PRESETS).toContainEqual({
       key: "openllm",

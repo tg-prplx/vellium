@@ -75,11 +75,11 @@ export function BranchManager({ branches, activeBranchId, disabled, simple, onSe
   if (!activeBranch) return null;
 
   return (
-    <details ref={detailsRef} className="relative">
+    <details ref={detailsRef} className="relative" data-tour="chat-branches">
       <summary
         aria-label={t("chat.manageBranches")}
         aria-disabled={disabled || undefined}
-        title={t("chat.manageBranches")}
+        title={t("chat.branchesHint")}
         onClick={(event) => { if (disabled) event.preventDefault(); }}
         className={`flex cursor-pointer list-none items-center gap-1.5 rounded-md border border-border px-2 py-1 text-[10px] text-text-secondary transition hover:border-accent/50 hover:text-text-primary [&::-webkit-details-marker]:hidden ${simple ? "bg-bg-primary" : "bg-bg-secondary"} ${disabled ? "pointer-events-none opacity-50" : ""}`}
       >
@@ -92,7 +92,7 @@ export function BranchManager({ branches, activeBranchId, disabled, simple, onSe
       <div className="absolute left-0 top-[calc(100%+0.4rem)] z-50 w-72 overflow-hidden rounded-xl border border-border bg-bg-secondary shadow-2xl">
         <div className="border-b border-border-subtle px-3 py-2">
           <div className="text-xs font-semibold text-text-primary">{t("chat.manageBranches")}</div>
-          <div className="mt-0.5 text-[10px] text-text-tertiary">{t("chat.manageBranchesDesc")}</div>
+          <div className="mt-0.5 text-[10px] leading-snug text-text-tertiary">{t("chat.branchesHint")}</div>
         </div>
         <div className="max-h-72 overflow-y-auto p-1.5">
           {branches.map((branch) => {

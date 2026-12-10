@@ -1361,7 +1361,8 @@ export function SettingsScreen({
                   { key: "useAlternateGreetings" as const, label: t("settings.altGreetingsRandom"), desc: t("settings.altGreetingsRandomDesc") },
                   { key: "mergeConsecutiveRoles" as const, label: t("settings.mergeRoles"), desc: t("settings.mergeRolesDesc") },
                   { key: "includeReasoningInContext" as const, label: t("settings.includeReasoningInContext"), desc: t("settings.includeReasoningInContextDesc") },
-                  { key: "replySuggestionsEnabled" as const, label: t("settings.replySuggestions"), desc: t("settings.replySuggestionsDesc") }
+                  { key: "replySuggestionsEnabled" as const, label: t("settings.replySuggestions"), desc: t("settings.replySuggestionsDesc") },
+                  { key: "homeCharacterSuggestionsEnabled" as const, label: t("settings.homeCharacterSuggestions"), desc: t("settings.homeCharacterSuggestionsDesc") }
                 ]).map((item) => (
                   <SettingRow key={item.key} toggle label={item.label} description={item.desc}>
                     <ToggleSwitch ariaLabel={item.label} checked={settings[item.key] === true} onChange={(e) => patch({ [item.key]: e.target.checked })} />

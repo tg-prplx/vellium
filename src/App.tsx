@@ -1,7 +1,7 @@
 import { NovelFeatureNotice } from "./components/NovelFeatureNotice";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { PluginActionBar, PluginActionModalHost, PluginActionToastHost, PluginFrame, PluginProvider, usePlugins } from "./features/plugins/PluginHost";
-import { I18nContext, translations, useI18n, type Locale } from "./shared/i18n";
+import { I18nContext, translations, useI18n, type Locale, type TranslationKey } from "./shared/i18n";
 import { api } from "./shared/api";
 import { TitleBar } from "./components/TitleBar";
 import { ImmersiveNavigation } from "./components/ImmersiveNavigation";
@@ -9,7 +9,7 @@ import { TaskManager } from "./components/TaskManager";
 import { UpdateNotification } from "./components/UpdateNotification";
 import type { BackgroundTaskScope } from "./shared/backgroundTasks";
 import type { AppSettings, PluginCatalog, PluginDescriptor } from "./shared/types/contracts";
-import { hasCompletedWelcomeTour, resetWelcomeTourProgress, WelcomeTour, WELCOME_TOUR_START_EVENT } from "./features/welcome/WelcomeTour";
+import { hasCompletedWelcomeTour, resetWelcomeTourProgress, WelcomeTour, WELCOME_TOUR_START_EVENT, type TourVariant } from "./features/welcome/WelcomeTour";
 import {
   applyStoredWallpaperTheme,
   applyWallpaperThemePalette,
@@ -56,6 +56,19 @@ type AppTab = {
   kind: "core" | "plugin";
   pluginUrl?: string;
   plugin?: PluginDescriptor;
+};
+
+/** One-line "what is this" under each navigation entry, so unfamiliar names explain themselves. */
+const TAB_DESCRIPTION_KEYS: Partial<Record<string, TranslationKey>> = {
+  chat: "tab.desc.chat",
+  live: "tab.desc.live",
+  writing: "tab.desc.writing",
+  novels: "tab.desc.novels",
+  characters: "tab.desc.characters",
+  lorebooks: "tab.desc.lorebooks",
+  knowledge: "tab.desc.knowledge",
+  "character-forge": "tab.desc.character-forge",
+  pets: "tab.desc.pets"
 };
 
 function TabIcon({ path }: { path: string }) {
@@ -386,7 +399,10 @@ function AppContent({
                     className={`app-nav-menu-item ${activeTab === tab.id ? "is-active" : ""}`}
                   >
                     <span className="app-nav-menu-icon"><TabIcon path={tab.icon} /></span>
-                    <span className="app-nav-menu-copy">{tab.label}</span>
+                    <span className="app-nav-menu-copy">
+                      <span className="app-nav-menu-title">{tab.label}</span>
+                      {TAB_DESCRIPTION_KEYS[tab.id] ? <small className="app-nav-menu-desc">{t(TAB_DESCRIPTION_KEYS[tab.id] as TranslationKey)}</small> : null}
+                    </span>
                     {activeTab === tab.id ? (
                       <svg className="app-nav-menu-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
@@ -489,9 +505,19 @@ function AppContent({
 function AppWorkspace({ locale }: { locale: Locale }) {
   const [activeTab, setActiveTab] = useState<string>("chat");
   const [welcomeTourOpen, setWelcomeTourOpen] = useState(() => !hasCompletedWelcomeTour());
+  const [tourVariant, setTourVariant] = useState<TourVariant>("welcome");
+  const welcomeTourOpenRef = useRef(welcomeTourOpen);
+  welcomeTourOpenRef.current = welcomeTourOpen;
 
   useEffect(() => {
-    const startTour = () => setWelcomeTourOpen(true);
+    // detail.variant picks the tour; detail.once skips a tour the user already finished or skipped.
+    const startTour = (event: Event) => {
+      const detail = (event as CustomEvent<{ variant?: unknown; once?: unknown } | undefined>).detail;
+      const variant: TourVariant = detail?.variant === "chat" ? "chat" : "welcome";
+      if (detail?.once === true && (welcomeTourOpenRef.current || hasCompletedWelcomeTour(variant))) return;
+      setTourVariant(variant);
+      setWelcomeTourOpen(true);
+    };
     window.addEventListener(WELCOME_TOUR_START_EVENT, startTour);
     return () => window.removeEventListener(WELCOME_TOUR_START_EVENT, startTour);
   }, []);
@@ -517,7 +543,8 @@ function AppWorkspace({ locale }: { locale: Locale }) {
       <AppContent locale={locale} activeTab={activeTab} setActiveTab={setActiveTab} />
       <WelcomeTour
         open={welcomeTourOpen}
-        onClose={() => setWelcomeTourOpen(false)}
+        variant={tourVariant}
+        onClose={() => { setWelcomeTourOpen(false); setTourVariant("welcome"); }}
         onNavigate={handleTourNavigate}
       />
       <NovelFeatureNotice enabled={!welcomeTourOpen} onOpen={()=>setActiveTab("novels")} />

@@ -166,6 +166,17 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
       providerType: "openai"
     },
   {
+    key: "opencode-go",
+    label: "OpenCode Go",
+    description: "OpenCode Go subscription for open models",
+    baseUrl: "https://opencode.ai/inference/go/v1",
+    defaultId: "opencode-go",
+    defaultName: "OpenCode Go",
+    apiKeyHint: "OpenCode API key",
+    localOnly: false,
+    providerType: "openai"
+  },
+  {
     key: "custom",
     label: "Custom",
     description: "Any OpenAI-compatible provider",

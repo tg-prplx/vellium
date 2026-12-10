@@ -66,3 +66,5 @@ export function useCharacterEngineOverview(chatId: string | null, branchId: stri
 
   return { overview, setOverview: acceptOverview, error, refresh };
 }
+
+export type CharacterEngineOverviewState = ReturnType<typeof useCharacterEngineOverview>;

@@ -8,6 +8,7 @@ import {
   type WriterSampler
 } from "./defs.js";
 import { getProviderRow } from "../../services/providerStore.js";
+import { applyProviderIdentityHeaders } from "../../services/providerSession.js";
 
 export function getWriterSettings() {
   const row = db.prepare("SELECT payload FROM settings WHERE id = 1").get() as { payload: string };
@@ -103,12 +104,13 @@ export async function callWriterLlm(systemPrompt: string, userPrompt: string, sa
         maxTokens: 2048
       }
     });
-    const response = await fetch(`${provider.base_url}/chat/completions`, {
+    const url = `${provider.base_url}/chat/completions`;
+    const response = await fetch(url, {
       method: "POST",
-      headers: {
+      headers: applyProviderIdentityHeaders(url, new Headers({
         "Content-Type": "application/json",
         Authorization: `Bearer ${provider.api_key_cipher}`
-      },
+      })),
       body: JSON.stringify({
         model: modelId,
         messages: [

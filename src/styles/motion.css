@@ -97,6 +97,9 @@
 
 /* ── Lists and cards: short cascades on first render. */
 .character-gallery-grid > .character-card,
+.character-gallery-grid > .character-card-wrap,
+.character-gallery-grid > .portrait-card,
+.character-gallery-grid > .portrait-card-create,
 .pet-asset-grid > .pet-asset-tile,
 .pet-state-list > .pet-state-row,
 .chat-character-picker-list > .chat-character-option,
@@ -144,8 +147,7 @@
 .message-more-menu-panel.is-down,
 .live-menu-panel,
 .chat-simple-more-menu[open] > .chat-simple-more-menu-panel,
-.task-manager-popover,
-.app-nav-menu {
+.task-manager-popover {
   transform-origin: top right;
   animation: vMotionPop var(--dur-2) var(--ease-out) backwards;
 }
@@ -159,7 +161,7 @@
   transform-origin: top left;
   animation: vMotionPop var(--dur-2) var(--ease-out) backwards;
 }
-.app-nav-menu { transform-origin: top center; }
+/* .app-nav-menu keeps its own navMenuIn (simple-chat.css): a generic pop would drop its translateX(-50%) centring. */
 
 /* Popover children follow a beat later so the surface lands first. */
 .live-menu-panel .live-session-menu > *,

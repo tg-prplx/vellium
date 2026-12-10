@@ -57,6 +57,8 @@ export interface CharacterEngineSettings {
   enabled: boolean;
   /** New chats start with the engine on for their characters. */
   enableForNewChats: boolean;
+  /** Light RP is meant to be cheap: the engine pauses there unless this (or the chat) allows it. */
+  runInLightRp: boolean;
   mode: CeMode;
   /** Analyze after this many new visible turns; 0 uses the mode default. */
   analysisEveryTurns: number;
@@ -122,6 +124,8 @@ export interface CeSessionConfig {
   chatId: string;
   enabled: boolean;
   mode: CeMode | null;
+  /** Run in Light RP for this chat; null follows the global "run in Light RP" setting. */
+  lightRp: boolean | null;
   subsystems: Partial<CeSubsystemFlags>;
   /** Characters currently not in the scene: they do not observe new events. */
   absentCharacterIds: string[];
@@ -262,11 +266,18 @@ export interface CeCharacterOverview {
   lastAnalyzedAt: string | null;
 }
 
+export type CeChatMode = "rp" | "light_rp" | "pure_chat";
+
 export interface CeSessionOverview {
   chatId: string;
   branchId: string;
   globalEnabled: boolean;
   session: CeSessionConfig;
+  /** The chat's current mode, and why the engine sits idle in it (null when it can run). */
+  chatMode: CeChatMode;
+  pausedFor: Exclude<CeChatMode, "rp"> | null;
+  /** Effective "run in Light RP" for this chat (session override, else global). */
+  runInLightRp: boolean;
   mode: CeMode;
   modelAvailable: boolean;
   pendingMessages: number;

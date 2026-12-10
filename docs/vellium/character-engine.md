@@ -3,7 +3,8 @@
 The Character Engine adds optional, persistent **subjective character state** to
 roleplay chats. It is off by default. It complements character cards, LoreBooks,
 scene state and ordinary chat history; it does not replace them or rewrite cards.
-Pure chat mode does not run the engine.
+Pure chat mode does not run the engine. Light RP pauses it by default (see
+[Chat modes](#chat-modes)).
 
 ## Start here
 
@@ -22,6 +23,24 @@ an existing chat starts from future accepted turns, rather than silently
 processing history written while disabled. Existing engine memories remain
 stored. **Analyze earlier history** explicitly opts into backfilling accepted
 history, including skipped baseline messages.
+
+## Chat modes
+
+| Chat mode | Engine |
+| --- | --- |
+| Full RP | Runs when the chat has the engine on. |
+| Light RP | Paused unless **Run in Light RP** is on globally or for the chat. |
+| Pure Chat | Never runs. |
+
+Light RP is the quick, low-cost mode, so by default the engine neither analyzes
+its turns nor adds notes to its prompt. Turns written while paused are not
+engine story: like Pure Chat turns, they are excluded from later analysis and
+backfill. **Settings → Character Engine → Run in Light RP** changes the default;
+the chat card's **Run in Light RP in this chat** overrides it for one chat.
+
+In Simple Mode the composer shows an engine chip once the master switch is on:
+on, off for this chat, paused for Light RP, analyzing, or missing a helper
+model (red dot). It opens the chat's engine card.
 
 ## Settings and precedence
 

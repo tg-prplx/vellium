@@ -4,7 +4,7 @@ import { AvatarBadge } from "../../components/AvatarBadge";
 import { ModalShell } from "../../components/ModalShell";
 import { ThreePanelLayout, PanelTitle, Badge, EmptyState } from "../../components/Panels";
 import { PluginActionBar, PluginSlotMount } from "../plugins/PluginHost";
-import { CharacterEngineCard } from "../characterEngine/public";
+import { CharacterEngineCard, CharacterEngineStatusChip, useCharacterEngineOverview } from "../characterEngine/public";
 import { api, resolveApiAssetUrl } from "../../shared/api";
 import { useI18n } from "../../shared/i18n";
 import { getSceneLevelTranslationKey, type SceneLevelAxis } from "../../shared/sceneLevels";
@@ -13,7 +13,7 @@ import { isLegacyChatFailure } from "../../shared/chatGenerationError";
 import { ContextManagerModal } from "./components/ContextManagerModal";
 import { ContextMeter } from "./components/ContextMeter";
 import { useContextBudget } from "./hooks/useContextBudget";
-import { useReplySuggestions, useReplySuggestionsSetting } from "./hooks/useReplySuggestions";
+import { useOptInSetting, useReplySuggestions, useReplySuggestionsSetting } from "./hooks/useReplySuggestions";
 import { ReplySuggestions } from "./components/ReplySuggestions";
 import { ChatGenerationFailure } from "./components/ChatGenerationFailure";
 import { SimpleChatControls } from "./components/SimpleChatControls";
@@ -75,7 +75,8 @@ import { AttachmentPreviewModal, type AttachmentViewerState } from "./components
 import { PersonaModal } from "./components/PersonaModal";
 import { CustomSceneFieldInput } from "./components/CustomSceneFieldInput";
 import { AttachmentCard } from "./components/AttachmentCard";
-import { ToolResultPreview, type ToolResultMediaItem } from "./components/ToolResultPreview";
+import { ReasoningBlock } from "./components/ReasoningBlock";
+import { ToolCallList } from "./components/ToolCallList";
 import { SceneControlsEditor } from "./components/SceneControlsEditor";
 import { SimpleSceneModal } from "./components/SimpleSceneModal";
 import { BranchManager } from "./components/BranchManager";
@@ -86,11 +87,13 @@ import { ChatHistorySearch } from "./components/ChatHistorySearch";
 import { ChatRpPresets } from "./components/ChatRpPresets";
 import { SimpleInspectorNavigation, type SimpleInspectorSection } from "./components/SimpleInspectorNavigation";
 import { SimpleChatActionsMenu } from "./components/SimpleChatActionsMenu";
+import { ChatTourButton } from "./components/ChatTourButton";
 import { RpReasoningToggle } from "./components/RpReasoningToggle";
 import { ChatModeHint } from "./components/ChatModeHint";
 import { ChatSystemPromptField } from "./components/ChatSystemPromptField";
 import { ModelSetupNotice } from "./components/ModelSetupNotice";
 import { SamplerPresetSelect } from "./components/SamplerPresetSelect";
+import { SimpleHomeCharacters, LibraryLink, characterMeta } from "./components/SimpleHomeCharacters";
 import {
   failBackgroundTask,
   finishBackgroundTask,
@@ -109,11 +112,6 @@ import { useLiveChatContextSync } from "./hooks/useLiveChatContextSync";
 import { useChatStreaming } from "./hooks/useChatStreaming";
 import { usePromptStack } from "./hooks/usePromptStack";
 import { useComposerAttachments } from "./hooks/useComposerAttachments";
-
-/** Second line in character pickers: tags, else the description; nothing rather than filler. */
-function characterMeta(character: { tags?: string[]; description?: string; personality?: string }) {
-  return character.tags?.slice(0, 2).join(" · ") || character.description || character.personality || "";
-}
 
 export function ChatScreen() {
   const { t } = useI18n();
@@ -143,7 +141,6 @@ export function ChatScreen() {
   const {
     streamText, streaming, streamingChatId, streamingCharacterName,
     streamingToolCalls, streamingReasoningCalls,
-    streamingToolsExpanded, setStreamingToolsExpanded,
     streamingReasoningExpanded, setStreamingReasoningExpanded,
     startStreamingUi, stopStreamingUi, handleStreamingToolEvent, appendStreamDelta
   } = useChatStreaming(activeBranchId, clearGenerationFailure);
@@ -299,6 +296,8 @@ export function ChatScreen() {
     [backgroundTasks]
   );
   const chatGenerationBusy = streaming || autoConvoRunning || Boolean(activeBackgroundChatTask);
+  // One engine overview request feeds both the composer chip and the inspector card.
+  const characterEngine = useCharacterEngineOverview(activeChat?.id ?? null, activeBranchId, chatGenerationBusy, messages);
   const { isFileDropActive, composerFileDropProps } = useComposerFileDrop({
     disabled: chatGenerationBusy || uploading,
     onFiles: (files) => { void uploadComposerFiles(files); }
@@ -344,6 +343,8 @@ export function ChatScreen() {
     return buildActivePersonaPayload(activePersona, t("chat.user"));
   }, [activePersona, t]);
   const replySuggestionsEnabled = useReplySuggestionsSetting();
+  // Off by default: character art on the start screen is not something everyone wants in plain view.
+  const homeCharacterSuggestions = useOptInSetting("homeCharacterSuggestionsEnabled");
   const lastAssistantMessageId = useMemo(() => {
     const last = [...messages].reverse().find((message) => message.role !== "tool");
     return last && last.role === "assistant" && !isLegacyChatFailure(last) ? last.id : null;
@@ -384,7 +385,8 @@ export function ChatScreen() {
     });
     return () => window.cancelAnimationFrame(frame);
     // Timeline identity, not length: a swapped reply variant changes height without adding rows.
-  }, [messages, streamText]);
+    // Live reasoning and tool rows grow the streaming reply before any answer text arrives.
+  }, [messages, streamText, streamingReasoningCalls, streamingToolCalls]);
 
   useLayoutEffect(() => {
     if (!simpleModeActive || simpleHomeState) {
@@ -894,18 +896,6 @@ export function ChatScreen() {
   async function handleExportChatJson() {
     if (!activeChat || exportingChat) return;
     setErrorText(""); return exportChatJson(activeChat.id, activeChat.title, activeBranchId || undefined);
-  }
-
-  function renderToolResultPreview(result: string, summary?: string, media?: ToolResultMediaItem[]) {
-    return (
-      <ToolResultPreview
-        result={result}
-        summary={summary}
-        media={media}
-        onPreview={previewAttachment}
-        t={t}
-      />
-    );
   }
 
   function resolveAttachmentHref(att: FileAttachment): string | null {
@@ -1729,6 +1719,7 @@ export function ChatScreen() {
                     }}
                     className={`chat-simple-action-button ${showCharacterPicker || showMultiCharPanel ? "is-active" : ""}`}
                     title={t("tab.characters")}
+                    aria-label={t("tab.characters")}
                     aria-pressed={showCharacterPicker || showMultiCharPanel}
                   >
                     <svg className="chat-simple-action-icon h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -2188,12 +2179,13 @@ export function ChatScreen() {
                     )}
                     <button onClick={handleRegenerate}
                       disabled={chatGenerationBusy || !activeChat || messages.length === 0}
-                      className="chat-simple-thread-action-btn" aria-label={t("chat.regenerate")} title={t("chat.regenerate")}>
+                      className="chat-simple-thread-action-btn" aria-label={t("chat.regenerate")} title={t("chat.regenerateLastHint")}>
                       <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h4.586M20 20v-5h-4.586M4.93 9A8 8 0 0119.07 9M19.07 15A8 8 0 014.93 15" />
                       </svg>
                       <span>{t("chat.regenerate")}</span>
                     </button>
+                    <ChatTourButton autoStart={simpleModeActive && !simpleHomeState && messages.length > 0} />
                     <SimpleChatActionsMenu
                       compressDisabled={chatGenerationBusy || !activeChat || messages.length < 4}
                       compressing={compressing}
@@ -2282,7 +2274,8 @@ export function ChatScreen() {
                         openEditMultiCharPicker();
                       }}
                       className="chat-multi-bar-add"
-                      title={t("chat.multiChar")}
+                      title={t("chat.addParticipantHint")}
+                      aria-label={t("chat.addParticipantHint")}
                     >
                       <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                         <path strokeLinecap="round" strokeLinejoin="round" d="M12 4v16m8-8H4" />
@@ -2311,8 +2304,13 @@ export function ChatScreen() {
                 <h2 className="chat-simple-hero-title">
                   {t("chat.startConvo")}
                 </h2>
-                <p className="chat-simple-hero-subtitle">{t("chat.startConvoDesc")}</p>
+                <p className="chat-simple-hero-subtitle">{t(homeCharacterSuggestions && chatMode !== "pure_chat" && characters.length > 0 ? "chat.startConvoDescRp" : "chat.startConvoDesc")}</p>
                 {needsModel && !showModelSelector && <ModelSetupNotice hasProviders={providers.length > 0} onChooseModel={() => setShowModelSelector(true)} />}
+                {homeCharacterSuggestions && chatMode !== "pure_chat" && (
+                  <SimpleHomeCharacters characters={characters} chats={chats} disabled={chatGenerationBusy}
+                    onStart={(characterId) => { void handleCreateChat(characterId); }}
+                    onBrowseAll={() => { openSimpleSidebar(true); setShowMultiCharPanel(false); setShowCharacterPicker(true); setMultiCharPickerMode("new"); }} />
+                )}
               </div>
             )}
 
@@ -2341,7 +2339,6 @@ export function ChatScreen() {
                 const relatedReasoningMessages = groupedToolsByParent.reasoningGrouped.get(msg.id) || [];
                 const relatedToolMessages = groupedToolsByParent.toolGrouped.get(msg.id) || [];
                 const reasoningPanelOpen = reasoningPanelsExpanded[msg.id] === true;
-                const toolPanelOpen = toolPanelsExpanded[msg.id] === true;
                 const inlineReasoning = msg.role === "assistant"
                   ? parseInlineReasoning(msg.content)
                   : { content: msg.content, reasoning: "" };
@@ -2406,24 +2403,14 @@ export function ChatScreen() {
                     ) : (
                       <>
                         {!zenMode && displayReasoningText && (
-                          <div className="mb-2 rounded-md border border-border-subtle bg-bg-tertiary/80">
-                            <button
-                              onClick={() => {
-                                setReasoningPanelsExpanded((prev) => ({ ...prev, [msg.id]: !reasoningPanelOpen }));
-                              }}
-                              className="flex w-full items-center justify-between px-2 py-1.5 text-left"
-                            >
-                              <span className="text-[11px] font-semibold text-text-secondary">{t("chat.reasoning")}</span>
-                              <svg className={`h-3.5 w-3.5 text-text-tertiary transition-transform ${reasoningPanelOpen ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                              </svg>
-                            </button>
-                            {reasoningPanelOpen && (
-                              <div className="border-t border-border-subtle px-2 py-2">
-                                <div className="whitespace-pre-wrap wrap-break-word text-xs leading-relaxed text-text-secondary">{displayReasoningText}</div>
-                              </div>
-                            )}
-                          </div>
+                          <ReasoningBlock text={displayReasoningText} open={reasoningPanelOpen} t={t}
+                            onToggle={() => setReasoningPanelsExpanded((prev) => ({ ...prev, [msg.id]: !reasoningPanelOpen }))} />
+                        )}
+                        {!zenMode && relatedToolMessages.length > 0 && (
+                          <ToolCallList onPreview={previewAttachment} t={t} calls={relatedToolMessages.map((item) => ({
+                            id: item.id, name: item.payload.name, args: item.payload.args, result: item.payload.result,
+                            resultSummary: item.payload.resultSummary, media: item.payload.media
+                          }))} />
                         )}
                         <div className="prose-chat" dangerouslySetInnerHTML={{
                           __html: renderContentWithFallback(
@@ -2474,39 +2461,6 @@ export function ChatScreen() {
                                 </div>
                               ))}
                             </div>
-                          </div>
-                        )}
-                        {!zenMode && relatedToolMessages.length > 0 && (
-                          <div className="chat-tool-stack mt-2">
-                            <button
-                              onClick={() => {
-                                setToolPanelsExpanded((prev) => ({ ...prev, [msg.id]: !toolPanelOpen }));
-                              }}
-                              className="chat-tool-stack-trigger"
-                            >
-                              <span className="text-[11px] font-semibold text-text-secondary">
-                                {t("chat.toolCall")} ({relatedToolMessages.length})
-                              </span>
-                              <svg className={`h-3.5 w-3.5 text-text-tertiary transition-transform ${toolPanelOpen ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                                <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                              </svg>
-                            </button>
-                            {toolPanelOpen && (
-                              <div className="chat-tool-stack-body">
-                                {relatedToolMessages.map((item) => {
-                                  const payload = item.payload;
-                                  return (
-                                    <div key={item.id} className="chat-tool-entry">
-                                      <div className="chat-tool-entry-title">{payload.name}</div>
-                                      <div className="chat-tool-entry-label">{t("chat.args")}</div>
-                                      <pre className="tool-result-code is-compact">{payload.args || "{}"}</pre>
-                                      <div className="chat-tool-entry-label">{t("chat.result")}</div>
-                                      {renderToolResultPreview(payload.result, payload.resultSummary, payload.media)}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                            )}
                           </div>
                         )}
                         <PluginSlotMount
@@ -2579,32 +2533,15 @@ export function ChatScreen() {
                     </div>
                   </div>
                   {!zenMode && streamingReasoningCalls.length > 0 && (
-                    <div className="mb-2 rounded-md border border-border-subtle bg-bg-tertiary/80">
-                      <button
-                        onClick={() => setStreamingReasoningExpanded((prev) => !prev)}
-                        className="flex w-full items-center justify-between px-2 py-1.5 text-left"
-                      >
-                        <span className="flex items-center gap-1 text-[11px] font-semibold text-text-secondary">
-                          {streamingReasoningCalls.some((call) => call.status === "running") && (
-                            <svg className="h-3 w-3 animate-spin text-text-tertiary" viewBox="0 0 24 24" fill="none">
-                              <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" className="opacity-30" />
-                              <path d="M21 12a9 9 0 00-9-9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                            </svg>
-                          )}
-                          {t("chat.reasoning")}
-                        </span>
-                        <svg className={`h-3.5 w-3.5 text-text-tertiary transition-transform ${streamingReasoningExpanded ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                        </svg>
-                      </button>
-                      {streamingReasoningExpanded && (
-                        <div className="border-t border-border-subtle px-2 py-2">
-                          <div className="whitespace-pre-wrap wrap-break-word text-xs leading-relaxed text-text-secondary">
-                            {streamingReasoningCalls.map((call) => String(call.result || "")).join("\n")}
-                          </div>
-                        </div>
-                      )}
-                    </div>
+                    <ReasoningBlock text={streamingReasoningCalls.map((call) => String(call.result || "")).join("\n")} t={t}
+                      running={!streamText && streamingReasoningCalls.some((call) => call.status === "running") && !streamingToolCalls.some((call) => call.status === "running")}
+                      open={streamingReasoningExpanded} onToggle={() => setStreamingReasoningExpanded((prev) => !prev)} />
+                  )}
+                  {!zenMode && streamingToolCalls.length > 0 && (
+                    <ToolCallList onPreview={previewAttachment} t={t} calls={streamingToolCalls.map((call) => {
+                      const parsedResult = parseToolResultDisplay(String(call.result || ""));
+                      return { id: call.callId, name: call.name, args: call.args, result: parsedResult.result, resultSummary: parsedResult.resultSummary, media: parsedResult.media, running: call.status === "running" };
+                    })} />
                   )}
                   <div className="chat-stream-content chat-stream-live">
                     {streamText ? (
@@ -2621,56 +2558,6 @@ export function ChatScreen() {
                       </span>
                     )}
                   </div>
-                  {!zenMode && streamingToolCalls.length > 0 && (
-                    <div className="chat-tool-stack is-streaming mt-2">
-                      <button
-                        onClick={() => setStreamingToolsExpanded((prev) => !prev)}
-                        className="chat-tool-stack-trigger"
-                      >
-                        <span className="flex items-center gap-1 text-[11px] font-semibold text-text-secondary">
-                          {streamingToolCalls.some((call) => call.status === "running") && (
-                            <svg className="h-3 w-3 animate-spin text-warning" viewBox="0 0 24 24" fill="none">
-                              <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" className="opacity-30" />
-                              <path d="M21 12a9 9 0 00-9-9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                            </svg>
-                          )}
-                          {t("chat.toolCall")} ({streamingToolCalls.length})
-                        </span>
-                        <svg className={`h-3.5 w-3.5 text-text-tertiary transition-transform ${streamingToolsExpanded ? "rotate-180" : ""}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M19 9l-7 7-7-7" />
-                        </svg>
-                      </button>
-                      {streamingToolsExpanded && (
-                        <div className="chat-tool-stack-body">
-                          {streamingToolCalls.map((call) => (
-                            (() => {
-                              const parsedResult = parseToolResultDisplay(String(call.result || ""));
-                              return (
-                                <div key={call.callId} className="chat-tool-entry">
-                                  <div className="flex items-center justify-between gap-2">
-                                    <span className="truncate text-[11px] font-semibold text-text-primary">{call.name}</span>
-                                    {call.status === "running" ? (
-                                      <span className="flex items-center gap-1 text-[10px] text-warning">
-                                        <svg className="h-3 w-3 animate-spin" viewBox="0 0 24 24" fill="none">
-                                          <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="2" className="opacity-30" />
-                                          <path d="M21 12a9 9 0 00-9-9" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-                                        </svg>
-                                        {t("chat.running")}
-                                      </span>
-                                    ) : (
-                                      <span className="text-[10px] text-success">{t("chat.done")}</span>
-                                    )}
-                                  </div>
-                                  <pre className="tool-result-code is-compact">{call.args || "{}"}</pre>
-                                  {call.result && renderToolResultPreview(parsedResult.result, parsedResult.resultSummary, parsedResult.media)}
-                                </div>
-                              );
-                            })()
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  )}
                       </>
                     );
                   })()}
@@ -2730,11 +2617,11 @@ export function ChatScreen() {
                     : "h-[80px] w-full resize-none rounded-xl border border-border bg-bg-primary px-4 py-2.5 pr-10 text-sm text-text-primary placeholder:text-text-tertiary"}
                   aria-label={t("chat.writeMessage")}
                   title={t("chat.placeholder")}
-                  placeholder={simpleHomeState ? t(chatMode === "pure_chat" ? "chat.simplePlaceholderPure" : "chat.simplePlaceholder") : t(simpleModeActive ? "chat.writeMessage" : "chat.placeholder")} />
+                  placeholder={simpleHomeState ? t(chatMode === "pure_chat" ? "chat.simplePlaceholderPure" : "chat.simplePlaceholder") : t("chat.placeholder")} />
                 {simpleModeActive && (
                   <div className="chat-simple-composer-bar">
                     <button onClick={() => fileInputRef.current?.click()} disabled={uploading}
-                      className="chat-simple-bar-btn" title={t("chat.attachFile")}>
+                      className="chat-simple-bar-btn" title={t("chat.attachFile")} aria-label={t("chat.attachFile")}>
                       {uploading ? (
                         <svg className="h-4 w-4 animate-spin" fill="none" viewBox="0 0 24 24">
                           <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
@@ -2748,6 +2635,12 @@ export function ChatScreen() {
                     </button>
                     <SimpleChatControls
                       contextPreview={contextMeter}
+                      engineStatus={activeChat ? (
+                        <CharacterEngineStatusChip overview={characterEngine.overview} chatMode={chatMode}
+                          open={simpleInspectorOpen && simpleInspectorSection === "advanced"}
+                          onOpen={() => { setSimpleSceneOpen(false); setSimpleInspectorSection("advanced"); openSimpleInspector(true);
+                            window.requestAnimationFrame(() => document.getElementById("chat-character-engine-card")?.scrollIntoView({ block: "nearest", behavior: "smooth" })); }} />
+                      ) : null}
                       modelLabel={activeModelDisplayLabel}
                       modelTriggerRef={modelSelectorTriggerRef}
                       modelOpen={showModelSelector}
@@ -2767,12 +2660,17 @@ export function ChatScreen() {
                       <span className="chat-simple-bar-mode">{activeBackgroundChatTask.label}</span>
                     )}
                     <button onClick={chatGenerationBusy ? handleAbort : (hasDraftPayload ? handleSend : handleRegenerate)}
-                      aria-label={chatGenerationBusy ? t("chat.stop") : hasDraftPayload ? t("chat.send") : t("chat.regenerate")}
+                      aria-label={chatGenerationBusy ? t("chat.stop") : hasDraftPayload ? t("chat.send") : t("chat.resend")}
+                      title={chatGenerationBusy ? t("chat.stop") : hasDraftPayload ? t("chat.sendHint") : canResendLast ? t("chat.resendHint") : t("chat.sendEmptyHint")}
                       disabled={uploading || (!chatGenerationBusy && !hasDraftPayload && !canResendLast)}
-                      className={`chat-simple-send-btn ${chatGenerationBusy ? "is-stop" : ""}`}>
+                      className={`chat-simple-send-btn ${chatGenerationBusy ? "is-stop" : ""} ${!chatGenerationBusy && !hasDraftPayload && canResendLast ? "is-regenerate" : ""}`}>
                       {chatGenerationBusy ? (
                         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                           <rect x="6" y="6" width="12" height="12" rx="1" />
+                        </svg>
+                      ) : !hasDraftPayload && canResendLast ? (
+                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h4.586M20 20v-5h-4.586M4.93 9A8 8 0 0119.07 9M19.07 15A8 8 0 014.93 15" />
                         </svg>
                       ) : (
                         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -2986,7 +2884,7 @@ export function ChatScreen() {
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <div className="text-sm font-medium text-text-primary">{t(simpleModeActive ? "chat.userPersona" : "chat.contextSetup")}</div>
-                    {!simpleModeActive && <div className="mt-0.5 text-[11px] text-text-tertiary">{t("chat.userPersona")} / {t("chat.lorebook")} / RAG</div>}
+                    <div className="mt-0.5 text-[11px] text-text-tertiary">{simpleModeActive ? t("chat.personaInspectorHint") : `${t("chat.userPersona")} / ${t("chat.lorebook")} / RAG`}</div>
                   </div>
                   <button
                     data-modal-trigger="persona"
@@ -3012,7 +2910,8 @@ export function ChatScreen() {
                     <div className="text-[10px] uppercase tracking-[0.08em] text-text-tertiary">{t("chat.lorebook")}</div>
                     {selectedLorebooks.length > 0 && <span className="text-[10px] text-text-tertiary">{selectedLorebooks.length}</span>}
                   </div>
-                  <p className="mb-2 text-[11px] text-text-tertiary">{t("chat.lorebookSelectionHint")}</p>
+                  <p className="mb-2 text-[11px] text-text-tertiary">{t(lorebooks.length > 0 ? "chat.lorebookSelectionHint" : "chat.lorebooksEmptyHint")}
+                    {lorebooks.length === 0 && <LibraryLink tab="lorebooks" />}</p>
                   <div className="space-y-1.5">
                     <button
                       onClick={() => { void saveLorebooksForChat([]); }}
@@ -3054,9 +2953,7 @@ export function ChatScreen() {
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <div className="text-sm font-medium text-text-primary">{t("chat.ragEnabled")}</div>
-                      {chatRagEnabled && <div className="mt-0.5 text-[11px] text-text-tertiary">
-                        {t("chat.ragTopK")}: {chatRagTopK}
-                      </div>}
+                      <div className="mt-0.5 text-[11px] text-text-tertiary">{chatRagEnabled ? `${t("chat.ragTopK")}: ${chatRagTopK}` : t("chat.ragHint")}</div>
                     </div>
                     <input
                       type="checkbox"
@@ -3068,7 +2965,7 @@ export function ChatScreen() {
                   <div className="mt-2 space-y-1" hidden={!chatRagEnabled}>
                     <div className="text-[10px] uppercase tracking-[0.08em] text-text-tertiary">{t("chat.ragCollections")}</div>
                     {chatRagCollectionsAvailable.length === 0 ? (
-                      <p className="text-[10px] text-text-tertiary">{t("chat.ragNoCollections")}</p>
+                      <p className="text-[10px] text-text-tertiary">{t("chat.ragNoCollections")}<LibraryLink tab="knowledge" /></p>
                     ) : (
                       chatRagCollectionsAvailable.map((collection) => {
                         const checked = chatRagCollectionIds.includes(collection.id);
@@ -3107,8 +3004,8 @@ export function ChatScreen() {
               )}
             </div>
 
-            <CharacterEngineCard chatId={activeChat?.id ?? null} branchId={activeBranchId} busy={chatGenerationBusy} historyRevision={messages}
-              hidden={simpleModeActive && simpleInspectorSection !== "advanced"} pureChatMode={pureChatMode} />
+            <CharacterEngineCard chatId={activeChat?.id ?? null} branchId={activeBranchId} busy={chatGenerationBusy} engine={characterEngine}
+              hidden={simpleModeActive && simpleInspectorSection !== "advanced"} chatMode={chatMode} />
 
             {!simpleModeActive && (
               <div>

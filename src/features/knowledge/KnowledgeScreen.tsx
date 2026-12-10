@@ -343,6 +343,10 @@ export function KnowledgeScreen() {
               <div className="ui-help-card-title">{t("knowledge.howItWorksVector")}</div>
               <div className="ui-help-card-text">{t("knowledge.howItWorksVectorDesc")}</div>
             </div>
+            <div className="ui-help-card">
+              <div className="ui-help-card-title">{t("knowledge.connectTitle")}</div>
+              <div className="ui-help-card-text">{t("knowledge.connectDesc")}</div>
+            </div>
             {status ? <Notice>{status}</Notice> : null}
           </div>
         </>

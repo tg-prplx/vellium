@@ -19,7 +19,6 @@ export function useChatStreaming(
   const [streamingCharacterName, setStreamingCharacterName] = useState<string | null>(null);
   const [streamingToolCalls, setStreamingToolCalls] = useState<StreamingToolCall[]>([]);
   const [streamingReasoningCalls, setStreamingReasoningCalls] = useState<StreamingToolCall[]>([]);
-  const [streamingToolsExpanded, setStreamingToolsExpanded] = useState(false);
   const [streamingReasoningExpanded, setStreamingReasoningExpanded] = useState(false);
 
   function startStreamingUi(characterName: string | null, chatId: string, branchId = activeBranchId) {
@@ -30,7 +29,6 @@ export function useChatStreaming(
     setStreamingCharacterName(characterName);
     setStreamingToolCalls([]);
     setStreamingReasoningCalls([]);
-    setStreamingToolsExpanded(false);
     setStreamingReasoningExpanded(false);
   }
 
@@ -41,7 +39,6 @@ export function useChatStreaming(
     setStreamingCharacterName(null);
     setStreamingToolCalls([]);
     setStreamingReasoningCalls([]);
-    setStreamingToolsExpanded(false);
     setStreamingReasoningExpanded(false);
   }
 
@@ -52,11 +49,6 @@ export function useChatStreaming(
     args?: string;
     result?: string;
   }) {
-    if (event.name === REASONING_CALL_NAME) {
-      if (event.phase !== "done") setStreamingReasoningExpanded(true);
-    } else if (event.phase !== "done") {
-      setStreamingToolsExpanded(true);
-    }
     const targetSetter = event.name === REASONING_CALL_NAME ? setStreamingReasoningCalls : setStreamingToolCalls;
     targetSetter((prev) => {
       const callId = String(event.callId || "").trim() || `${event.name || "tool"}-${Date.now()}`;
@@ -100,8 +92,6 @@ export function useChatStreaming(
     streamingCharacterName,
     streamingToolCalls,
     streamingReasoningCalls,
-    streamingToolsExpanded,
-    setStreamingToolsExpanded,
     streamingReasoningExpanded,
     setStreamingReasoningExpanded,
     startStreamingUi,

@@ -51,7 +51,7 @@ function memoryQuery(branchId: string | null | undefined, query: CeMemoryQuery) 
   return text ? `?${text}` : "";
 }
 
-export type CeSessionPatch = Partial<Pick<CeSessionConfig, "enabled" | "mode" | "subsystems" | "absentCharacterIds">> & { analyzeHistory?: boolean };
+export type CeSessionPatch = Partial<Pick<CeSessionConfig, "enabled" | "mode" | "lightRp" | "subsystems" | "absentCharacterIds">> & { analyzeHistory?: boolean };
 export type CeManualStatePatch = {
   emotions?: Partial<CeEmotionVector>;
   relationship?: { target: string; name?: string; values: Partial<CeRelationshipVector> };

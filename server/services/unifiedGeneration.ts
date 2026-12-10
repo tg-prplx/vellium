@@ -3,6 +3,7 @@ import { splitThinkContent } from "../modules/chat/reasoning.js";
 import { buildKoboldSamplerConfig, buildOpenAiSamplingPayload, normalizeApiParamPolicy } from "./apiParamPolicy.js";
 import { completeCustomAdapter } from "./customProviderAdapters.js";
 import { fetchProviderResponse } from "./providerHttp.js";
+import { withProviderSession } from "./providerSession.js";
 import { fetchChatStream } from "../modules/chat/streamRequest.js";
 import { readOpenAiTextStream } from "./openAiTextStream.js";
 import { buildKoboldGenerateBody, extractKoboldGeneratedText, normalizeProviderType, requestKoboldGenerate } from "./providerApi.js";
@@ -240,9 +241,10 @@ export async function unifiedGenerateText(params: {
     },
     signal: params.signal
   };
-  const response = params.onText
-    ? await fetchChatStream(`${baseUrl}/chat/completions`, init, payload)
-    : await fetchProviderResponse(`${baseUrl}/chat/completions`, { ...init, body: JSON.stringify(payload) });
+  const send = () => params.onText
+    ? fetchChatStream(`${baseUrl}/chat/completions`, init, payload)
+    : fetchProviderResponse(`${baseUrl}/chat/completions`, { ...init, body: JSON.stringify(payload) });
+  const response = await (params.promptCacheKey ? withProviderSession(params.promptCacheKey, send) : send());
   if (!response.ok) {
     const errText = await response.text().catch(() => "");
     const schemaRejected=params.responseFormat && params.allowUnstructuredFallback &&

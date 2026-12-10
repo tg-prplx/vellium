@@ -164,6 +164,7 @@ function getSettings() {
     rpReasoningEnabled: stored.rpReasoningEnabled === true,
     includeReasoningInContext: stored.includeReasoningInContext !== false,
     replySuggestionsEnabled: stored.replySuggestionsEnabled === true,
+    homeCharacterSuggestionsEnabled: stored.homeCharacterSuggestionsEnabled === true,
     agentsEnabled: stored.agentsEnabled === true,
     agentWorkspaceToolsEnabled: stored.agentWorkspaceToolsEnabled !== false,
     agentCommandToolEnabled: stored.agentCommandToolEnabled !== false,
@@ -482,6 +483,9 @@ router.patch("/", (req, res) => {
     replySuggestionsEnabled: patchData.replySuggestionsEnabled === undefined
       ? current.replySuggestionsEnabled
       : patchData.replySuggestionsEnabled === true,
+    homeCharacterSuggestionsEnabled: patchData.homeCharacterSuggestionsEnabled === undefined
+      ? current.homeCharacterSuggestionsEnabled
+      : patchData.homeCharacterSuggestionsEnabled === true,
     agentsEnabled: patchData.agentsEnabled === undefined ? current.agentsEnabled : patchData.agentsEnabled === true,
     agentWorkspaceToolsEnabled: patchData.agentWorkspaceToolsEnabled === undefined
       ? current.agentWorkspaceToolsEnabled

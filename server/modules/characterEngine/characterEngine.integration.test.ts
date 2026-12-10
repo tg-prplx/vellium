@@ -266,6 +266,29 @@ describe.sequential("character engine HTTP and persistence integration", () => {
     for (const table of ["ce_events", "ce_analysis_log", "ce_runs", "ce_retrievals"]) expect(count(table, f)).toBe(0);
   });
 
+  it("pauses in Light RP by default and runs there once the chat allows it", async () => {
+    const f = await fixture();
+    await manual(f, "LIGHT_RP_ENGINE_PRIVATE_MEMORY");
+    await json("/api/rp/scene-state", { chatId: f.chatId, chatMode: "light_rp", pureChatMode: false });
+    const paused = await json(`${ce}/chats/${f.chatId}/overview`, undefined, "GET");
+    expect(paused).toMatchObject({ chatMode: "light_rp", pausedFor: "light_rp", runInLightRp: false, session: { lightRp: null } });
+    analysisReply = body => analysis(f.name, "Light RP must not be learned while paused", body);
+    const pausedRows = await send(f, "LIGHT_RP_PAUSED_TURN");
+    expect(calls.map(call => call.kind)).toEqual(["chat"]);
+    expect(JSON.stringify(modelCalls("chat")[0].body.messages)).not.toContain("LIGHT_RP_ENGINE_PRIVATE_MEMORY");
+    expect(db.prepare<[string], { ce_eligible: number }>("SELECT ce_eligible FROM messages WHERE id = ?").get(pausedRows.at(-1)!.id)!.ce_eligible).toBe(0);
+
+    const allowed = await json(`${ce}/chats/${f.chatId}/session`, { branchId: f.branchId, lightRp: true }, "PATCH");
+    expect(allowed).toMatchObject({ pausedFor: null, runInLightRp: true, session: { lightRp: true } });
+    const runningRows = await send(f, "LIGHT_RP_ALLOWED_TURN");
+    expect(JSON.stringify(modelCalls("chat").at(-1)!.body.messages)).toContain("LIGHT_RP_ENGINE_PRIVATE_MEMORY");
+    expect(db.prepare<[string], { ce_eligible: number }>("SELECT ce_eligible FROM messages WHERE id = ?").get(runningRows.at(-1)!.id)!.ce_eligible).toBe(1);
+
+    await json(`${ce}/chats/${f.chatId}/session`, { branchId: f.branchId, lightRp: null }, "PATCH");
+    await patchEngine({ runInLightRp: true });
+    expect(await json(`${ce}/chats/${f.chatId}/overview`, undefined, "GET")).toMatchObject({ pausedFor: null, runInLightRp: true, session: { lightRp: null } });
+  });
+
   it("keeps Pure Chat out of engine context and historical learning even after returning to roleplay", async () => {
     const f = await fixture();
     await manual(f, "ONLY_RP_ENGINE_PRIVATE_MEMORY");

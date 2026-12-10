@@ -34,6 +34,8 @@
 @import "./styles/motion.css";
 /* Shared UI kit comes last so screen stylesheets cannot restyle shared controls. */
 @import "./styles/ui-kit.css";
+/* Screens fill the window edge to edge on desktop; after the kit so panel shapes give way. */
+@import "./styles/flush-screens.css";
 
 @import "./styles/novels.css";
 

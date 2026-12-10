@@ -1,4 +1,5 @@
 import { roughTokenCount } from "../../db/utils.js";
+import type { PriorToolCall } from "../../domain/rpEngine.js";
 import { isLegacyChatFailure } from "../../../src/shared/chatGenerationError.js";
 
 const REASONING_CALL_NAME = "__reasoning__";
@@ -13,7 +14,40 @@ interface TimelineMessage {
 
 export type ReasoningAwareMessage<T extends TimelineMessage> = T & {
   reasoningContent?: string;
+  toolHistory?: PriorToolCall[];
 };
+
+const PRIOR_TOOL_ARGS_MAX = 1500;
+const PRIOR_TOOL_RESULT_MAX = 600;
+
+function clip(text: string, max: number) {
+  return text.length > max ? `${text.slice(0, max)}…` : text;
+}
+
+/**
+ * A stored tool row as a compact prior call. Images become a short note (their
+ * links already live in the reply); long results are clipped so replayed history
+ * stays cheap.
+ */
+export function extractStoredToolCall(content: string, fallbackId: string): PriorToolCall | null {
+  try {
+    const parsed = JSON.parse(String(content || "")) as { kind?: unknown; name?: unknown; callId?: unknown; args?: unknown; result?: unknown };
+    const name = typeof parsed.name === "string" ? parsed.name.trim() : "";
+    if (parsed.kind !== "tool_call" || !name || name === REASONING_CALL_NAME) return null;
+    const rawArgs = typeof parsed.args === "string" ? parsed.args.trim() : "";
+    let args = "{}";
+    try { if (rawArgs) { JSON.parse(rawArgs); args = rawArgs.length <= PRIOR_TOOL_ARGS_MAX ? rawArgs : "{}"; } } catch { args = "{}"; }
+    const media = extractStoredMediaReferences(content);
+    const rawResult = typeof parsed.result === "string" ? parsed.result.trim() : "";
+    const result = media.length
+      ? media.length === 1 ? "Image generated and shown to the user." : `${media.length} images generated and shown to the user.`
+      : clip(rawResult || "(empty)", PRIOR_TOOL_RESULT_MAX);
+    const callId = typeof parsed.callId === "string" && parsed.callId.trim() ? parsed.callId.trim() : fallbackId;
+    return { id: callId, name, args, result };
+  } catch {
+    return null;
+  }
+}
 
 interface StoredMediaReference {
   url: string;
@@ -87,8 +121,15 @@ export function buildReasoningAwareTimeline<T extends TimelineMessage>(
 ): Array<ReasoningAwareMessage<T>> {
   const reasoningByParent = new Map<string, string[]>();
   const mediaByParent = new Map<string, StoredMediaReference[]>();
+  const toolsByParent = new Map<string, PriorToolCall[]>();
   for (const message of timeline) {
     if (message.role !== "tool" || !message.parentId) continue;
+    const priorCall = extractStoredToolCall(message.content, `prior_${message.id}`);
+    if (priorCall) {
+      const values = toolsByParent.get(message.parentId) ?? [];
+      values.push(priorCall);
+      toolsByParent.set(message.parentId, values);
+    }
     if (includeReasoning) {
       const reasoning = extractStoredReasoning(message.content);
       if (reasoning) {
@@ -114,11 +155,13 @@ export function buildReasoningAwareTimeline<T extends TimelineMessage>(
       const reasoningContent = message.role === "assistant"
         ? reasoningByParent.get(message.id)?.join("\n\n").trim()
         : "";
-      if (!reasoningContent && content === message.content) return { ...message };
+      const toolHistory = message.role === "assistant" ? toolsByParent.get(message.id) : undefined;
+      if (!reasoningContent && !toolHistory && content === message.content) return { ...message };
       return {
         ...message,
         content,
         reasoningContent,
+        ...(toolHistory ? { toolHistory } : {}),
         tokenCount: roughTokenCount([content, reasoningContent].filter(Boolean).join("\n"))
       };
     });

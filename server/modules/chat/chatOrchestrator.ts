@@ -1,4 +1,5 @@
 import type { RagContextSource } from "../../services/rag.js";
+import { withProviderSession } from "../../services/providerSession.js";
 import type { GenerationStats } from "../../../src/shared/types/chatContext.js";
 import { buildChatContext } from "./buildChatContext.js";
 import type { Response } from "express";
@@ -27,6 +28,7 @@ import {
 import type { LiveAvatarControlCapabilities } from "../../../src/shared/types/inochiAvatar.js";
 import { getProviderRow } from "../../services/providerStore.js";
 import { onAssistantTurnCommitted } from "../characterEngine/pipeline.js";
+import { turnEligibleForEngine } from "../characterEngine/config.js";
 import type { CeRetrievalTrace } from "../../../src/shared/types/characterEngine.js";
 import { acquireHelperSlot, beginForegroundGeneration } from "../characterEngine/lifecycle.js";
 
@@ -167,7 +169,7 @@ export async function streamLlmResponse(params: Parameters<typeof runLlmResponse
   params.res.on("close", disconnected);
   const finish = await beginForegroundGeneration();
   try {
-    await runLlmResponse(params, abortController);
+    await withProviderSession(`chat:${params.chatId}:${params.branchId}`, () => runLlmResponse(params, abortController));
   } finally {
     params.res.off("close", disconnected);
     if (activeAbortControllers.get(params.chatId) === abortController) activeAbortControllers.delete(params.chatId);
@@ -357,7 +359,7 @@ async function runLlmResponse(params: {
           reasoningMaxChars: settings.reasoningMaxChars,
           signal: abortController.signal,
           generationMeta,
-          characterEngineEligible: chatMode !== "pure_chat",
+          characterEngineEligible: turnEligibleForEngine(settings as Record<string, unknown>, params.chatId, chatMode),
           liveAvatarControls: Boolean(liveAvatar)
         });
         if (!abortController.signal.aborted) commitCharacterTurn(params.chatId, params.branchId, toolAssistantId, settings as Record<string, unknown>, characterTrace);
@@ -400,7 +402,7 @@ async function runLlmResponse(params: {
         generationStats: streamResult.generationStats
       },
       signal: abortController.signal,
-      characterEngineEligible: chatMode !== "pure_chat",
+      characterEngineEligible: turnEligibleForEngine(settings as Record<string, unknown>, params.chatId, chatMode),
       liveAvatarControls: Boolean(liveAvatar)
     });
     if (!abortController.signal.aborted) commitCharacterTurn(params.chatId, params.branchId, assistantId, settings as Record<string, unknown>, characterTrace);

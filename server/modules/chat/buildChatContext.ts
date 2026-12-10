@@ -1,5 +1,5 @@
 import { db, roughTokenCount } from "../../db.js";
-import { buildSystemPrompt, buildMessageArray, buildMultiCharSystemPrompt, buildMultiCharMessageArray, coalesceSystemMessages, mergeConsecutiveRoles, replacePromptPlaceholders, type CharacterCardData, type ChatCompletionMessage } from "../../domain/rpEngine.js";
+import { buildSystemPrompt, buildMessageArray, buildMultiCharSystemPrompt, buildMultiCharMessageArray, coalesceSystemMessages, mergeConsecutiveRoles, replacePromptPlaceholders, type CharacterCardData, type ChatCompletionMessage, type PriorToolCall } from "../../domain/rpEngine.js";
 import { getTriggeredLoreEntries, injectLoreBlocks } from "../../domain/lorebooks.js";
 import { retrieveRagContext, type RagContextSource } from "../../services/rag.js";
 import { buildPromptContentWithAttachments, getTailBudgetPercent, resolveLorebookIds, selectTimelineForPrompt, toChatAttachments } from "./attachments.js";
@@ -16,6 +16,24 @@ import { accountContext } from "./contextAccounting.js";
 import { prepareOpenAiCompatibleMessages } from "./providerMessages.js";
 import { prepareCharacterContext } from "../characterEngine/pipeline.js";
 import type { CeRetrievalTrace } from "../../../src/shared/types/characterEngine.js";
+
+/** Replay tool calls of only the last few tool-using turns; older ones cost tokens without teaching anything new. */
+const PRIOR_TOOL_TURNS = 3;
+
+function keepRecentToolHistory<T extends { toolHistory?: PriorToolCall[] }>(timeline: T[]): T[] {
+  let kept = 0;
+  const result = timeline.map((item) => ({ ...item }));
+  for (let index = result.length - 1; index >= 0; index -= 1) {
+    if (!result[index].toolHistory?.length) continue;
+    if (kept < PRIOR_TOOL_TURNS) kept += 1;
+    else delete result[index].toolHistory;
+  }
+  return result;
+}
+
+function priorToolTokens(calls?: PriorToolCall[]) {
+  return calls?.length ? roughTokenCount(calls.map((call) => `${call.name} ${call.args} ${call.result}`).join("\n")) + calls.length * 8 : 0;
+}
 
 export interface BuildChatContextParams {
   chatId: string; branchId: string; overrideCharacterName?: string; isAutoConvo?: boolean;
@@ -93,7 +111,7 @@ export async function buildChatContext(params: BuildChatContextParams) {
   const draftTimeline = params.draft && (params.draft.content.trim() || params.draft.attachments?.length)
     ? [...storedTimeline, { id: "__draft__", chatId: params.chatId, branchId: params.branchId, role: "user", content: params.draft.content, attachments: params.draft.attachments || [], tokenCount: 0, createdAt: "", tokenCountSource: "estimate" as const, generationStats: undefined, generationStartedAt: undefined, generationCompletedAt: undefined, generationDurationMs: undefined, parentId: null, characterName: params.userPersona?.name, ragSources: [] }]
     : storedTimeline;
-  const timeline = buildReasoningAwareTimeline(draftTimeline, includeReasoning).map(item => ({ ...item, tokenCount: roughTokenCount(buildPromptContentWithAttachments(item.content, item.attachments)) + roughTokenCount(item.reasoningContent || "") + 4 }));
+  const timeline = keepRecentToolHistory(buildReasoningAwareTimeline(draftTimeline, includeReasoning)).map(item => ({ ...item, tokenCount: roughTokenCount(buildPromptContentWithAttachments(item.content, item.attachments)) + roughTokenCount(item.reasoningContent || "") + priorToolTokens(item.toolHistory) + 4 }));
   const excluded = new Set(config.excludedMessageIds || []);
   const candidates = timeline.filter(item => !excluded.has(item.id));
   const contextSummary = config.summary ?? chat?.context_summary ?? "";
@@ -182,6 +200,7 @@ export async function buildChatContext(params: BuildChatContextParams) {
         content: reasoningHistory.content,
         characterName: item.characterName || undefined,
         reasoningContent: reasoningHistory.reasoningContent,
+        toolHistory: item.role === "assistant" ? item.toolHistory : undefined,
         attachments: toChatAttachments(item.attachments as MessageAttachmentPayload[] | undefined)
       };
     });
@@ -353,7 +372,9 @@ export async function buildChatContext(params: BuildChatContextParams) {
 
     const provider = providerId ? db.prepare("SELECT base_url FROM providers WHERE id = ?").get(providerId) as { base_url: string } | undefined : undefined;
     const messages = prepareOpenAiCompatibleMessages(provider?.base_url || "", apiMessages);
-    return { apiMessages, messages, accounting: accountContext(messages, hints, selected, rpReasoningEnabled, currentCharCard?.name, resolvedUserName) };
+    // Prior tool calls only travel with tool-enabled requests; count them so the budget stays honest.
+    const accounted = messages.map((message, index) => ({ ...message, tool_history: apiMessages[index]?.tool_history }));
+    return { apiMessages, messages, accounting: accountContext(accounted, hints, selected, rpReasoningEnabled, currentCharCard?.name, resolvedUserName) };
   };
   let assembled = compose(promptTimeline);
   // Optional character context must never make an otherwise valid reply fail.

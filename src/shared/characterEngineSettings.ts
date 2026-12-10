@@ -32,6 +32,7 @@ export const DEFAULT_CE_SUBSYSTEMS: CeSubsystemFlags = {
 export const DEFAULT_CHARACTER_ENGINE_SETTINGS: CharacterEngineSettings = {
   enabled: false,
   enableForNewChats: false,
+  runInLightRp: false,
   mode: "balanced",
   analysisEveryTurns: 0,
   reflectionEveryMessages: 0,
@@ -112,6 +113,7 @@ export function normalizeCharacterEngineSettings(raw: unknown, current: Characte
   return {
     enabled: typeof input.enabled === "boolean" ? input.enabled : d.enabled,
     enableForNewChats: typeof input.enableForNewChats === "boolean" ? input.enableForNewChats : d.enableForNewChats,
+    runInLightRp: typeof input.runInLightRp === "boolean" ? input.runInLightRp : d.runInLightRp,
     mode: normalizeCeMode(input.mode, d.mode),
     analysisEveryTurns: num(input.analysisEveryTurns, d.analysisEveryTurns, 0, 20, true),
     reflectionEveryMessages: num(input.reflectionEveryMessages, d.reflectionEveryMessages, 0, 500, true),

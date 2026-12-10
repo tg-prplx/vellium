@@ -369,7 +369,8 @@ describe("runToolCallingCompletion", () => {
       const systemMessages = messages.filter((message) => message.role === "system");
       expect(systemMessages).toHaveLength(1);
       const systemContent = String(systemMessages[0]?.content || "");
-      expect(systemContent).toContain("Use tools only when they clearly help produce a better answer.");
+      expect(systemContent).toContain("Call a tool whenever the request needs what it does; otherwise answer directly.");
+      expect(systemContent).toContain("Never say you are doing, will do or have done what a tool does");
       expect(systemContent.endsWith(RP_REASONING_TURN_GUARD)).toBe(true);
       expect(systemContent.split(RP_REASONING_TURN_GUARD)).toHaveLength(2);
     }
@@ -461,6 +462,43 @@ describe("runToolCallingCompletion", () => {
     expect(streamedAssistantDeltas).toEqual(["Direct ", "answer ", "streams"]);
     expect(result?.toolCalls.some((trace) => trace.name === REASONING_CALL_NAME && trace.result.includes("Need no tool."))).toBe(true);
     expect(toolEvents.filter((event) => event.name === REASONING_CALL_NAME && event.phase === "delta").map((event) => event.result)).toEqual(["Need ", "no tool. "]);
+  });
+
+  it("keeps reasoning from separate tool passes as separate paragraphs", async () => {
+    vi.spyOn(mcpService, "prepareMcpTools").mockResolvedValue({
+      tools: [{ type: "function", function: { name: "mcp_mockserver__lookup", description: "Lookup", parameters: { type: "object", properties: { query: { type: "string" } } } } }],
+      executeToolCall: async () => ({ modelText: "found", traceText: "found" }),
+      close: async () => {}
+    });
+    const sse = (events: unknown[]) => new Response(
+      events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join("") + "data: [DONE]\n\n",
+      { headers: { "Content-Type": "text/event-stream" } }
+    );
+    globalThis.fetch = vi.fn(async (_input, init) => {
+      const body = JSON.parse(String(init?.body || "{}")) as { messages?: Array<{ role: string }> };
+      if ((body.messages || []).some((message) => message.role === "tool")) {
+        return sse([{ choices: [{ delta: { reasoning_content: "Got it." } }] }, { choices: [{ delta: { content: "Answer" } }] }]);
+      }
+      return sse([
+        { choices: [{ delta: { reasoning_content: "Look it up." } }] },
+        { choices: [{ delta: { tool_calls: [{ index: 0, id: "c1", type: "function", function: { name: "mcp_mockserver__lookup", arguments: "{\"query\":\"x\"}" } }] } }] }
+      ]);
+    }) as typeof fetch;
+
+    const reasoningDeltas: string[] = [];
+    const result = await runToolCallingCompletion({
+      provider: { id: "provider", base_url: "http://mock.local/v1", api_key_cipher: "test-key", provider_type: "openai" } as never,
+      modelId: "test-model",
+      samplerConfig: {},
+      apiMessages: [{ role: "user", content: "Look it up." }],
+      settings: { mcpServers: [{ id: "mockserver", name: "Mock Server", command: "node", enabled: true }], toolCallingPolicy: "balanced" },
+      signal: new AbortController().signal,
+      onToolEvent: (event) => { if (event.name === REASONING_CALL_NAME && event.phase === "delta") reasoningDeltas.push(String(event.result)); }
+    });
+
+    const trace = result?.toolCalls.find((item) => item.name === REASONING_CALL_NAME);
+    expect(trace?.result).toBe("Look it up.\n\nGot it.");
+    expect(reasoningDeltas.join("")).toBe("Look it up.\n\nGot it.");
   });
 
   it("does not leak streamed text tool requests into assistant deltas", async () => {

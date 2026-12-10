@@ -12,7 +12,7 @@ export function promptText(content: unknown): string {
 }
 
 export function accountContext(
-  messages: Array<{ role: string; content: unknown; reasoning_content?: string }>,
+  messages: Array<{ role: string; content: unknown; reasoning_content?: string; tool_history?: Array<{ name: string; args: string; result: string }> }>,
   hints: Array<{ source: ContextSource; text: string }>,
   timeline: Array<{ content: string; reasoningContent?: string; attachments?: MessageAttachmentPayload[] }>,
   inlineReasoning: boolean,
@@ -46,6 +46,7 @@ export function accountContext(
   for (const message of messages) {
     splitHints(promptText(message.content), message.role === "system" ? hints : historyHints, message.role === "system" ? "instructions" : "history");
     if (message.reasoning_content) add("reasoning", message.reasoning_content);
+    if (message.tool_history?.length) add("history", message.tool_history.map((call) => `${call.name}(${call.args}) → ${call.result}`).join("\n"));
   }
   // An estimate of role separators and the reply prefix; never count image base64 as text.
   sections.push({ source: "formatting", text: "", tokens: messages.length * 4 + 2 });

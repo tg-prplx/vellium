@@ -184,6 +184,19 @@ describe.sequential("chat context and telemetry integration", () => {
     expect((await request(`/api/chats/${chat.id}/context/budget?branchId=a&branchId=b`, undefined, "GET")).status).toBe(400);
   });
 
+  it("keeps start-screen character suggestions off until the user opts in", async () => {
+    const read = async () => (await json("/api/settings", undefined, "GET")).homeCharacterSuggestionsEnabled;
+    expect(await read()).toBe(false);
+    try {
+      await settings({ homeCharacterSuggestionsEnabled: true });
+      expect(await read()).toBe(true);
+      await json("/api/settings", { replySuggestionsEnabled: false }, "PATCH");
+      expect(await read()).toBe(true);
+    } finally {
+      await settings({ homeCharacterSuggestionsEnabled: false });
+    }
+  });
+
   it("suggests user replies only when enabled and only after a character reply", async () => {
     const chat = await json("/api/chats", { title: "Suggestions" });
     const branchId = (await preview(chat.id)).branchId;

@@ -205,6 +205,8 @@
 .app-nav-menu {
   top: calc(100% + 0.65rem);
   min-width: 15rem;
+  width: max-content;
+  max-width: 21rem;
   padding: 0.45rem;
   border-color: color-mix(in srgb, var(--color-border) 84%, transparent);
   border-radius: 14px;
@@ -289,11 +291,27 @@
 }
 
 .app-nav-menu-copy {
+  display: grid;
+  gap: 2px;
   min-width: 0;
   flex: 1;
+  text-align: left;
+}
+
+.app-nav-menu-title {
   overflow: hidden;
+  color: var(--color-text-primary);
+  font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.app-nav-menu-desc {
+  color: var(--color-text-tertiary);
+  font-size: 10.5px;
+  font-weight: 400;
+  line-height: 1.35;
+  white-space: normal;
 }
 
 .app-nav-menu-check {

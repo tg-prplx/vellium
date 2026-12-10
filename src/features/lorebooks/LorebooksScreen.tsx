@@ -542,10 +542,10 @@ export function LorebooksScreen() {
           <div className="ui-help-list">
             <div className="ui-help-card">
               <div className="ui-help-card-title">
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
-                {t("lore.supportedFields")}
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5A4.5 4.5 0 003 9.5v9A4.5 4.5 0 017.5 14c1.746 0 3.332.477 4.5 1.253m0-9c1.168-.776 2.754-1.253 4.5-1.253A4.5 4.5 0 0121 9.5v9a4.5 4.5 0 00-4.5-4.5c-1.746 0-3.332.477-4.5 1.253" /></svg>
+                {t("lore.whatIsIt")}
               </div>
-              <div className="ui-help-card-text">{t("lore.supportedFieldsDesc")}</div>
+              <div className="ui-help-card-text">{t("lore.whatIsItDesc")}</div>
             </div>
             <div className="ui-help-card">
               <div className="ui-help-card-title">
@@ -556,10 +556,24 @@ export function LorebooksScreen() {
             </div>
             <div className="ui-help-card">
               <div className="ui-help-card-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4-4 7-9 7a11 11 0 01-4-.75L3 19l1.2-3.2A7 7 0 013 12c0-4 4-7 9-7s9 3 9 7z" /></svg>
+                {t("lore.connectTitle")}
+              </div>
+              <div className="ui-help-card-text">{t("lore.connectDesc")}</div>
+            </div>
+            <div className="ui-help-card">
+              <div className="ui-help-card-title">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" /></svg>
                 {t("lore.importSource")}
               </div>
-              <div className="ui-help-card-text">{t("lore.importSourceDesc")} <code>character_book</code>.</div>
+              <div className="ui-help-card-text">{t("lore.importSourceDesc")}</div>
+            </div>
+            <div className="ui-help-card">
+              <div className="ui-help-card-title">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" /></svg>
+                {t("lore.supportedFields")}
+              </div>
+              <div className="ui-help-card-text">{t("lore.supportedFieldsDesc")}</div>
             </div>
           </div>
         </>

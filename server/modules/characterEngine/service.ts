@@ -17,7 +17,7 @@ import {
   type CeSessionOverview,
   type CeSubsystem
 } from "../../../src/shared/types/characterEngine.js";
-import { effectiveMode, effectiveSubsystems, engineSettings, getProfile, getSession, saveSession } from "./config.js";
+import { chatModeOf, effectiveMode, effectiveSubsystems, engineSettings, getProfile, getSession, pausedForMode, runsInLightRp, saveSession } from "./config.js";
 import { resolveCharacterStateModel } from "./model.js";
 import { activeJobRunId, chatParticipants, foldState, pendingMessages } from "./pipeline.js";
 import {
@@ -72,6 +72,7 @@ function setupFor(chatId: string, branchId: string, characterId: string, setting
 export function sessionOverview(chatId: string, branchId: string, settings: Record<string, unknown>): CeSessionOverview {
   const engine = engineSettings(settings);
   const session = getSession(chatId, engine);
+  const chatMode = chatModeOf(chatId);
   const active = engine.enabled && session.enabled;
   const characters: CeCharacterOverview[] = chatParticipants(chatId).map((participant) => {
     const profile = getProfile(participant.id);
@@ -101,6 +102,9 @@ export function sessionOverview(chatId: string, branchId: string, settings: Reco
     branchId,
     globalEnabled: engine.enabled,
     session,
+    chatMode,
+    pausedFor: pausedForMode(engine, session, chatMode),
+    runInLightRp: runsInLightRp(engine, session),
     mode: effectiveMode(engine, session),
     modelAvailable: Boolean(resolveCharacterStateModel(settings)),
     pendingMessages: active ? pendingMessages(chatId, branchId, true).length : 0,

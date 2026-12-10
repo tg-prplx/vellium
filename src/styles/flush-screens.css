@@ -1,0 +1,84 @@
+/* ─────────────────────────────────────────────────────────────────────────────
+   Edge-to-edge screens (desktop).
+
+   Screens fill the window under the header: no outer gutter around a tab and no
+   rounded cards around whole screens or their columns. Columns of a workspace
+   sit flush and are split by hairlines; the side columns keep a slightly raised
+   surface so the editing column still reads as the main area. Cards, fields and
+   modals inside a screen keep their own shapes. Phones keep their own layout
+   (see responsive-layout.css), so this only applies above 900px.
+   ───────────────────────────────────────────────────────────────────────────── */
+
+@media (min-width: 901px) {
+  .app-main {
+    padding: 0;
+  }
+
+  /* Chat used a negative margin to bleed through the old gutter. */
+  .chat-simple-layout {
+    margin: 0;
+    min-height: 100%;
+  }
+
+  /* Workspace columns: flush, square, split by hairlines. Chat and Writing keep
+     their slide-over drawers, which are floating surfaces on purpose. */
+  .three-panel-layout:not(.chat-simple-layout):not(.writing-simple-layout),
+  .charforge-layout {
+    gap: 0 !important;
+  }
+
+  .three-panel-layout:not(.chat-simple-layout):not(.writing-simple-layout) > .panel-shell,
+  .charforge-layout > .panel-shell {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .three-panel-layout:not(.chat-simple-layout):not(.writing-simple-layout) > [data-mobile-pane="center"],
+  .charforge-layout > .panel-shell:nth-child(2) {
+    background: transparent;
+  }
+
+  .three-panel-layout:not(.chat-simple-layout):not(.writing-simple-layout) > .panel-shell + .panel-shell,
+  .charforge-layout > .panel-shell + .panel-shell {
+    border-inline-start: 1px solid var(--color-border-subtle);
+  }
+
+  .writing-simple-root,
+  .charforge-shell,
+  .charforge-shell.writing-simple-character-shell {
+    padding: 0 !important;
+  }
+
+  .writing-simple-layout > .writing-simple-center-panel {
+    border-radius: 0;
+  }
+
+  /* The writer wrapped its whole editor in one more framed card. */
+  .writing-simple-editor-main,
+  .writing-simple-editor-main:hover {
+    border-color: transparent;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+    transform: none;
+  }
+
+  /* Settings and Live were a single card around the whole screen. */
+  .settings-root {
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .settings-content-area {
+    border-radius: 0;
+  }
+
+  .live-screen {
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+}

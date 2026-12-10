@@ -64,6 +64,7 @@ export function CharacterEngineSettings({ settings, providers, onPatch }: {
     <SettingsGroup id="settings-character-engine" title={t("ce.title")} description={t("ce.globalHint")}>
       <SettingRow label={t("ce.globalEnabled")} description={t("ce.masterHint")}><ToggleSwitch checked={engine.enabled} onChange={(event) => patch({ enabled: event.target.checked })} /></SettingRow>
       <SettingRow label={t("ce.enableForNewChats")}><ToggleSwitch checked={engine.enableForNewChats} onChange={(event) => patch({ enableForNewChats: event.target.checked })} /></SettingRow>
+      <SettingRow label={t("ce.runInLightRp")} description={t("ce.runInLightRpHint")}><ToggleSwitch checked={engine.runInLightRp} onChange={(event) => patch({ runInLightRp: event.target.checked })} /></SettingRow>
       <SettingRow label={t("ce.mode")} description={t("ce.modeHint")}><SelectField value={engine.mode} onChange={(mode) => patch({ mode: mode as CeMode })}>
         {(["lightweight", "balanced", "advanced"] as const).map((mode) => <option key={mode} value={mode}>{t(`ce.mode.${mode}` as TranslationKey)}</option>)}
       </SelectField></SettingRow>

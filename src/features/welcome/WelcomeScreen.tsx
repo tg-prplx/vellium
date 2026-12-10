@@ -169,7 +169,7 @@ export function WelcomeScreen({ initialSettings, onComplete, onPreviewLocale }: 
             <>
               <header><span>{t("welcome.stepModel")}</span><h2>{t("welcome.modelTitle")}</h2><p>{t("welcome.modelDesc")}</p></header>
               <div className="welcome-model-choices">
-                {modes.map((mode) => <button key={mode.id} type="button" className={connectionMode === mode.id ? "is-active" : ""} onClick={() => setConnectionMode(mode.id)}><i><ChoiceIcon kind={mode.id} /></i><span><b>{mode.title}</b><small>{mode.description}</small></span>{mode.badge ? <em>{mode.badge}</em> : null}</button>)}
+                {modes.map((mode) => <button key={mode.id} type="button" className={connectionMode === mode.id ? "is-active" : ""} onClick={() => setConnectionMode(mode.id)}><i><ChoiceIcon kind={mode.id} /></i><span>{mode.badge ? <em>{mode.badge}</em> : null}<b>{mode.title}</b><small>{mode.description}</small></span></button>)}
               </div>
               <div className="welcome-connection-detail">
                 {connectionMode === "detect" ? <LlamaCppQuickSetup compact onConfigured={() => setLocalModelsConfigured(true)} /> : null}

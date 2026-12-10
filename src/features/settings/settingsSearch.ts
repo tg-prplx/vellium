@@ -29,7 +29,7 @@ type SearchDefinition = readonly [
 ];
 
 const SEARCH_DEFINITIONS: SearchDefinition[] = [
-  ...(["globalEnabled", "enableForNewChats", "mode", "consolidation", "consolidationEnabled", "resetDefaults"] as const).map((key): SearchDefinition => ["characterEngine", "settings-character-engine", `ce.${key}`, "character engine character_state memory emotions personality"]),
+  ...(["globalEnabled", "enableForNewChats", "runInLightRp", "mode", "consolidation", "consolidationEnabled", "resetDefaults"] as const).map((key): SearchDefinition => ["characterEngine", "settings-character-engine", `ce.${key}`, "character engine character_state memory emotions personality"]),
   ...(["personality", "memory", "emotions", "relationships", "beliefs", "goals", "reflection", "development"] as const).map((key): SearchDefinition => ["characterEngine", "settings-character-engine", `ce.subsystem.${key}`, "character engine subsystem"]),
   ["characterEngine", "settings-character-model", "ce.model", "character_state provider model routing"],
   ...(["analysisEveryTurns", "reflectionEveryMessages", "emotionSensitivity", "recencyHalfLifeMessages", "forgettingRate", "minMemoryImportance", "memoryCapacity", "contextTokenBudget", "retrievalTopK", "messagesPerStoryHour", "preAnalysisTimeoutMs", "analysisMaxTokens", "analysisTemperature", "realTimeDecay", "consolidationMinAgeMessages", "developmentRate", "maxTraitDrift"] as const).map((key): SearchDefinition => ["characterEngine", "settings-character-tuning", `ce.setting.${key}`, "character engine cadence decay budget limits"]),

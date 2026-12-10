@@ -1,37 +1,17 @@
 #!/usr/bin/env node
 
-const { spawnSync } = require("node:child_process");
-const path = require("node:path");
+const { pruneForeignNativeBinaries } = require("./native-binaries.cjs");
 
+const ARCH_NAMES = { 0: "ia32", 1: "x64", 2: "armv7l", 3: "arm64", 4: "universal" };
+
+// Signing is not done here: electron-builder embeds the ASAR integrity digest and
+// flips fuses after afterPack, which would break a signature applied now. The
+// ad-hoc seal for unsigned macOS builds lives in scripts/mac-sign.cjs instead.
 module.exports = async function afterPack(context) {
-  if (context.electronPlatformName !== "darwin") return;
-
-  const appPath = path.join(
-    context.appOutDir,
-    `${context.packager.appInfo.productFilename}.app`
-  );
-  const inspection = spawnSync("/usr/bin/codesign", ["-dvv", appPath], {
-    encoding: "utf8"
-  });
-  const details = `${inspection.stdout || ""}\n${inspection.stderr || ""}`;
-  const teamIdentifier = /TeamIdentifier=([^\s]+)/.exec(details)?.[1] || "";
-
-  // Preserve a real Apple-issued signature. Local/CI builds without one still
-  // need a sealed bundle so macOS can associate Local Network privacy with the
-  // responsible Vellium application instead of an unbound Electron executable.
-  if (teamIdentifier && teamIdentifier !== "not") return;
-
-  const signing = spawnSync("/usr/bin/codesign", [
-    "--force",
-    "--deep",
-    "--sign",
-    "-",
-    appPath
-  ], {
-    encoding: "utf8"
-  });
-  if (signing.status !== 0) {
-    const output = `${signing.stdout || ""}\n${signing.stderr || ""}`.trim();
-    throw new Error(`Failed to ad-hoc sign ${appPath}: ${output}`);
-  }
+  const arch = ARCH_NAMES[context.arch] || String(context.arch);
+  // A universal app is merged from per-arch slices that were already pruned.
+  if (arch === "universal") return;
+  const resourcesDir = context.packager.getResourcesDir(context.appOutDir);
+  const removed = pruneForeignNativeBinaries(resourcesDir, context.electronPlatformName === "mas" ? "darwin" : context.electronPlatformName, arch);
+  if (removed.length) console.log(`  • removed ${removed.length} foreign native binaries (${context.electronPlatformName}-${arch})`);
 };

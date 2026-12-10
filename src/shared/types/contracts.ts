@@ -762,7 +762,7 @@ export interface AppSettings extends ComfySettings, CharacterEngineAppSettings {
   compressionFallbackMessages: number;
   autoConversationDelayMs: number;
   autoConversationDefaultTurns: number;
-  mergeConsecutiveRoles: boolean; replySuggestionsEnabled: boolean;
+  mergeConsecutiveRoles: boolean; replySuggestionsEnabled: boolean; homeCharacterSuggestionsEnabled: boolean;
   samplerConfig: SamplerConfig;
   samplerPresets: SamplerPreset[];
   apiParamPolicy: ApiParamPolicy;

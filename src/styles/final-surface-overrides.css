@@ -259,6 +259,24 @@
 .chat-simple-layout.is-home .chat-simple-quick-row { display: flex; flex-wrap: wrap; justify-content: flex-start; gap: 4px; border: 0; }
 .chat-simple-layout.is-home .chat-simple-quick-chip { padding: 8px 12px; }
 
+/* Home quick start: one click opens a chat with a character. The hero ignores pointer events, so opt back in. */
+.chat-simple-home-characters { pointer-events: auto; margin-top: 22px; text-align: left; }
+.chat-simple-home-characters-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.chat-simple-home-characters-title { color: var(--color-text-secondary); font-size: 11px; font-weight: 650; letter-spacing: 0.04em; text-transform: uppercase; }
+.chat-simple-home-characters-link { flex: 0 0 auto; border: 0; border-radius: 8px; padding: 4px 8px; background: transparent; color: var(--color-accent); font-size: 12px; font-weight: 600; transition: background-color var(--motion-fast) ease; }
+.chat-simple-home-characters-link:hover { background: var(--color-accent-subtle); }
+.chat-simple-home-characters-list { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.chat-simple-home-characters.is-empty { display: flex; align-items: center; gap: 12px; border: 1px dashed var(--color-border); border-radius: 12px; padding: 12px 14px; background: color-mix(in srgb, var(--color-bg-secondary) 70%, transparent); }
+.chat-simple-home-characters.is-empty .chat-simple-home-characters-title { color: var(--color-text-primary); font-size: 13px; letter-spacing: 0; text-transform: none; }
+.chat-simple-home-characters.is-empty p { margin: 2px 0 0; color: var(--color-text-tertiary); font-size: 12px; line-height: 1.45; }
+.chat-simple-home-characters-empty-icon { display: grid; width: 34px; height: 34px; flex: 0 0 auto; place-items: center; border-radius: 10px; color: var(--color-accent); background: var(--color-accent-subtle); }
+.chat-simple-home-characters-empty-icon svg { width: 18px; height: 18px; }
+@media (max-width: 900px) { .chat-simple-home-characters-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.chat-library-link { margin-left: 6px; border: 0; padding: 0; background: transparent; color: var(--color-accent); font: inherit; font-weight: 600; }
+.chat-library-link:hover { text-decoration: underline; }
+/* Resend reuses the send slot; a quieter fill tells it apart from "send". */
+.chat-simple-send-btn.is-regenerate:not(:disabled) { background: var(--color-bg-hover); color: var(--color-text-primary); box-shadow: inset 0 0 0 1px var(--color-border); }
+
 .chat-simple-more-menu-panel {
   background: var(--color-bg-secondary);
   -webkit-backdrop-filter: none;

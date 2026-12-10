@@ -17,6 +17,7 @@ import {
 import { consumeThinkChunk, createThinkStreamState, flushThinkState } from "./reasoning.js";
 import { prepareOpenAiCompatibleMessages } from "./providerMessages.js";
 import { appendRpReasoningTurnGuard } from "./rpReasoning.js";
+import { buildToolGuide, expandPriorToolHistory } from "./toolHistory.js";
 
 export interface OpenAICompletionMessage {
   role: "system" | "user" | "assistant" | "tool";
@@ -1032,16 +1033,11 @@ export async function runToolCallingCompletion(params: {
     const maxToolCallsRaw = clampToolIterationLimit(params.settings.maxToolCallsPerTurn);
     const maxToolCalls = policy === "conservative" ? Math.min(2, maxToolCallsRaw) : maxToolCallsRaw;
     const reasoningMaxChars = Math.max(1000, Math.min(100000, Math.floor(Number(params.settings.reasoningMaxChars) || 12000)));
-    const policyInstruction = policy === "conservative"
-      ? "Use tools only when strictly necessary. If a direct answer is sufficient, do not call tools."
-      : policy === "aggressive"
-        ? "Prefer using tools when they can improve accuracy, freshness, or completeness of the answer."
-        : "Use tools only when they clearly help produce a better answer.";
     const messagesWithToolPolicy = coalesceSystemMessages([
-      ...params.apiMessages,
+      ...expandPriorToolHistory(params.apiMessages, exposedTools.map((tool) => tool.function.name)),
       {
         role: "system",
-        content: policyInstruction
+        content: buildToolGuide(exposedTools, policy)
       }
     ] as Array<OpenAICompletionMessage>);
     const workingMessages = params.settings.rpReasoningEnabled === true
@@ -1071,8 +1067,12 @@ export async function runToolCallingCompletion(params: {
       result: ""
     };
     let reasoningStarted = false;
-    const appendReasoningDelta = (delta: string) => {
-      if (!delta) return;
+    // Each model pass (before and after tool results) reasons separately; keep them as separate paragraphs.
+    let reasoningPassBreak = false;
+    const appendReasoningDelta = (rawDelta: string) => {
+      if (!rawDelta) return;
+      const delta = reasoningPassBreak && reasoningTrace.result.trim() ? `\n\n${rawDelta.replace(/^\s+/, "")}` : rawDelta;
+      reasoningPassBreak = false;
       if (!reasoningStarted) {
         reasoningStarted = true;
         params.onToolEvent?.({
@@ -1134,6 +1134,7 @@ export async function runToolCallingCompletion(params: {
         ...(policy === "aggressive" ? { tool_choice: "auto" } : {})
       };
 
+      reasoningPassBreak = true;
       try {
         assistantDeltasBuffered = executedTools === 0;
         body = await requestChatCompletionStream(
@@ -1240,14 +1241,22 @@ export async function runToolCallingCompletion(params: {
     return { content: "", toolCalls: [...toolTraces, ...finalizeReasoningTrace()], generationStats: aggregateStats(), streamMessages: workingMessages };
   } catch (err) {
     const message = err instanceof Error ? err.message : "";
-    // If provider doesn't support tools/function calling, fallback to regular streaming flow.
-    if (/tool|function.?call|tool_choice|unsupported/i.test(message)) {
+    // Only a provider that rejects the tools parameter itself falls back to a plain reply;
+    // anything else must surface, or the model silently answers without its tools.
+    if (isToolsUnsupportedError(message)) {
+      console.warn(`[tools] provider rejected tool calling, answering without tools: ${message.slice(0, 200)}`);
       return null;
     }
     throw err;
   } finally {
     await mcp?.close();
   }
+}
+
+export function isToolsUnsupportedError(message: string): boolean {
+  if (!/^\[API Error: (400|404|405|422|501)\]/.test(message)) return false;
+  return /\btools?\b|function.?call|tool_choice/i.test(message)
+    && /not (supported|support|allowed|available|enabled)|unsupported|unknown|unrecognized|invalid|does not support|extra (inputs|fields)/i.test(message);
 }
 
 export function serializeToolTrace(trace: ToolCallTrace, maxResultChars = 12000): string {

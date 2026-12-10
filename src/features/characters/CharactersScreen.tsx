@@ -904,8 +904,12 @@ export function CharactersScreen() {
     });
   }
 
+  // Browsing the library is the gallery alone; the side list appears only while editing, for quick switching.
+  const galleryMode = !selected && !createPickerOpen && !importOpen && !loading && characters.length > 0;
+
   return (
     <ThreePanelLayout
+      layout={galleryMode ? "center" : "three"}
       className="characters-workspace library-workspace"
       leftClassName="characters-library-panel"
       centerClassName="characters-editor-panel"
@@ -1026,6 +1030,10 @@ export function CharactersScreen() {
       center={
         selected ? (
           <div key={selected.id} className="motion-tabpanel flex h-full flex-col">
+            <button type="button" className="char-editor-back" onClick={() => setSelected(null)}>
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true"><path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6" /></svg>
+              {t("chars.backToGallery")}
+            </button>
             {/* Header with avatar and actions */}
             <div className="char-editor-header mb-4">
               <div className="char-editor-header-top">
@@ -1520,8 +1528,10 @@ export function CharactersScreen() {
             )}
           />
         ) : (
-          <CharacterGallery characters={filteredCharacters} avatarSrc={avatarSrc}
-            onSelect={(character) => { setCreatePickerOpen(false); setSelected(character); }} />
+          <CharacterGallery characters={characters} visibleCharacters={filteredCharacters} query={libraryQuery} onQueryChange={setLibraryQuery} avatarSrc={avatarSrc}
+            onSelect={(character) => { setCreatePickerOpen(false); setSelected(character); }}
+            onCreate={() => { setCreatePickerOpen(true); setImportOpen(false); }}
+            onImport={() => { setImportOpen(true); setCreatePickerOpen(false); }} />
         )
       }
       right={

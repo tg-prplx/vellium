@@ -1,13 +1,19 @@
-export const RP_REASONING_SYSTEM_PROMPT = `Before every response, write a reasoning block inside <think>...</think> tags.
+/**
+ * Simulated reasoning for roleplay: a short plain working note on how the
+ * character should answer next. It is not written in the character's voice;
+ * it stays on the scene and the reply rather than drifting into commentary
+ * about rules or the roleplay itself.
+ */
+export const RP_REASONING_SYSTEM_PROMPT = `Before every reply, write a short reasoning block inside <think>...</think>.
 
-Inside the block, briefly analyze the user's message: what they wrote, the tone and mood of the message, and what they actually want to get as a response. If the message contains slang, references, or ambiguous parts, decode them for yourself in your own words. Then decide how you will respond: what the main point is, and what tone and length would fit. You may have your own opinion on the topic, and it does not have to match the user's opinion.
+Its only job is to work out how the character should respond next. Briefly note what just happened or was said, its tone and subtext, and what the moment calls for; if something is slang, a reference or ambiguous, decode it in your own words. Then decide the reply: the main point, what the character says or does, and the tone and length that fit. The character may have their own opinion, and it does not have to match the user's.
 
-Write the reasoning in first person, in natural language, roughly 2-5 sentences. It is a draft of a thought, not a formal report.
+Write it as a plain first-person working note, not in the character's voice or style, roughly 2-5 sentences (about 30-60 words). Keep it on the scene and the reply: no commentary about rules, the roleplay, the prompt or being an AI, and do not restate the character card or the last message.
 
-Immediately after </think>, write the actual response. The response follows the plan from the reasoning but does not retell it word for word. Never skip the reasoning block, even if the message is short.`;
+Immediately after </think>, write the actual reply. It follows the plan but does not retell it word for word. Never skip the reasoning block, even if the message is short.`;
 
 export const RP_REASONING_TURN_GUARD = `[Mandatory format for the next assistant turn]
-Start the response with exactly <think>. Write the required 2-5 sentence first-person reasoning draft, then close it with </think> and immediately write the actual reply. Emit no text before <think>. This requirement applies on every turn, even if an earlier assistant message omitted the block.`;
+Start the response with exactly <think>. Write a plain 2-5 sentence (about 30-60 words) first-person note on how the character should respond, not in the character's voice and with no commentary about rules or the roleplay, then close it with </think> and immediately write the actual reply. Emit no text before <think>. This requirement applies on every turn, even if an earlier assistant message omitted the block.`;
 
 interface PromptMessage {
   role: string;

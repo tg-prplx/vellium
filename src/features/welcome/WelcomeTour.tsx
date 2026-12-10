@@ -2,9 +2,19 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperti
 import { createPortal } from "react-dom";
 import { useI18n } from "../../shared/i18n";
 import { clipTourRect, placeTourCard, type TourRect } from "./tourPlacement";
+import { buildChatTourSteps, type TourStepDefinition } from "./chatTourSteps";
 
 export const WELCOME_TOUR_STORAGE_KEY = "vellium:welcome-tour:v1";
+export const CHAT_TOUR_STORAGE_KEY = "vellium:chat-tour:v1";
 export const WELCOME_TOUR_START_EVENT = "welcome-tour-start";
+
+/** "welcome" covers the whole app; "chat" walks through the controls of an open chat. */
+export type TourVariant = "welcome" | "chat";
+
+const TOUR_STORAGE_KEYS: Record<TourVariant, string> = {
+  welcome: WELCOME_TOUR_STORAGE_KEY,
+  chat: CHAT_TOUR_STORAGE_KEY
+};
 
 type TourNavigation = {
   tab?: string;
@@ -14,18 +24,12 @@ type TourNavigation = {
 
 type WelcomeTourProps = {
   open: boolean;
+  variant?: TourVariant;
   onClose: () => void;
   onNavigate: (navigation: TourNavigation) => void;
 };
 
-type TourStep = TourNavigation & {
-  id: string;
-  title: string;
-  description: string;
-  /** Selectors tried in order; the first visible match is highlighted. */
-  target?: string[];
-  icon: string;
-};
+type TourStep = TourStepDefinition;
 
 const SPOTLIGHT_PADDING = 8;
 const CARD_PREFERRED_WIDTH = 420;
@@ -62,17 +66,17 @@ function formatLabel(template: string, values: Record<string, string | number>) 
   ));
 }
 
-export function hasCompletedWelcomeTour() {
+export function hasCompletedWelcomeTour(variant: TourVariant = "welcome") {
   try {
-    return window.localStorage.getItem(WELCOME_TOUR_STORAGE_KEY) === "completed";
+    return window.localStorage.getItem(TOUR_STORAGE_KEYS[variant]) === "completed";
   } catch {
     return false;
   }
 }
 
-export function markWelcomeTourCompleted() {
+export function markWelcomeTourCompleted(variant: TourVariant = "welcome") {
   try {
-    window.localStorage.setItem(WELCOME_TOUR_STORAGE_KEY, "completed");
+    window.localStorage.setItem(TOUR_STORAGE_KEYS[variant], "completed");
   } catch {
     // The tour still works when storage is disabled; it will simply appear next launch.
   }
@@ -86,7 +90,7 @@ export function resetWelcomeTourProgress() {
   }
 }
 
-export function WelcomeTour({ open, onClose, onNavigate }: WelcomeTourProps) {
+export function WelcomeTour({ open, variant = "welcome", onClose, onNavigate }: WelcomeTourProps) {
   const { t, locale } = useI18n();
   const [stepIndex, setStepIndex] = useState(0);
   const [targetRect, setTargetRect] = useState<TourRect | null>(null);
@@ -98,7 +102,7 @@ export function WelcomeTour({ open, onClose, onNavigate }: WelcomeTourProps) {
   const [viewport, setViewport] = useState(() => ({ width: window.innerWidth, height: window.innerHeight }));
   const surfaceRef = useRef<HTMLDivElement>(null);
 
-  const steps = useMemo<TourStep[]>(() => [
+  const steps = useMemo<TourStep[]>(() => variant === "chat" ? buildChatTourSteps(t) : [
     {
       id: "welcome",
       title: t("tour.welcomeTitle"),
@@ -118,7 +122,7 @@ export function WelcomeTour({ open, onClose, onNavigate }: WelcomeTourProps) {
       title: t("tour.charactersTitle"),
       description: t("tour.charactersDesc"),
       tab: "characters",
-      target: [".app-main .three-panel-layout > aside"],
+      target: [".character-gallery-grid", ".app-main .three-panel-layout > aside"],
       icon: "M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"
     },
     {
@@ -193,7 +197,7 @@ export function WelcomeTour({ open, onClose, onNavigate }: WelcomeTourProps) {
       description: t("tour.doneDesc"),
       icon: "M5 13l4 4L19 7"
     }
-  ], [locale]);
+  ], [locale, variant]);
 
   const step = steps[stepIndex] ?? steps[0];
   const isLastStep = stepIndex === steps.length - 1;
@@ -214,7 +218,7 @@ export function WelcomeTour({ open, onClose, onNavigate }: WelcomeTourProps) {
   useEffect(() => {
     if (!open) return;
     setStepIndex(0);
-  }, [open]);
+  }, [open, variant]);
 
   useEffect(() => {
     if (!open) return;
@@ -277,7 +281,7 @@ export function WelcomeTour({ open, onClose, onNavigate }: WelcomeTourProps) {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        markWelcomeTourCompleted();
+        markWelcomeTourCompleted(variant);
         onClose();
       } else if (event.key === "ArrowRight" && !isLastStep) {
         event.preventDefault();
@@ -289,7 +293,7 @@ export function WelcomeTour({ open, onClose, onNavigate }: WelcomeTourProps) {
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [isLastStep, onClose, open, stepIndex, steps.length]);
+  }, [isLastStep, onClose, open, stepIndex, steps.length, variant]);
 
   if (!open) return null;
 
@@ -317,13 +321,13 @@ export function WelcomeTour({ open, onClose, onNavigate }: WelcomeTourProps) {
   } as CSSProperties;
 
   const finish = () => {
-    markWelcomeTourCompleted();
+    markWelcomeTourCompleted(variant);
     onNavigate({ tab: "chat" });
     onClose();
   };
 
   const skip = () => {
-    markWelcomeTourCompleted();
+    markWelcomeTourCompleted(variant);
     onClose();
   };
 

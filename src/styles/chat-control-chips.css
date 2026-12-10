@@ -1292,3 +1292,17 @@
   background: var(--live-accent);
   color: var(--color-text-inverse);
 }
+
+/* Character Engine status chip: a dot says whether the engine is live in this chat. */
+.ce-status-chip-dot { display: grid; width: 12px; height: 12px; place-items: center; }
+.ce-status-chip-dot::before { content: ""; width: 7px; height: 7px; border-radius: 999px; background: var(--color-text-tertiary); }
+.ce-status-chip.is-on .ce-status-chip-dot::before { background: var(--color-success); box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-success) 18%, transparent); }
+.ce-status-chip.is-paused .ce-status-chip-dot::before { background: var(--color-warning); }
+.ce-status-chip.is-noModel .ce-status-chip-dot::before { background: var(--color-danger); }
+.ce-status-chip.is-off { color: var(--color-text-tertiary); }
+.ce-status-chip.is-working .ce-status-chip-dot::before { display: none; }
+.ce-status-chip.is-working .ce-status-chip-dot { color: var(--color-accent); }
+.ce-status-chip.is-working .ce-status-chip-dot svg { width: 12px; height: 12px; }
+
+.ce-card-mode-note { border: 1px solid var(--color-border-subtle); border-radius: 10px; padding: 8px 10px; background: var(--color-bg-secondary); color: var(--color-text-secondary); font-size: 11px; line-height: 1.5; }
+.ce-card-mode-note.is-paused { border-color: color-mix(in srgb, var(--color-warning) 35%, var(--color-border-subtle)); background: color-mix(in srgb, var(--color-warning) 7%, var(--color-bg-secondary)); }

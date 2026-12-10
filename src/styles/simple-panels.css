@@ -420,6 +420,9 @@
 .chat-simple-mode-menu .chat-simple-more-menu-panel > button.is-active svg { color: var(--color-accent); }
 .chat-simple-mode-menu .chat-simple-more-menu-panel > button > svg:first-child { margin-top: 1px; }
 .chat-simple-mode-menu-text { display: grid; flex: 1; min-width: 0; gap: 2px; }
+.chat-simple-more-menu.has-hints > .chat-simple-more-menu-panel { width: min(300px, calc(100vw - 32px)); }
+.chat-simple-more-menu.has-hints .chat-simple-more-menu-panel > button { align-items: flex-start; min-height: 0; padding: 8px 10px; text-align: left; }
+.chat-simple-more-menu.has-hints .chat-simple-more-menu-panel > button > svg:first-child { margin-top: 1px; }
 .chat-simple-mode-menu-text b { color: var(--color-text-primary); font-size: 12px; font-weight: 600; }
 .chat-simple-mode-menu-text small { color: var(--color-text-tertiary); font-size: 11px; line-height: 1.35; white-space: normal; }
 .chat-simple-controls .chat-simple-mode-menu-check { width: 14px; height: 14px; margin-top: 2px; }

@@ -305,6 +305,8 @@
   gap: 2px;
   overflow-y: auto;
 }
+/* A scrolling flex column would squeeze rows to their min-height, letting wrapped tags spill over the next row. */
+.ui-list > * { flex-shrink: 0; }
 .ui-list-item {
   position: relative;
   display: flex;
@@ -366,3 +368,143 @@
 .ui-list-item-handle svg { width: 16px; height: 16px; }
 .ui-list-item:hover .ui-list-item-handle,
 .ui-list-item:focus-visible .ui-list-item-handle { opacity: 1; }
+
+/* ── Character portrait card: art fills the card, name on a bottom shade. Hue is per character. */
+.portrait-card {
+  --portrait-accent: hsl(var(--portrait-hue, 20) 70% 62%);
+  position: relative;
+  min-width: 0;
+  aspect-ratio: 3 / 4;
+  overflow: hidden;
+  border: 1.5px solid color-mix(in srgb, var(--portrait-accent) 38%, var(--color-border-subtle));
+  border-radius: 18px;
+  background: var(--color-bg-tertiary);
+  box-shadow: 0 10px 28px rgb(0 0 0 / 0.18);
+  transition: transform var(--motion-fast) var(--motion-soft), border-color var(--motion-fast) ease, box-shadow var(--motion-fast) ease;
+}
+.portrait-card:hover,
+.portrait-card:focus-within {
+  border-color: var(--portrait-accent);
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.26), 0 0 0 3px color-mix(in srgb, var(--portrait-accent) 22%, transparent), 0 0 28px color-mix(in srgb, var(--portrait-accent) 30%, transparent);
+  transform: translateY(-3px);
+}
+.portrait-card-open {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  text-align: left;
+  cursor: pointer;
+}
+.portrait-card-open:focus-visible { outline: 2px solid var(--portrait-accent); outline-offset: -3px; border-radius: 16px; }
+.portrait-card-open:disabled { cursor: progress; }
+.portrait-card-image {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 18%;
+  transition: transform 420ms var(--motion-soft);
+}
+.portrait-card:hover .portrait-card-image { transform: scale(1.04); }
+.portrait-card.is-fallback {
+  background:
+    radial-gradient(120% 80% at 30% 10%, hsl(var(--portrait-hue, 20) 55% 42%), transparent 60%),
+    linear-gradient(160deg, hsl(var(--portrait-hue, 20) 45% 26%), hsl(calc(var(--portrait-hue, 20) + 40) 40% 12%));
+}
+.portrait-card-initial {
+  position: absolute;
+  inset: 0 0 28% 0;
+  display: grid;
+  place-items: center;
+  color: rgb(255 255 255 / 0.85);
+  font-size: clamp(42px, 30%, 72px);
+  font-weight: 700;
+  letter-spacing: -0.04em;
+}
+.portrait-card-shade {
+  position: absolute;
+  inset: 42% 0 0 0;
+  background: linear-gradient(180deg, transparent, rgb(8 8 12 / 0.55) 40%, rgb(8 8 12 / 0.92));
+  pointer-events: none;
+}
+.portrait-card-copy {
+  position: absolute;
+  inset: auto 0 0 0;
+  display: grid;
+  gap: 4px;
+  padding: 14px 14px 13px;
+}
+.portrait-card-copy strong {
+  overflow: hidden;
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  text-shadow: 0 1px 8px rgb(0 0 0 / 0.5);
+}
+.portrait-card-description {
+  display: -webkit-box;
+  overflow: hidden;
+  color: rgb(255 255 255 / 0.72);
+  font-size: 12px;
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.portrait-card-tags {
+  position: absolute;
+  top: 10px;
+  left: 10px;
+  right: 64px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  pointer-events: none;
+}
+.portrait-card-tags > span {
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 999px;
+  padding: 3px 8px;
+  background: rgb(12 12 16 / 0.58);
+  color: rgb(255 255 255 / 0.9);
+  font-size: 10.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+}
+.portrait-card-actions { position: absolute; top: 9px; right: 9px; display: flex; gap: 4px; }
+.portrait-card-chat {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  border: 1px solid rgb(255 255 255 / 0.16);
+  border-radius: 999px;
+  padding: 0 10px 0 8px;
+  background: rgb(12 12 16 / 0.6);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 600;
+  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(8px);
+  transition: background-color var(--motion-fast) ease, border-color var(--motion-fast) ease;
+}
+.portrait-card-chat svg { width: 14px; height: 14px; }
+.portrait-card-chat:hover:not(:disabled) { border-color: transparent; background: var(--color-accent); color: var(--color-text-inverse); }
+.portrait-card-chat:disabled { opacity: 0.6; }
+.portrait-card.is-sm { border-radius: 14px; box-shadow: 0 6px 18px rgb(0 0 0 / 0.16); }
+.portrait-card.is-sm .portrait-card-copy { gap: 2px; padding: 9px 10px; }
+.portrait-card.is-sm .portrait-card-copy strong { font-size: 13px; }
+.portrait-card.is-sm .portrait-card-description { font-size: 10.5px; -webkit-line-clamp: 1; }
+.portrait-card.is-sm .portrait-card-initial { font-size: 36px; }
