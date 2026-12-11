@@ -1,7 +1,13 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
+import { Fragment, type ReactNode, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
+import { LayoutMotion } from "../../components/LayoutMotion";
+import { useExitPresence } from "../../shared/useExitPresence";
+import { useDesktopSimpleMode } from "../../shared/useDesktopSimpleMode";
 import { useNovelFromChat, useOpenChatRequest } from "./hooks/useNovelBridge";
 import { AvatarBadge } from "../../components/AvatarBadge";
-import { ModalShell } from "../../components/ModalShell";
+import { quickPromptEdit } from "./quickPrompt";
+import { MessageBody, type RevealState } from "./components/MessageBody";
+import { useStreamScroll } from "./hooks/useStreamScroll";
+import { ChatSwitcher, switcherShortcut, useChatSwitcher } from "./components/ChatSwitcher";
 import { ThreePanelLayout, PanelTitle, Badge, EmptyState } from "../../components/Panels";
 import { PluginActionBar, PluginSlotMount } from "../plugins/PluginHost";
 import { CharacterEngineCard, CharacterEngineStatusChip, useCharacterEngineOverview } from "../characterEngine/public";
@@ -80,6 +86,7 @@ import { ToolCallList } from "./components/ToolCallList";
 import { SceneControlsEditor } from "./components/SceneControlsEditor";
 import { SimpleSceneModal } from "./components/SimpleSceneModal";
 import { BranchManager } from "./components/BranchManager";
+import { prepareHistoryDates } from "./historyDates";
 import { ChatHistoryList } from "./components/ChatHistoryList";
 import { AutoConversationControl, type AutoConversationProgress } from "./components/AutoConversationControl";
 import { MessageActions, ReplyVariantSwitcher } from "./components/MessageActions";
@@ -113,8 +120,17 @@ import { useChatStreaming } from "./hooks/useChatStreaming";
 import { usePromptStack } from "./hooks/usePromptStack";
 import { useComposerAttachments } from "./hooks/useComposerAttachments";
 
-export function ChatScreen() {
-  const { t } = useI18n();
+function DesktopTimeline({ children }: { children: ReactNode }) {
+  return <div className="chat-simple-timeline space-y-1.5">{children}</div>;
+}
+
+export function ChatScreen({ active = true }: { active?: boolean }) {
+  const { t, locale } = useI18n();
+  const [zenMode, setZenMode] = useState(false);
+  const [alternateSimpleMode, setAlternateSimpleMode] = useState(true);
+  const simpleModeActive = alternateSimpleMode && !zenMode;
+  const desktopSimple = useDesktopSimpleMode(simpleModeActive);
+  const Timeline = desktopSimple ? DesktopTimeline : Fragment;
   const backgroundTasks = useBackgroundTasks();
   const [chats, setChats] = useState<ChatSession[]>([]);
   const [activeChat, setActiveChat] = useState<ChatSession | null>(null);
@@ -143,10 +159,15 @@ export function ChatScreen() {
     streamingToolCalls, streamingReasoningCalls,
     streamingReasoningExpanded, setStreamingReasoningExpanded,
     startStreamingUi, stopStreamingUi, handleStreamingToolEvent, appendStreamDelta
-  } = useChatStreaming(activeBranchId, clearGenerationFailure);
+  } = useChatStreaming(activeBranchId, clearGenerationFailure, desktopSimple);
   const { exportingChat, exportChat: exportChatJson } = useChatJsonExport(setErrorText);
   const novelBridge = useNovelFromChat(setErrorText);
-  useOpenChatRequest((list, chat) => { setChats(list); activeChatIdRef.current = chat.id; setActiveChat(chat); });
+  useOpenChatRequest((list, chat) => {
+    setChats(list);
+    if (desktopSimple) return selectHistoryChat(chat);
+    activeChatIdRef.current = chat.id;
+    setActiveChat(chat);
+  });
   const {
     translatingId,
     translatedTexts,
@@ -159,7 +180,6 @@ export function ChatScreen() {
   const [modelStatusLoaded, setModelStatusLoaded] = useState(false);
   const { pureChatSystemPrompt, updatePureChatSystemPrompt } = usePureChatSystemPrompt();
   const [chatSearchQuery, setChatSearchQuery] = useState("");
-  const [showChatSearchModal, setShowChatSearchModal] = useState(false);
   const [renamingChatId, setRenamingChatId] = useState<string | null>(null);
   const [renamingChatTitle, setRenamingChatTitle] = useState("");
 
@@ -235,8 +255,6 @@ export function ChatScreen() {
   // Collapsible sections in left sidebar
   const [switchingVariant, setSwitchingVariant] = useState(false);
   const [presetsCollapsed, setPresetsCollapsed] = useState(true);
-  const [zenMode, setZenMode] = useState(false);
-  const [alternateSimpleMode, setAlternateSimpleMode] = useState(true);
   const [simpleSidebarOpen, setSimpleSidebarOpen] = useState(false);
   const [simpleSceneOpen, setSimpleSceneOpen] = useState(false);
   const [simpleInspectorOpen, setSimpleInspectorOpen] = useState(false);
@@ -259,20 +277,23 @@ export function ChatScreen() {
   const chatScrollRef = useRef<HTMLDivElement>(null);
   const simpleThreadChromeRef = useRef<HTMLDivElement>(null);
   const simpleBottomChromeRef = useRef<HTMLDivElement>(null);
+  const promptPrefix = useRef("");
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const chatSearchModalInputRef = useRef<HTMLInputElement>(null);
   const sidebarSearchInputRef = useRef<HTMLInputElement>(null);
   const modelSelectorRef = useRef<HTMLDivElement>(null);
   const modelSelectorTriggerRef = useRef<HTMLButtonElement>(null);
   const backgroundChatTaskIdRef = useRef<string | null>(null);
   const shouldStickToBottomRef = useRef(true);
+  const streamingTimeline = useRef<{ id: string; branch: string | null; messages: ChatMessage[] } | null>(null);
   const activeChatIdRef = useRef<string | null>(null);
 
   const chatMode = resolveChatMode(sceneState);
   const activeModelDisplayLabel = modelDisplayName(activeModelLabel);
   const needsModel = modelStatusLoaded && !activeModelLabel;
   const pureChatMode = chatMode === "pure_chat";
-  const simpleModeActive = alternateSimpleMode && !zenMode;
+  const { away, scrollToEnd, pauseScroll, onScroll: onStreamScroll } = useStreamScroll(chatScrollRef, shouldStickToBottomRef, desktopSimple && active);
+  const switcher = useChatSwitcher(desktopSimple && active);
+  const modelPickerPresent = useExitPresence(showModelSelector, desktopSimple);
   const { openSidebar: openSimpleSidebar, openInspector: openSimpleInspector } = useSimplePanelController({
     active: simpleModeActive,
     sidebarOpen: simpleSidebarOpen,
@@ -354,6 +375,11 @@ export function ChatScreen() {
   const activeProviderType = useMemo(() => {
     return resolveActiveProviderType(providers, chatProviderId);
   }, [providers, chatProviderId]);
+  const prepareHistory = desktopSimple && active && chats.length > 0;
+  useEffect(() => {
+    if (prepareHistory) return prepareHistoryDates(locale);
+  }, [prepareHistory, locale]);
+
   const filteredChats = useMemo(() => {
     return filterChatsByQuery(chats, chatSearchQuery, characters);
   }, [chats, chatSearchQuery, characters]);
@@ -379,14 +405,19 @@ export function ChatScreen() {
 
   useEffect(() => {
     const scroller = chatScrollRef.current;
-    if (!scroller || !shouldStickToBottomRef.current) return;
+    if (!scroller || !shouldStickToBottomRef.current || (desktopSimple && !active)) return;
+    if (desktopSimple && streamingActiveChat) {
+      scrollToEnd(true);
+      return;
+    }
     const frame = window.requestAnimationFrame(() => {
-      scroller.scrollTop = scroller.scrollHeight;
+      if (desktopSimple) scrollToEnd(false);
+      else scroller.scrollTop = scroller.scrollHeight;
     });
     return () => window.cancelAnimationFrame(frame);
     // Timeline identity, not length: a swapped reply variant changes height without adding rows.
     // Live reasoning and tool rows grow the streaming reply before any answer text arrives.
-  }, [messages, streamText, streamingReasoningCalls, streamingToolCalls]);
+  }, [messages, streamText, streamingReasoningCalls, streamingToolCalls, desktopSimple, desktopSimple && active, desktopSimple && streamingActiveChat, scrollToEnd]);
 
   useLayoutEffect(() => {
     if (!simpleModeActive || simpleHomeState) {
@@ -475,8 +506,19 @@ export function ChatScreen() {
     setShowModelSelector(false);
   }, [simpleModeActive]);
 
+  useLayoutEffect(() => {
+    modelSelectorRef.current?.toggleAttribute("inert", !showModelSelector);
+  }, [showModelSelector]);
+
   useEffect(() => {
     if (!showModelSelector) return;
+    if (desktopSimple) {
+      const picker = modelSelectorRef.current;
+      const fields = picker?.querySelectorAll<HTMLSelectElement>("select:not(:disabled)");
+      const field = fields?.[0]?.value && fields[1] ? fields[1] : fields?.[0];
+      const connect = picker?.querySelector<HTMLButtonElement>(".chat-model-setup-notice-action");
+      (connect || field || picker?.querySelector<HTMLButtonElement>(".chat-simple-popover-close"))?.focus({ preventScroll: true });
+    }
     const onPointerDown = (event: MouseEvent) => {
       const target = event.target as Node | null;
       if (!target) return;
@@ -485,7 +527,7 @@ export function ChatScreen() {
       setShowModelSelector(false);
     };
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setShowModelSelector(false);
+      if (event.key === "Escape") closeModelPicker();
     };
     window.addEventListener("mousedown", onPointerDown);
     window.addEventListener("keydown", onKeyDown);
@@ -493,11 +535,17 @@ export function ChatScreen() {
       window.removeEventListener("mousedown", onPointerDown);
       window.removeEventListener("keydown", onKeyDown);
     };
-  }, [showModelSelector]);
+  }, [showModelSelector, desktopSimple]);
+
+  function closeModelPicker() {
+    setShowModelSelector(false);
+    if (desktopSimple) modelSelectorTriggerRef.current?.focus({ preventScroll: true });
+  }
 
   useChatBootstrap({
-    setChats,
-    setActiveChat,
+    // A theme selected during startup may already have opened its own chat.
+    setChats: list => { if (!desktopSimple || !activeChatIdRef.current) setChats(list); },
+    setActiveChat: chat => { if (!desktopSimple || !activeChatIdRef.current) setActiveChat(chat); },
     setChatProviderId,
     setActiveModelLabel,
     setModelStatusLoaded,
@@ -606,8 +654,13 @@ export function ChatScreen() {
     activeChatId: activeChat?.id,
     activeBranchId,
     setMessages,
-    paused: chatGenerationBusy
+    // Keep the optimistic row in the generating chat, but load other timelines normally.
+    paused: chatGenerationBusy && !(desktopSimple && streaming && !streamingActiveChat)
   });
+
+  useEffect(() => {
+    if (!streaming || !desktopSimple) streamingTimeline.current = null;
+  }, [streaming, desktopSimple]);
 
   // Auto-save sampler config when it changes (debounced)
   useEffect(() => {
@@ -1355,6 +1408,7 @@ export function ChatScreen() {
   }
 
   function handleKeyDown(e: React.KeyboardEvent<HTMLTextAreaElement>) {
+    if (desktopSimple && e.nativeEvent.isComposing) return;
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
       if (!uploading) {
@@ -1426,8 +1480,12 @@ export function ChatScreen() {
     return primaryId ? characters.find((c) => c.id === primaryId) ?? null : null;
   }, [activeChat, chatCharacterIds, characters]);
 
+  const streamReveal = useRef<RevealState | null>(null);
+  useLayoutEffect(() => {
+    if (!desktopSimple || !streamingActiveChat || !streamText) streamReveal.current = null;
+  }, [desktopSimple, streamingActiveChat, streamText]);
   const streamingRenderedHtml = useMemo(() => {
-    if (!streamText) return "";
+    if (desktopSimple || !streamText) return "";
     const streamChar = streamingCharacterName
       ? (chatCharacters.find((item) => item.name === streamingCharacterName) ?? null)
       : activeChatCharacter;
@@ -1438,7 +1496,7 @@ export function ChatScreen() {
       activePersona?.name || t("chat.user"),
       securitySettings
     );
-  }, [streamText, streamingCharacterName, chatCharacters, activeChatCharacter, activePersona, t, securitySettings]);
+  }, [desktopSimple, streamText, streamingCharacterName, chatCharacters, activeChatCharacter, activePersona, t, securitySettings]);
   function getCharacterForMessage(msg: ChatMessage): CharacterDetail | null {
     if (msg.characterName) {
       return chatCharacters.find((c) => c.name === msg.characterName) ?? null;
@@ -1489,6 +1547,44 @@ export function ChatScreen() {
     setEditingPersona(null);
   }
 
+  useEffect(() => {
+    if (!input || !desktopSimple) promptPrefix.current = "";
+  }, [input, desktopSimple]);
+
+  function applyQuickPrompt(prompt: string) {
+    const field = textareaRef.current;
+    if (!desktopSimple || !field) {
+      setInput(prompt);
+      return;
+    }
+    const edit = quickPromptEdit(input, promptPrefix.current, prompt);
+    field.focus({ preventScroll: true });
+    if (edit.value !== input) {
+      field.setSelectionRange(0, edit.end);
+      // Chromium records insertText in the native textarea undo stack.
+      if (!document.execCommand?.("insertText", false, edit.prefix)) setInput(edit.value);
+    }
+    promptPrefix.current = edit.prefix;
+    field.setSelectionRange(edit.value.length, edit.value.length);
+  }
+
+  function selectHistoryChat(chat: ChatSession) {
+    if (desktopSimple && chat.id !== activeChat?.id) {
+      // Never request the next chat's budget or timeline with the previous branch.
+      if (streamingActiveChat && activeChat) {
+        streamingTimeline.current = { id: activeChat.id, branch: activeBranchId, messages };
+      }
+      const resume = streaming && streamingChatId === chat.id && streamingTimeline.current?.id === chat.id
+        ? streamingTimeline.current : null;
+      setActiveBranchId(resume?.branch ?? null);
+      setBranches([]);
+      if (streaming) setMessages(resume?.messages ?? []);
+    }
+    activeChatIdRef.current = chat.id;
+    setActiveChat(chat);
+    if (simpleModeActive && window.innerWidth < 1280) setSimpleSidebarOpen(false);
+  }
+
   return (
     <>
       <AttachmentPreviewModal
@@ -1498,83 +1594,14 @@ export function ChatScreen() {
         t={t}
       />
 
-      {showChatSearchModal && (
-        <ModalShell
-          title={t("chat.searchChats")}
-          onClose={() => {
-            setShowChatSearchModal(false);
-            setChatSearchQuery("");
-          }}
-          closeLabel={t("chat.cancel")}
-          size="sm"
-          originId="chat-search"
-          icon={(
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
-              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35m1.1-5.15a6.25 6.25 0 11-12.5 0 6.25 6.25 0 0112.5 0z" />
-            </svg>
-          )}
-          bodyClassName="chat-search-modal-body"
-        >
-          <div className="chat-search-modal-field">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35m1.1-5.15a6.25 6.25 0 11-12.5 0 6.25 6.25 0 0112.5 0z" />
-            </svg>
-            <input
-              ref={chatSearchModalInputRef}
-              data-modal-autofocus
-              value={chatSearchQuery}
-              onChange={(event) => setChatSearchQuery(event.target.value)}
-              placeholder={t("chat.searchChats")}
-              className="chat-search-modal-input"
-            />
-            {chatSearchQuery && (
-              <button type="button" onClick={() => setChatSearchQuery("")} aria-label={t("chat.cancel")}>
-                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2}>
-                  <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
-                </svg>
-              </button>
-            )}
-          </div>
-          <div className="chat-search-modal-results">
-            {filteredChats.length === 0 ? (
-              <EmptyState title={t("chat.noSearchResults")} description={t("chat.noSearchResultsDesc")} />
-            ) : filteredChats.slice(0, 40).map((chat) => {
-              const primaryId = chat.characterId || chat.characterIds?.[0] || null;
-              const character = primaryId ? characters.find((item) => item.id === primaryId) : null;
-              const multiCount = chat.characterIds?.length || 0;
-              return (
-                <button
-                  key={chat.id}
-                  type="button"
-                  className={`chat-search-result ${activeChat?.id === chat.id ? "is-active" : ""}`}
-                  onClick={() => {
-                    activeChatIdRef.current = chat.id;
-                    setActiveChat(chat);
-                    setShowChatSearchModal(false);
-                    setChatSearchQuery("");
-                    if (simpleModeActive && window.innerWidth < 1280) setSimpleSidebarOpen(false);
-                  }}
-                >
-                  <AvatarBadge
-                    name={character?.name || chat.title}
-                    src={resolveApiAssetUrl(character?.avatarUrl)}
-                    className="h-9 w-9 rounded-full"
-                    fallbackClassName="bg-accent-subtle text-[10px] font-bold text-accent"
-                  />
-                  <span className="min-w-0 flex-1 text-left">
-                    <span className="chat-search-result-title">{chat.title}</span>
-                    <span className="chat-search-result-meta">
-                      {new Date(chat.createdAt).toLocaleString()}{multiCount > 1 ? ` · ${multiCount} chars` : ""}
-                    </span>
-                  </span>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-                    <path strokeLinecap="round" strokeLinejoin="round" d="M9 5l7 7-7 7" />
-                  </svg>
-                </button>
-              );
-            })}
-          </div>
-        </ModalShell>
+      {switcher.present && (
+        <ChatSwitcher open={switcher.open} chats={chats} characters={characters} activeId={activeChat?.id}
+          onClose={() => switcher.setOpen(false)}
+          onSelect={(chat) => {
+            switcher.setOpen(false);
+            if (!filteredChats.includes(chat)) setChatSearchQuery("");
+            selectHistoryChat(chat);
+          }} />
       )}
 
       <PersonaModal
@@ -1604,6 +1631,7 @@ export function ChatScreen() {
 
       <SceneControlsEditor
         open={sceneControlsOpen}
+        animateExit={desktopSimple}
         saving={sceneControlsSaving}
         errorText={sceneControlsError}
         builtInVisibility={sceneFieldVisibility}
@@ -1620,6 +1648,7 @@ export function ChatScreen() {
 
       <SimpleSceneModal
         open={simpleModeActive && simpleSceneOpen}
+        desktopSimple={desktopSimple}
         pureChatMode={pureChatMode}
         sceneState={sceneState}
         sceneFieldVisibility={sceneFieldVisibility}
@@ -1668,13 +1697,22 @@ export function ChatScreen() {
                     title={simpleSidebarCollapsed ? t("chat.title") : t("common.close")}
                   >
                     <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      {simpleSidebarCollapsed ? (
+                      {desktopSimple ? (
+                        <path strokeLinecap="round" d={simpleSidebarCollapsed
+                          ? "M4 6L20 6M4 12L20 12M4 18L20 18"
+                          : "M6 6L18 18M12 12L12 12M6 18L18 6"} />
+                      ) : simpleSidebarCollapsed ? (
                         <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
                       ) : (
                         <path strokeLinecap="round" strokeLinejoin="round" d="M6 6l12 12M18 6L6 18" />
                       )}
                     </svg>
                   </button>
+                  {desktopSimple && !simpleSidebarCollapsed && (
+                    <button className="chat-switcher-key" data-modal-trigger="chat-search" type="button"
+                      aria-label={t("chat.switchChat")} title={t("chat.switchChat")} aria-haspopup="dialog"
+                      onClick={() => switcher.setOpen(true)}><kbd>{switcherShortcut}</kbd></button>
+                  )}
                   {!simpleSidebarCollapsed && (
                     <div className="min-w-0">
                       <h2 className="chat-sidebar-heading">{t("chat.title")}</h2>
@@ -1696,12 +1734,18 @@ export function ChatScreen() {
                   {simpleSidebarCollapsed && (
                   <button
                     onClick={() => {
+                      if (desktopSimple) {
+                        switcher.setOpen(true);
+                        return;
+                      }
                       openSimpleSidebar(true);
                       window.requestAnimationFrame(() => sidebarSearchInputRef.current?.focus());
                     }}
                     className="chat-simple-action-button"
                     aria-label={t("chat.searchChats")}
-                    title={t("chat.searchChats")}
+                    data-modal-trigger={desktopSimple ? "chat-search" : undefined}
+                    aria-haspopup={desktopSimple ? "dialog" : undefined}
+                    title={desktopSimple ? `${t("chat.switchChat")} · ${switcherShortcut}` : t("chat.searchChats")}
                   >
                     <svg className="chat-simple-action-icon h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                       <path strokeLinecap="round" strokeLinejoin="round" d="M21 21l-4.35-4.35m1.1-5.15a6.25 6.25 0 11-12.5 0 6.25 6.25 0 0112.5 0z" />
@@ -1965,11 +2009,7 @@ export function ChatScreen() {
               onRenamingTitleChange={setRenamingChatTitle} onRename={startRenameChat}
               onSaveRename={(id) => { void submitRenameChat(id); }} onCancelRename={cancelRenameChat}
               onDelete={(id) => { void handleDeleteChat(id); }}
-              onSelect={(chat) => {
-                activeChatIdRef.current = chat.id;
-                setActiveChat(chat);
-                if (simpleModeActive && window.innerWidth < 1280) setSimpleSidebarOpen(false);
-              }}
+              desktopSimple={desktopSimple} onSelect={selectHistoryChat}
             />
             )}
 
@@ -2300,12 +2340,15 @@ export function ChatScreen() {
 
             {simpleModeActive && simpleHomeState && (
               <div className="chat-simple-hero">
-                <div className="chat-simple-hero-eyebrow">{t("chat.title")}</div>
+                <div className="chat-simple-hero-eyebrow">
+                  {t("chat.title")}
+                  {desktopSimple && <span className="femme-soule-signature">{t("settings.femmeSoule")}</span>}
+                </div>
                 <h2 className="chat-simple-hero-title">
                   {t("chat.startConvo")}
                 </h2>
                 <p className="chat-simple-hero-subtitle">{t(homeCharacterSuggestions && chatMode !== "pure_chat" && characters.length > 0 ? "chat.startConvoDescRp" : "chat.startConvoDesc")}</p>
-                {needsModel && !showModelSelector && <ModelSetupNotice hasProviders={providers.length > 0} onChooseModel={() => setShowModelSelector(true)} />}
+                {needsModel && (desktopSimple || !showModelSelector) && <ModelSetupNotice hasProviders={providers.length > 0} onChooseModel={() => setShowModelSelector(true)} />}
                 {homeCharacterSuggestions && chatMode !== "pure_chat" && (
                   <SimpleHomeCharacters characters={characters} chats={chats} disabled={chatGenerationBusy}
                     onStart={(characterId) => { void handleCreateChat(characterId); }}
@@ -2316,7 +2359,8 @@ export function ChatScreen() {
 
             <div
               ref={chatScrollRef}
-              onScroll={(event) => {
+              onWheel={desktopSimple ? (event) => { if (event.deltaY < 0 && !event.ctrlKey) pauseScroll(); } : undefined}
+              onScroll={desktopSimple ? onStreamScroll : (event) => {
                 const scroller = event.currentTarget;
                 const distanceFromBottom = scroller.scrollHeight - scroller.scrollTop - scroller.clientHeight;
                 shouldStickToBottomRef.current = distanceFromBottom < 120;
@@ -2327,6 +2371,7 @@ export function ChatScreen() {
               } as CSSProperties}
               className={`chat-scroll min-w-0 flex-1 space-y-1.5 overflow-y-auto rounded-lg border border-border-subtle bg-bg-primary p-3 ${simpleModeActive ? "chat-simple-scroll chat-simple-surface" : ""} ${simpleHomeState ? "chat-simple-scroll-home" : ""}`}
             >
+              <Timeline>
               {messages.length === 0 && !streamingActiveChat && !simpleHomeState && (
                 <EmptyState title={t("chat.startConvo")} description={t("chat.startConvoDesc")} />
               )}
@@ -2412,14 +2457,19 @@ export function ChatScreen() {
                             resultSummary: item.payload.resultSummary, media: item.payload.media
                           }))} />
                         )}
-                        <div className="prose-chat" dangerouslySetInnerHTML={{
+                        {desktopSimple ? (
+                          <MessageBody content={inPlaceTranslations[msg.id] || inlineReasoning.content}
+                            character={renderCharName} user={activePersona?.name || t("chat.user")}
+                            reveal={!streamingActiveChat && msg.role === "assistant" && msg === visibleMessages[visibleMessages.length - 1] ? streamReveal : undefined}
+                            security={securitySettings} onClick={handleRenderedContentClick} />
+                        ) : <div className="prose-chat" dangerouslySetInnerHTML={{
                           __html: renderContentWithFallback(
                             inPlaceTranslations[msg.id] || inlineReasoning.content,
                             renderCharName,
                             activePersona?.name || t("chat.user"),
                             securitySettings
                           )
-                        }} onClick={handleRenderedContentClick} />
+                        }} onClick={handleRenderedContentClick} />}
                         {inPlaceTranslations[msg.id] && (
                           <button onClick={() => setInPlaceTranslations((prev) => { const n = { ...prev }; delete n[msg.id]; return n; })}
                             className="mt-1 text-[10px] text-accent hover:underline">{t("chat.showOriginal")}</button>
@@ -2544,7 +2594,10 @@ export function ChatScreen() {
                     })} />
                   )}
                   <div className="chat-stream-content chat-stream-live">
-                    {streamText ? (
+                    {streamText && desktopSimple ? (
+                      <MessageBody live reveal={streamReveal} content={streamText} character={streamChar?.name || activeChatCharacter?.name}
+                        user={activePersona?.name || t("chat.user")} security={securitySettings} onClick={handleRenderedContentClick} />
+                    ) : streamText ? (
                       <div
                         className="prose-chat"
                         dangerouslySetInnerHTML={{ __html: streamingRenderedHtml }}
@@ -2567,6 +2620,7 @@ export function ChatScreen() {
               {generationFailure && <ChatGenerationFailure error={generationFailure.error} busy={chatGenerationBusy} onContext={() => setContextManagerOpen(true)}
                 onRetry={() => { void (generationFailure.characterName ? handleNextTurn(generationFailure.characterName) : handleRegenerate()); }} />}
               <div ref={messagesEndRef} />
+              </Timeline>
             </div>
 
             <div
@@ -2574,6 +2628,14 @@ export function ChatScreen() {
               className={simpleModeActive && !simpleHomeState ? "chat-simple-bottom-chrome" : "chat-composer-stack"}
               {...composerFileDropProps}
             >
+            {desktopSimple && !simpleHomeState && away && !showModelSelector && (
+              <button type="button" className="chat-jump-latest" title={t("live.jumpToLatest")}
+                aria-label={t("live.jumpToLatest")} onClick={() => scrollToEnd(true)}>
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} aria-hidden="true">
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M12 5v14m-6-6 6 6 6-6" />
+                </svg>
+              </button>
+            )}
             {activeChat && !simpleHomeState && !input.trim() && (
               <ReplySuggestions {...replySuggestions}
                 onPick={(text) => { setInput(text); window.requestAnimationFrame(() => textareaRef.current?.focus()); }}
@@ -2664,24 +2726,27 @@ export function ChatScreen() {
                       title={chatGenerationBusy ? t("chat.stop") : hasDraftPayload ? t("chat.sendHint") : canResendLast ? t("chat.resendHint") : t("chat.sendEmptyHint")}
                       disabled={uploading || (!chatGenerationBusy && !hasDraftPayload && !canResendLast)}
                       className={`chat-simple-send-btn ${chatGenerationBusy ? "is-stop" : ""} ${!chatGenerationBusy && !hasDraftPayload && canResendLast ? "is-regenerate" : ""}`}>
-                      {chatGenerationBusy ? (
+                      {chatGenerationBusy && !desktopSimple ? (
                         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                           <rect x="6" y="6" width="12" height="12" rx="1" />
                         </svg>
-                      ) : !hasDraftPayload && canResendLast ? (
+                      ) : !chatGenerationBusy && !hasDraftPayload && canResendLast ? (
                         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
                           <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h4.586M20 20v-5h-4.586M4.93 9A8 8 0 0119.07 9M19.07 15A8 8 0 014.93 15" />
                         </svg>
                       ) : (
                         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M12 19V5m0 0l-7 7m7-7l7 7" />
+                          {/* Matching path commands let the send arrow morph into the stop outline. */}
+                          <path strokeLinecap="round" strokeLinejoin="round" d={!desktopSimple ? "M12 19V5m0 0l-7 7m7-7l7 7"
+                            : chatGenerationBusy ? "M6 18L6 6L18 6M18 6L18 18L6 18" : "M5 12L12 5L19 12M12 5L12 12L12 19"} />
                         </svg>
                       )}
                     </button>
                   </div>
                 )}
-                {simpleModeActive && showModelSelector && (
-                  <div ref={modelSelectorRef} role="dialog" aria-label={t("chat.selectModel")} className="chat-simple-model-popover">
+                {simpleModeActive && modelPickerPresent && (
+                  <div ref={modelSelectorRef} role="dialog" aria-label={t("chat.selectModel")}
+                    aria-hidden={!showModelSelector || undefined} className="chat-simple-model-popover">
                     <div className="chat-simple-popover-header">
                       <div className="chat-simple-popover-heading">
                         <span className="chat-simple-popover-icon">
@@ -2696,7 +2761,7 @@ export function ChatScreen() {
                       </div>
                       <button
                         type="button"
-                        onClick={() => setShowModelSelector(false)}
+                        onClick={closeModelPicker}
                         className="chat-simple-popover-close"
                         aria-label={t("chat.cancel")}
                       >
@@ -2736,7 +2801,7 @@ export function ChatScreen() {
                       <span className="text-[10px] text-text-tertiary">{loadingModels || activatingModel ? t("chat.loading") : t("chat.modelAppliesInstantly")}</span>
                       <button
                         type="button"
-                        onClick={() => setShowModelSelector(false)}
+                        onClick={closeModelPicker}
                         className="chat-simple-popover-primary"
                       >
                         {t("chat.doneButton")}
@@ -2822,14 +2887,15 @@ export function ChatScreen() {
                   { label: t("chat.simpleQuickPlan"), value: t("chat.simplePromptPlan"), icon: "M5 6h11M5 12h7M5 18h9m4-1l2 2 3-4" }
                 ] : [
                   { label: t("chat.simpleQuickWrite"), value: t("chat.simplePromptScene"), icon: "M4 19.5V15l10.8-10.8a2.1 2.1 0 013 3L7 18H4zM13.5 5.5l3 3" },
-                  { label: t("chat.simpleQuickLearn"), value: t("chat.simplePromptCharacter"), icon: "M12 3L3 8l9 5 9-5-9-5zM5 11.5V16l7 4 7-4v-4.5" },
-                  { label: t("chat.simpleQuickCode"), value: t("chat.simplePromptDialogue"), icon: "M8 9l-3 3 3 3m8-6l3 3-3 3m-2-9l-4 12" },
-                  { label: t("chat.simpleQuickLife"), value: t("chat.simplePromptLore"), icon: "M12 3a6 6 0 00-3.5 10.9V17h7v-3.1A6 6 0 0012 3zM9 21h6M9 17h6" },
+                  { label: t("chat.simpleQuickLearn"), value: t("chat.simplePromptCharacter"), icon: desktopSimple ? "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 7 0 0 1 16 0" : "M12 3L3 8l9 5 9-5-9-5zM5 11.5V16l7 4 7-4v-4.5" },
+                  { label: t("chat.simpleQuickCode"), value: t("chat.simplePromptDialogue"), icon: desktopSimple ? "M20 11a8 8 0 0 1-8 8H5l1-3a8 8 0 1 1 14-5ZM9 10h6m-6 3h4" : "M8 9l-3 3 3 3m8-6l3 3-3 3m-2-9l-4 12" },
+                  { label: t("chat.simpleQuickLife"), value: t("chat.simplePromptLore"), icon: desktopSimple ? "M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14" : "M12 3a6 6 0 00-3.5 10.9V17h7v-3.1A6 6 0 0012 3zM9 21h6M9 17h6" },
                   { label: t("chat.simpleQuickChoice"), value: t("chat.simplePromptChapter"), icon: "M5 6h11M5 12h7M5 18h9m4-1l2 2 3-4" }
                 ]).map((item) => (
                   <button
                     key={item.label}
-                    onClick={() => setInput(item.value)}
+                    onClick={() => applyQuickPrompt(item.value)}
+                    title={desktopSimple ? item.value : undefined}
                     className="chat-simple-quick-chip"
                   >
                     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} aria-hidden="true">
@@ -3245,6 +3311,14 @@ export function ChatScreen() {
           </>
         )}
       />
+      {desktopSimple && (
+        <LayoutMotion
+          layoutKey={`${simpleHomeState}-${simpleSidebarOpen}-${simpleInspectorOpen}-${chatMode}-${needsModel}`}
+          root={() => simpleBottomChromeRef.current?.closest<HTMLElement>(".chat-simple-layout") ?? null}
+          targets=".chat-simple-composer, .chat-simple-hero, .chat-simple-quick-chip, .chat-simple-thread-chrome, .chat-simple-timeline, .chat-simple-sidebar-toggle, .chat-simple-actions .is-primary"
+          resize=".chat-simple-composer, .chat-simple-thread-chrome"
+        />
+      )}
     {contextManagerOpen && activeChat && activeBranchId && <ContextManagerModal key={`${activeChat.id}:${activeBranchId}`} chatId={activeChat.id} branchId={activeBranchId} draft={input} attachments={attachments} userPersona={activePersonaPayload} busy={chatGenerationBusy} onClose={() => setContextManagerOpen(false)} />}
     </>
   );

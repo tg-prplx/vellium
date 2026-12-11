@@ -16,6 +16,17 @@ describe("settings search", () => {
     expect(new Set(ids).size).toBe(ids.length);
   });
 
+  it("only suggests desktop themes in desktop Simple Mode", () => {
+    const desktop = buildSettingsSearchEntries((key) => en[key], false, true);
+    expect(searchSettingsEntries(entries, "dotted")).toHaveLength(0);
+    expect(searchSettingsEntries(entries, "Femme Soule")).toHaveLength(0);
+    for (const query of ["dotted", "точечная", "Femme Soule", "graphite", "графит"]) {
+      expect(searchSettingsEntries(desktop, query)[0]).toMatchObject({
+        sectionId: "settings-general", targetLabel: en["settings.themeMode"]
+      });
+    }
+  });
+
   it("finds a specific slider and keeps its navigation target", () => {
     const [result] = searchSettingsEntries(entries, "background blur");
 

@@ -63,6 +63,7 @@ export const DEFAULT_SETTINGS = {
   agentToolContextChars: 2600,
   alternateSimpleMode: true,
   theme: "dark",
+  desktopSimpleTheme: null,
   pluginThemeId: null as string | null,
   fontScale: 1,
   density: "comfortable",

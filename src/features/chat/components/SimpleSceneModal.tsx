@@ -1,4 +1,5 @@
 import type { Dispatch, SetStateAction } from "react";
+import { useExitPresence } from "../../../shared/useExitPresence";
 import { ModalShell } from "../../../components/ModalShell";
 import type { TranslationKey } from "../../../shared/i18n";
 import { getSceneLevelTranslationKey } from "../../../shared/sceneLevels";
@@ -11,6 +12,7 @@ type SceneFieldVisibility = typeof DEFAULT_SCENE_FIELD_VISIBILITY;
 
 interface SimpleSceneModalProps {
   open: boolean;
+  desktopSimple?: boolean;
   pureChatMode: boolean;
   sceneState: RpSceneState;
   sceneFieldVisibility: SceneFieldVisibility;
@@ -32,6 +34,7 @@ const PERCENT_FIELDS = [
 
 export function SimpleSceneModal({
   open,
+  desktopSimple = false,
   pureChatMode,
   sceneState,
   sceneFieldVisibility,
@@ -43,7 +46,8 @@ export function SimpleSceneModal({
   onSceneVariablePercentChange,
   t
 }: SimpleSceneModalProps) {
-  if (!open) return null;
+  const present = useExitPresence(open, desktopSimple);
+  if (!present) return null;
 
   return (
     <ModalShell
@@ -54,6 +58,7 @@ export function SimpleSceneModal({
       size="lg"
       originId="scene-state"
       surfaceClassName="scene-state-modal"
+      layerClassName={open ? "" : "is-dismissing"}
       bodyClassName="scene-state-modal-body"
       icon={(
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>
@@ -111,6 +116,8 @@ export function SimpleSceneModal({
             max={1}
             step={0.05}
             value={sceneState.intensity}
+            aria-label={desktopSimple ? t("inspector.intensity") : undefined}
+            style={desktopSimple ? { backgroundSize: `${sceneState.intensity * 100}% 5px, 100% 5px` } : undefined}
             onChange={(event) => onSceneStateChange((previous) => ({
               ...previous,
               intensity: Number(event.target.value)
@@ -155,6 +162,8 @@ export function SimpleSceneModal({
                   max={100}
                   step={5}
                   value={value}
+                  aria-label={desktopSimple ? t(labelKey) : undefined}
+                  style={desktopSimple ? { backgroundSize: `${value}% 5px, 100% 5px` } : undefined}
                   onChange={(event) => onSceneVariablePercentChange(key, Number(event.target.value))}
                   className="scene-level-range w-full"
                 />

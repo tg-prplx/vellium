@@ -11,6 +11,9 @@ import { ModalShell } from "../../components/ModalShell";
 import { IconButton } from "../../components/IconButton";
 import { Button } from "../../components/Button";
 import { EmptyState, Notice } from "../../components/Panels";
+import { applyDesktopTheme } from "../../shared/desktopThemes";
+import { normalizeDesktopTheme } from "../../shared/types/appearance";
+import { useDesktopSimpleMode } from "../../shared/useDesktopSimpleMode";
 import { SettingsSidebar } from "./components/SettingsSidebar";
 import { ManagedBackendsSettings } from "./components/ManagedBackendsSettings";
 import { ProviderSettings } from "./components/ProviderSettings";
@@ -30,7 +33,7 @@ import { SamplerPresetSettings } from "./components/SamplerPresetSettings";
 import { LocalModelsSetup } from "../../components/LocalModelsSetup";
 import { LegacyScreen } from "../legacy/public";
 import { buildSettingsNavigation, DEFAULT_PROMPT_STACK, DEFAULT_SCENE_FIELD_VISIBILITY, PROMPT_STACK_COLORS, type SettingsCategory } from "./config";
-import { hasHighRiskPluginPermissions, normalizeApiParamPolicy, normalizePromptStack, pluginPermissionDescription, pluginPermissionTone, promptBlockLabel, scrollToSettingsSection } from "./utils";
+import { hasHighRiskPluginPermissions, normalizeApiParamPolicy, normalizePromptStack, pluginPermissionDescription, pluginPermissionTone, promptBlockLabel, revealSettingsSearchTarget, scrollToSettingsSection } from "./utils";
 import { useInitialSettingsNavigation } from "./hooks/useInitialSettingsNavigation";
 import { usePluginManagement } from "./hooks/usePluginManagement";
 import { useProviderDraft } from "./hooks/useProviderDraft";
@@ -356,22 +359,31 @@ export function SettingsScreen({
     }, 180);
   }
 
+  const [applyingTheme, setApplyingTheme] = useState(false);
+
   function handleThemeModeChange(nextValue: string) {
     if (!settings) return;
+    const preset = normalizeDesktopTheme(nextValue);
+    if (preset && desktopSimple) {
+      if (applyingTheme) return;
+      setApplyingTheme(true);
+      void applyDesktopTheme(preset)
+        .catch(() => showResult(t("themes.applyFailed"), "error"))
+        .finally(() => setApplyingTheme(false));
+      return;
+    }
     const nextTheme = nextValue as AppSettings["theme"];
     if (nextTheme === "custom") {
       const fallbackThemeId = settings.pluginThemeId || pluginThemes[0]?.id || null;
-      void patch({
-        theme: "custom",
-        pluginThemeId: fallbackThemeId
-      });
+      applyPluginTheme(fallbackThemeId);
       return;
     }
-    void patch({ theme: nextTheme });
+    void patch({ theme: nextTheme, ...clearDesktopTheme });
   }
 
-  function applyPluginTheme(themeId: string) {
+  function applyPluginTheme(themeId: string | null) {
     void patch({
+      ...clearDesktopTheme,
       theme: "custom",
       pluginThemeId: themeId
     });
@@ -936,6 +948,12 @@ export function SettingsScreen({
         ? t("settings.autosaveError")
         : t("settings.autosaveShort");
 
+  const desktopSimple = useDesktopSimpleMode(settings?.alternateSimpleMode === true);
+  const desktopTheme = desktopSimple ? normalizeDesktopTheme(settings?.desktopSimpleTheme) : null;
+  const femmeSoule = desktopTheme === "femme-soule";
+  const clearDesktopTheme = desktopTheme ? { desktopSimpleTheme: null } : {};
+  const settingsScroller = useRef<HTMLDivElement>(null);
+
   if (!settings) {
     return <div className="flex h-full items-center justify-center"><div className="text-sm text-text-tertiary">{t("settings.loading")}</div></div>;
   }
@@ -950,13 +968,16 @@ export function SettingsScreen({
         sections={categorySections[activeCategory]}
         statusText={providerResult || autosaveText}
         statusVariant={providerResult ? resultVariant : autosaveVariant}
-        onCategoryChange={setActiveCategory}
-        onSectionClick={scrollToSettingsSection}
+        onCategoryChange={(category) => {
+          if (desktopSimple && settingsScroller.current) settingsScroller.current.scrollTop = 0;
+          setActiveCategory(category);
+        }}
+        onSectionClick={desktopSimple ? (id) => revealSettingsSearchTarget(id) : scrollToSettingsSection}
         onOpenSearch={() => window.dispatchEvent(new CustomEvent("open-settings-search"))}
         t={t}
       />
 
-      <div className="settings-content-area">
+      <div ref={settingsScroller} className="settings-content-area">
         <div className="settings-content-inner">
           <header className="settings-workbench-header">
             <h1 className="settings-workbench-title">{activeCategoryConfig.label}</h1>
@@ -1015,11 +1036,28 @@ export function SettingsScreen({
           {/* ===== INTERFACE ===== */}
           {activeCategory === "interface" && (
             <div className="space-y-4">
-              <WinterThemePanel season={winterSeason} t={t} />
+              {desktopSimple && (
+                <button type="button" className="femme-soule-preview" aria-pressed={femmeSoule}
+                  disabled={settingsSaveState === "saving" || applyingTheme}
+                  onClick={() => femmeSoule ? void patch({ desktopSimpleTheme: null }) : handleThemeModeChange("femme-soule")}>
+                  <span className="femme-soule-edition">{t("settings.unofficialTheme")}</span>
+                  <span className="femme-soule-name">{t("settings.femmeSoule")}</span>
+                  <span className="femme-soule-action">
+                    {t(applyingTheme ? "settings.autosaveSaving" : femmeSoule ? "settings.removeArtTheme" : "settings.applyArtTheme")}
+                    <svg aria-hidden="true" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                      strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.8">
+                      <path d={femmeSoule ? "M9 5l-6 6 6 6M3 11h12a6 6 0 0 1 6 6" : "M4 12h16m-6-6 6 6-6 6"} />
+                    </svg>
+                  </span>
+                </button>
+              )}
+              <WinterThemePanel season={winterSeason} t={t} paused={!!desktopTheme} />
               <SettingsGroup id="settings-general" title={t("settings.theme")}>
                   <SettingRow label={t("settings.themeMode")}>
-                    <SelectField value={settings.theme} onChange={handleThemeModeChange}>
+                    <SelectField disabled={applyingTheme} value={desktopTheme ?? settings.theme} onChange={handleThemeModeChange}>
                       <option value="dark">{t("settings.dark")}</option>
+                      {desktopSimple && <option value="dotted">{t("settings.dotted")}</option>}
+                      {desktopSimple && <option value="femme-soule">{t("settings.femmeSoule")}</option>}
                       <option value="light">{t("settings.light")}</option>
                       <option value="cream-rose">{t("settings.creamRose")}</option>
                       <option value="custom">{t("settings.themePlugin")}</option>
@@ -1037,7 +1075,7 @@ export function SettingsScreen({
                       </SettingRow>
                       <div className="settings-theme-grid">
                         {pluginThemes.map((theme) => {
-                          const isActive = settings.theme === "custom" && settings.pluginThemeId === theme.id;
+                          const isActive = !desktopTheme && settings.theme === "custom" && settings.pluginThemeId === theme.id;
                           const accent = theme.variables["--color-accent"] || (theme.base === "light" ? "#1e66f5" : "#8aadf4");
                           const primary = theme.variables["--color-bg-primary"] || (theme.base === "light" ? "#eff1f5" : "#11111b");
                           const secondary = theme.variables["--color-bg-secondary"] || (theme.base === "light" ? "#e6e9ef" : "#181825");
@@ -1103,7 +1141,7 @@ export function SettingsScreen({
                       </div>
                     </>
                   )}
-                  {settings.theme === "custom" && pluginThemes.length === 0 && (
+                  {!desktopTheme && settings.theme === "custom" && pluginThemes.length === 0 && (
                     <p className="settings-group-note">{t("settings.noPluginThemes")}</p>
                   )}
               </SettingsGroup>
@@ -1111,7 +1149,7 @@ export function SettingsScreen({
               <SettingsGroup
                 id="settings-wallpaper"
                 title={t("settings.wallpaperTitle")}
-                description={t("settings.wallpaperDesc")}
+                description={t(femmeSoule ? "settings.wallpaperPaused" : "settings.wallpaperDesc")}
                 actions={(
                   <span className={`ui-badge ${settings.simpleModeWallpaper ? "is-accent" : ""}`}>
                     {settings.simpleModeWallpaper ? t("settings.wallpaperActive") : t("settings.wallpaperDefault")}

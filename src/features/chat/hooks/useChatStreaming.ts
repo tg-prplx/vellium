@@ -1,4 +1,5 @@
 import { useCallback, useState } from "react";
+import { useStreamText } from "../../../shared/useStreamText";
 import { REASONING_CALL_NAME } from "../constants";
 
 interface StreamingToolCall {
@@ -11,9 +12,10 @@ interface StreamingToolCall {
 
 export function useChatStreaming(
   activeBranchId: string | null,
-  clearGenerationFailure: (chatId: string, branchId: string | null) => void
+  clearGenerationFailure: (chatId: string, branchId: string | null) => void,
+  desktopSimple = false
 ) {
-  const [streamText, setStreamText] = useState("");
+  const [streamText, setStreamText] = useStreamText(desktopSimple);
   const [streaming, setStreaming] = useState(false);
   const [streamingChatId, setStreamingChatId] = useState<string | null>(null);
   const [streamingCharacterName, setStreamingCharacterName] = useState<string | null>(null);
@@ -83,7 +85,7 @@ export function useChatStreaming(
   const appendStreamDelta = useCallback((delta: string) => {
     if (!delta) return;
     setStreamText((prev) => prev + delta);
-  }, []);
+  }, [setStreamText]);
 
   return {
     streamText,

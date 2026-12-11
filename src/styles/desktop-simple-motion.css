@@ -1,0 +1,275 @@
+/* Only the grid consumes these dimensions. Inheriting them would invalidate
+   the whole message timeline during a drawer toggle. */
+@property --history-width {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 64px;
+}
+@property --context-width {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: 0px;
+}
+
+@media (min-width: 901px) {
+  .app-shell[data-simple-mode] {
+    /* Scale just the highlight. Its label and icon retain their natural size. */
+    .app-nav::before {
+      display: block;
+      inset: 0 auto 0 0;
+      --highlight-width: 128;
+      --tab-scale: calc(var(--tab-width, 0) / var(--highlight-width));
+      width: calc(var(--highlight-width) * 1px);
+      transform-origin: left center;
+      transform: translateX(var(--tab-x, 0px)) scaleX(var(--tab-scale));
+      border-radius: calc(var(--control-radius) / max(.1, var(--tab-scale))) / var(--control-radius);
+      background: var(--color-accent-subtle);
+      animation: none;
+    }
+    .app-nav .app-tab-button.is-active { background: transparent !important; }
+
+    /* Closed menus stay mounted for the reverse transition, outside the tab order. */
+    .app-nav-group .app-nav-menu {
+      animation: none;
+      transition: none;
+      visibility: visible;
+      transform: translateX(-50%);
+    }
+    .app-nav-group .app-nav-menu[aria-hidden="true"] {
+      visibility: hidden;
+      pointer-events: none;
+      opacity: 0;
+    }
+    .app-nav-group.is-open { z-index: 2; }
+    .app-nav-menu-item:focus-visible,
+    .chat-simple-more-menu-panel > button:focus-visible {
+      outline-offset: -2px;
+      background: var(--color-accent-subtle);
+    }
+    .chat-simple-layout:has(.chat-simple-model-popover:not([aria-hidden])) .chat-simple-hero .chat-model-setup-notice {
+      visibility: hidden;
+    }
+    .chat-simple-model-popover select:focus-visible { border-color: var(--color-accent); }
+    .chat-simple-send-btn.is-stop { border-radius: 12px; }
+    .chat-simple-composer { transition: none; animation: none; }
+  }
+}
+
+@media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
+  .app-shell[data-simple-mode] {
+    --settle: cubic-bezier(.22, .82, .22, 1);
+    --release: cubic-bezier(.32, 0, .32, 1);
+    --spring: cubic-bezier(.2, .88, .3, 1.045);
+    .app-nav::before {
+      transition: transform 410ms var(--settle);
+    }
+    .app-nav-trigger { overflow: visible; }
+    .app-nav-chevron { transition: transform 330ms var(--spring); }
+    .app-nav-current { animation: desktop-reveal 260ms var(--settle) backwards; }
+
+    /* The same endpoints are used on an interrupted open and close. */
+    .app-nav-group .app-nav-menu {
+      transition: transform 360ms var(--spring), opacity 175ms ease-out, visibility 0s;
+    }
+    .app-nav-group .app-nav-menu[aria-hidden="true"] {
+      transform: translate(-50%, -16px) scale(.91, .84);
+      transition: transform 205ms var(--release), opacity 165ms ease-in, visibility 0s 205ms;
+    }
+    /* The menu moves as one surface. Avoid a compositing layer per row. */
+    .app-nav-menu-item { transition: background-color 155ms ease, color 155ms ease; }
+    .chat-simple-hero .chat-model-setup-notice { transition: opacity 180ms ease, visibility 180ms; }
+    .chat-simple-layout:has(.chat-simple-model-popover:not([aria-hidden])) .chat-model-setup-notice:not(.is-compact) {
+      opacity: 0;
+    }
+    .chat-simple-model-popover {
+      transform-origin: 16% 100%;
+      animation: none;
+      transition: transform 340ms var(--spring), opacity 180ms ease;
+      @starting-style { opacity: 0; transform: translateY(14px) scale(.92, .86); }
+    }
+    .chat-simple-model-popover[aria-hidden] {
+      opacity: 0;
+      transform: translateY(14px) scale(.92, .86);
+      pointer-events: none;
+      transition-duration: 175ms, 150ms;
+      transition-timing-function: var(--release);
+    }
+    @supports selector(details::details-content) {
+      :is(.chat-simple-more-menu, .character-actions-menu, [data-tour="chat-branches"])::details-content {
+        transition: content-visibility 180ms allow-discrete;
+      }
+      :is(.chat-simple-more-menu, .character-actions-menu, [data-tour="chat-branches"]) > div {
+        animation: none;
+        transform-origin: top right;
+        transition: transform 340ms var(--spring), opacity 170ms ease;
+        @starting-style { transform: scale(.93, .86); opacity: 0; }
+      }
+      :is(.chat-simple-more-menu, .character-actions-menu, [data-tour="chat-branches"]):not([open]) > div {
+        opacity: 0;
+        transform: scale(.93, .86);
+        pointer-events: none;
+        transition-duration: 175ms, 145ms;
+        transition-timing-function: var(--release);
+      }
+      .chat-simple-mode-menu > .chat-simple-more-menu-panel { transform-origin: 14% 100%; }
+      [data-tour="chat-branches"] > div { transform-origin: top left; }
+    }
+
+    /* Let adjacent workspaces crossfade without stacking their heights or
+       keeping inactive screens in the layout after the transition. */
+    @supports (transition-behavior: allow-discrete) {
+      .tab-content-enter { position: relative; }
+      .app-screen-keepalive {
+        animation: none;
+        transition: opacity 220ms ease, display 180ms allow-discrete;
+      }
+      .app-screen-keepalive.is-active {
+        opacity: 1;
+        @starting-style { opacity: 0; }
+      }
+      .app-screen-keepalive.is-hidden {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        interactivity: inert;
+        opacity: 0;
+        transition-duration: 165ms, 170ms;
+      }
+    }
+    .chat-simple-send-btn {
+      transition: border-radius 320ms var(--spring), background-color 220ms ease,
+        opacity 190ms ease, transform 250ms var(--spring);
+    }
+    .chat-simple-send-btn:not(.is-regenerate) path { transition: d 290ms var(--settle); }
+    .chat-simple-send-btn.is-regenerate > svg { animation: desktop-send-icon 280ms var(--spring); }
+    /* Prepare the two moving surfaces, never the individual messages. */
+    .chat-simple-composer { will-change: transform; }
+    .chat-simple-composer-shell {
+      transition: border-radius 330ms var(--settle), border-color 210ms ease, box-shadow 210ms ease;
+    }
+    .chat-simple-composer-shell:has(.chat-simple-textarea:focus) { border-radius: 15px; }
+    .chat-simple-right-panel,
+    .writing-simple-layout :is(.writing-simple-left-panel, .writing-simple-right-panel) {
+      transition: transform 410ms var(--settle), opacity 220ms ease;
+    }
+
+    /* Keep the columns at their final sizes during the slide. Reflowing the
+       entire timeline on every frame is especially expensive in long chats. */
+    @media (min-width: 1280px) {
+      .chat-simple-layout:has(.chat-simple-sidebar-panel) {
+        --history-width: 64px;
+        --context-width: 0px;
+        grid-template-columns: var(--history-width) minmax(0, 1fr) var(--context-width) !important;
+        transition: none;
+      }
+      .chat-simple-layout.is-sidebar-open { --history-width: 264px; }
+      .chat-simple-layout.is-inspector-open { --context-width: 360px; }
+      .chat-simple-layout .chat-simple-center-panel { overflow-clip-margin: 360px; }
+      .chat-simple-layout .chat-simple-sidebar-panel {
+        z-index: 8;
+        width: 264px;
+        border-right: 0 !important;
+        will-change: clip-path;
+        clip-path: inset(0);
+        transition: clip-path 410ms var(--settle);
+      }
+      .chat-simple-layout.is-sidebar-closed .chat-simple-sidebar-panel {
+        clip-path: inset(0 200px 0 0);
+      }
+      .chat-simple-sidebar-panel::after {
+        content: "";
+        position: absolute;
+        inset: 0 0 0 auto;
+        width: 1px;
+        background: var(--modal-border-color);
+        translate: -200px 0;
+        transition: translate 410ms var(--settle);
+      }
+      .is-sidebar-open .chat-simple-sidebar-panel::after { translate: 0 0; }
+      .chat-simple-sidebar-header.is-collapsed,
+      .chat-simple-actions.is-collapsed { width: 40px; }
+      .chat-simple-sidebar-panel .chat-simple-sidebar-toggle path { transition: d 310ms var(--settle); }
+      .chat-simple-sidebar-panel .chat-sidebar-list > .chat-sidebar-item { animation: none; }
+      .chat-simple-sidebar-panel .chat-sidebar-list > .chat-sidebar-item:nth-child(n + 15) {
+        content-visibility: auto;
+        contain-intrinsic-block-size: auto 36px;
+      }
+      .chat-simple-sidebar-panel :is(.chat-history-search, .chat-sidebar-list, .chat-sidebar-heading) {
+        animation: desktop-reveal 310ms var(--settle) backwards;
+      }
+    }
+
+    @media (max-width: 1279px) {
+      .chat-simple-layout .chat-simple-panel-backdrop {
+        transition: opacity 220ms ease, visibility 220ms;
+      }
+      .chat-simple-layout.is-sidebar-closed .chat-simple-sidebar-panel {
+        transition: transform 320ms var(--release), visibility 0s 320ms;
+      }
+      .chat-simple-layout.is-sidebar-open .chat-simple-sidebar-panel {
+        transition: transform 400ms var(--settle), visibility 0s;
+      }
+    }
+  }
+
+  /* Avoid rerasterizing the whole chat through a blur on each dialog frame. */
+  :root[data-modal-open="true"] .app-shell[data-simple-mode] > .app-main {
+    filter: none;
+    transform: none;
+  }
+  body:has(.app-shell[data-simple-mode]) > .vellium-modal-layer {
+    animation: none;
+    transition: opacity 200ms ease;
+    @starting-style { opacity: 0; }
+
+    .vellium-modal-surface {
+      animation: none;
+      transition: transform 370ms cubic-bezier(.22, .82, .22, 1), opacity 180ms ease;
+      @starting-style { transform: translateY(12px) scale(.93); opacity: 0; }
+    }
+    &.is-dismissing {
+      opacity: 0;
+      transition-duration: 170ms;
+      .vellium-modal-surface {
+        transform: translateY(8px) scale(.96);
+        transition: transform 175ms ease-in;
+        pointer-events: none;
+      }
+    }
+  }
+}
+
+@keyframes desktop-reveal {
+  from { opacity: 0; translate: 0 4px; }
+}
+@keyframes desktop-send-icon {
+  from { opacity: 0; transform: rotate(-24deg) scale(.78); }
+}
+
+/* Live and committed Markdown share the same line boxes. An inline cursor
+   after a block paragraph would add an extra line until the reply finishes. */
+@media (min-width: 901px) {
+  /* Preserve author whitespace inside prose, never the formatting newlines
+     that Markdown inserts between block elements. */
+  .app-shell[data-simple-mode] :is(.chat-simple-timeline, .live-message) .prose-chat :is(p, li:not(:has(> p, > ul, > ol))) {
+    white-space: pre-wrap;
+  }
+  .app-shell[data-simple-mode] .chat-simple-layout {
+    .chat-stream-live { white-space: normal; line-height: inherit; }
+    .chat-stream-live::after { content: none; }
+    .chat-message-assistant, .chat-message-user { animation: none; }
+    .chat-streaming .chat-message-header .uppercase { color: var(--color-accent); }
+  }
+}
+
+@media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
+  .app-shell[data-simple-mode] .chat-simple-layout {
+    .chat-streaming { animation: desktop-reveal 220ms var(--settle) backwards; }
+  }
+  .app-shell[data-simple-mode] .prose-chat .chat-stream-word {
+    display: inline-block;
+    transform-origin: 12% 76%;
+    max-width: 100%;
+    vertical-align: baseline;
+  }
+}

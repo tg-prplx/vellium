@@ -1,7 +1,7 @@
 {
   "name": "vellium",
   "private": true,
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Local-first AI workbench for character chat, roleplay and long-form writing.",
   "author": {
     "name": "tg-prplx",

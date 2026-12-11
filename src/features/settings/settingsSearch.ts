@@ -185,7 +185,7 @@ function translatedAliases(key: TranslationKey): string {
     .join(" ");
 }
 
-export function buildSettingsSearchEntries(t: (key: TranslationKey) => string, inWinterSeason = isWinterSeasonDate(new Date())): SettingsSearchEntry[] {
+export function buildSettingsSearchEntries(t: (key: TranslationKey) => string, inWinterSeason = isWinterSeasonDate(new Date()), desktopSimple = false): SettingsSearchEntry[] {
   const { categoryNav, categorySections } = buildSettingsNavigation(t, inWinterSeason);
   const categoryLabels = new Map(categoryNav.map((category) => [category.id, category.label]));
   const sectionLabels = new Map<string, string>();
@@ -207,7 +207,10 @@ export function buildSettingsSearchEntries(t: (key: TranslationKey) => string, i
     }
   }
 
-  const settings = SEARCH_DEFINITIONS.filter(([, sectionId]) => inWinterSeason || sectionId !== "settings-winter").map(([category, sectionId, labelKey, aliases = ""]) => {
+  const definitions = desktopSimple
+    ? [...SEARCH_DEFINITIONS, ["interface", "settings-general", "settings.themeMode", "graphite графит 石墨 グラファイト femme soule фем соул фэм соул dotted dot grid точки точечная сетка 点阵 ドット"] as const]
+    : SEARCH_DEFINITIONS;
+  const settings = definitions.filter(([, sectionId]) => inWinterSeason || sectionId !== "settings-winter").map(([category, sectionId, labelKey, aliases = ""]) => {
     const label = t(labelKey);
     const categoryLabel = categoryLabels.get(category) || category;
     const sectionLabel = sectionLabels.get(sectionId) || label;

@@ -1,0 +1,223 @@
+@media (min-width: 901px) {
+  /* ModalShell renders beside #root. Scope its portal to the same mode as the menus. */
+  .app-shell[data-simple-mode],
+  body:has(.app-shell[data-simple-mode]) > .vellium-modal-layer {
+    --popup-edge: color-mix(in srgb, var(--color-accent) 24%, var(--color-border));
+    --popup-tint: color-mix(in srgb, var(--color-accent) 8%, transparent);
+    --popup-shadow: 0 20px 52px -10px rgb(0 0 0 / .32), 0 4px 12px rgb(0 0 0 / .14),
+      inset 0 1px 0 rgb(255 255 255 / .08);
+
+    :is(.app-nav-menu, .chat-simple-more-menu-panel, .message-more-menu-panel,
+        .chat-simple-model-popover, .character-actions-menu-panel, .live-menu-panel,
+        .settings-command-palette, .task-manager-popover, [data-tour="chat-branches"] > div) {
+      border-color: var(--popup-edge) !important;
+      border-radius: 16px;
+      background: linear-gradient(160deg, var(--popup-tint), transparent 120px), var(--color-bg-secondary) !important;
+      box-shadow: var(--popup-shadow) !important;
+      -webkit-backdrop-filter: none !important;
+      backdrop-filter: none !important;
+    }
+
+    .app-nav-menu,
+    .chat-simple-more-menu-panel {
+      padding: 8px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      max-height: calc(100dvh - 150px);
+    }
+    .app-nav-menu { max-height: calc(100dvh - 74px); }
+    .app-nav-menu::before { display: none; }
+    .app-nav-menu-icon svg { width: 18px; height: 18px; }
+    [data-tour="chat-branches"] > div .text-text-tertiary:not(button) {
+      font-size: 11px;
+      color: var(--color-text-secondary);
+    }
+    .app-nav-menu-label,
+    .chat-simple-mode-menu-title {
+      padding: 7px 10px 10px;
+      color: var(--color-accent);
+      font-size: 10px;
+      font-weight: 650;
+      letter-spacing: .1em;
+    }
+    .app-nav-menu-title,
+    .chat-simple-mode-menu-text b { font-size: 13px; line-height: 1.4; }
+    .app-nav-menu-desc,
+    .chat-simple-mode-menu-text small {
+      font-size: 12px;
+      line-height: 1.45;
+      color: var(--color-text-secondary);
+    }
+    .app-nav-menu-icon,
+    .chat-simple-more-menu-panel > button > svg:first-child {
+      width: 32px;
+      height: 32px;
+      border: 0;
+      border-radius: 10px;
+      color: var(--color-accent);
+      background: var(--color-accent-subtle);
+    }
+    .chat-simple-more-menu-panel > button > svg:first-child { padding: 7px; }
+    .app-nav-menu-item,
+    .chat-simple-more-menu-panel > button {
+      padding: 10px;
+      border-radius: 10px;
+    }
+    :is(.app-nav-menu-item, .chat-simple-more-menu-panel > button).is-active {
+      background: var(--color-accent-subtle);
+      box-shadow: inset 0 0 0 1px var(--color-accent-border);
+      border-color: transparent;
+    }
+    .app-nav-menu-item.is-active .app-nav-menu-icon,
+    .chat-simple-more-menu-panel > button.is-active > svg:first-child,
+    .chat-simple-popover-icon,
+    .vellium-modal-icon {
+      background: var(--color-accent);
+      color: var(--color-text-inverse);
+      border: 0;
+      box-shadow: inset 0 1px 0 rgb(255 255 255 / .18);
+    }
+    :is(.message-more-menu-panel, .character-actions-menu-panel) > button { font-size: 12px; }
+    .message-more-menu-panel > button:not(:disabled) svg { color: var(--color-accent); }
+
+    /* Anchor the picker just above its trigger, leaving the fields reachable in short windows. */
+    .chat-simple-model-popover {
+      left: min(52px, 100% - 440px);
+      right: auto;
+      max-height: calc(100dvh - 260px);
+      padding: 14px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scroll-padding-bottom: 64px;
+    }
+    .chat-simple-layout.is-home .chat-simple-model-popover {
+      bottom: 64px;
+      max-height: calc(50dvh + 10px);
+    }
+    .chat-simple-layout.is-home .chat-simple-mode-menu > .chat-simple-more-menu-panel {
+      max-height: calc(50dvh - 24px);
+    }
+    .chat-simple-popover-title { font-size: 16px; font-weight: 600; letter-spacing: -.02em; }
+    .chat-simple-popover-subtitle,
+    .chat-simple-model-current-label,
+    .chat-simple-model-label {
+      color: var(--color-text-secondary);
+      font-size: 11px;
+      letter-spacing: .01em;
+      font-weight: 500;
+      text-transform: none;
+    }
+    .chat-simple-model-form { padding-block: 8px; }
+    .chat-simple-model-form .chat-model-setup-notice-title { text-wrap: balance; }
+    .chat-simple-model-footer {
+      position: sticky;
+      bottom: -14px;
+      background: var(--color-bg-secondary);
+      padding-bottom: 12px;
+      margin-bottom: -12px;
+    }
+    .chat-simple-model-footer .chat-simple-popover-primary { box-shadow: none; }
+    .chat-simple-model-form .chat-model-setup-notice { margin-bottom: 0; }
+    .chat-simple-popover-close,
+    .vellium-modal-close {
+      color: var(--color-text-secondary);
+      background: var(--color-bg-tertiary);
+      border-color: transparent;
+    }
+
+    .scene-state-modal-body label {
+      font-size: 12px;
+      color: var(--color-text-secondary);
+      font-weight: 500;
+    }
+    .scene-state-modal-body label + span {
+      color: var(--color-accent);
+      font-size: 11px;
+      font-variant-numeric: tabular-nums;
+    }
+    .scene-state-modal-body fieldset > div:focus-within { border-color: var(--popup-edge); }
+
+    .vellium-modal-surface {
+      border-color: var(--popup-edge);
+      box-shadow: var(--popup-shadow), 0 28px 90px rgb(0 0 0 / .22);
+    }
+    .vellium-modal-surface::before { display: none; }
+    .vellium-modal-header {
+      background: linear-gradient(110deg, var(--color-accent-subtle), transparent 85%);
+      border-color: var(--color-border);
+    }
+    .vellium-modal-title { font-size: 18px; font-weight: 600; letter-spacing: -.02em; }
+    .vellium-modal-description { color: var(--color-text-secondary); font-size: 12px; }
+  }
+}
+
+@media (min-width: 901px) {
+  .theme-notice {
+    .vellium-modal-header { min-height: 0; align-items: center; padding: 14px 18px; }
+    .vellium-modal-body { padding: 16px; }
+  }
+
+  .theme-notice-options {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+
+  .theme-notice-options button {
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    align-items: flex-start;
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    min-height: 156px;
+    padding: 14px;
+    border: 1px solid color-mix(in srgb, var(--preview-accent) 32%, #231923);
+    border-radius: 13px;
+    text-align: left;
+    color: #fff;
+    font-size: 21px;
+    line-height: 1.15;
+    font-weight: 600;
+    letter-spacing: -.025em;
+    background: #101011;
+  }
+  .theme-notice-options small {
+    margin-top: 5px;
+    color: var(--preview-accent);
+    font: 500 12px/1.3 var(--font-sans, system-ui);
+    letter-spacing: normal;
+  }
+  .theme-notice-options button::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+  }
+  .theme-notice-options [data-theme-preview="dotted"] {
+    --preview-accent: #ff955f;
+    background: linear-gradient(transparent 45%, #101011 88%),
+      radial-gradient(circle, #ffffff35 1px, transparent 1.25px) center / 12px 12px, #101011;
+  }
+  [data-theme-preview="dotted"]::before {
+    background: radial-gradient(circle, #ff8555 2px, transparent 2.5px) center / 7px 7px;
+    mask-image: radial-gradient(circle at 66% 36%, transparent 20px, #000 29px 35px, transparent 55px);
+  }
+  .theme-notice-options [data-theme-preview="femme-soule"] {
+    --preview-accent: #ffb3cf;
+    font: italic 400 24px/1.05 Georgia, serif;
+    background: #281620;
+  }
+  [data-theme-preview="femme-soule"]::before {
+    background: linear-gradient(transparent 28%, #230d1b40 48%, #210f1df5 82%),
+      url("../assets/themes/femme-soule.webp") 80% 6% / cover no-repeat;
+  }
+  .theme-notice-options button:is(:hover, :focus-visible):enabled {
+    border-color: var(--preview-accent);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    .theme-notice-options button::before { transition: transform 380ms var(--motion-dialog); }
+    .theme-notice-options button:is(:hover, :focus-visible):enabled::before { transform: scale(1.055); }
+  }
+}

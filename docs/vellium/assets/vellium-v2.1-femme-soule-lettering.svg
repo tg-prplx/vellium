@@ -1,0 +1,57 @@
+<svg xmlns:xlink="http://www.w3.org/1999/xlink" xmlns="http://www.w3.org/2000/svg" width="1672" height="668" viewBox="0 0 1672 668">
+  <title>Vellium v2.1</title>
+  <defs>
+    <linearGradient id="veil" x2="1" y2="0">
+      <stop stop-color="#1b0c1a" stop-opacity=".35"/>
+      <stop offset=".323" stop-color="#1a0a18" stop-opacity=".49"/>
+      <stop offset=".47" stop-color="#240c20" stop-opacity="0"/>
+    </linearGradient>
+    <radialGradient id="ink">
+      <stop stop-color="#1f081a" stop-opacity=".55"/>
+      <stop offset=".65" stop-color="#210a1c" stop-opacity=".33"/>
+      <stop offset="1" stop-color="#260c20" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="pearl" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="-68" y2="178">
+      <stop stop-color="#ffa4c3"/>
+      <stop offset=".32" stop-color="#ffe4ea"/>
+      <stop offset=".6" stop-color="#fff5f2"/>
+      <stop offset="1" stop-color="#ffd1d8"/>
+    </linearGradient>
+    <linearGradient id="rose" x2="0" y2="1">
+      <stop stop-color="#ffb5ce"/><stop offset="1" stop-color="#ff799f"/>
+    </linearGradient>
+    <path id="glint" d="M0 -12 Q1.6 -1.6 12 0 Q1.6 1.6 0 12 Q-1.6 1.6 -12 0 Q-1.6 -1.6 0 -12Z"/>
+    <path id="ascender" d="M0 166V164C11 163 16 160 16 149V26C16 16 13 14 0 14V12Q23 10 39 -2V149C39 160 42 163 54 164V166Z"/>
+    <path id="rule" d="M-99 0C-137 3.5 -147 1 -202 0C-147 -1 -137 -3.5 -99 0Z"/>
+  </defs>
+  <g id="shade">
+    <path fill="url(#veil)" d="M0 0H1672V668H0Z"/>
+    <ellipse cx="389" cy="344" rx="406" ry="316" fill="url(#ink)"/>
+  </g>
+  <g id="Vellium" fill="url(#pearl)" transform="translate(106 242) scale(.92)">
+    <path id="V" d="M-2 2V0H77V2C56 4 53 8 59 23L99 130L141 21C146 8 143 5 124 2V0H174V2C157 5 153 6 146 23L88 175H86L25 22C20 9 16 4 -2 2Z"/>
+    <path id="flourish" d="M13 57C-18 91 -48 66 -34 26C-16 -23 47 -47 122 -27C183 -11 247 2 274 -32C292 -55 268 -81 221 -76C160 -70 95 -9 76 72L73 68C93 -10 157 -72 221 -79C272 -85 300 -55 278 -27C250 9 182 -5 121 -22C51 -41 -13 -18 -29 27C-42 64 -17 84 13 55Z"/>
+    <path id="e" fill-rule="evenodd" d="M219 135C207 159 192 169 170 169C141 169 121 146 121 115C121 82 142 58 173 58C201 58 216 75 218 101L146 115C147 143 161 156 181 156C197 156 208 147 217 133ZM146 111L193 101C193 77 187 61 172 61C155 61 146 82 146 111Z"/>
+    <use xlink:href="#ascender" x="223"/>
+    <use xlink:href="#ascender" x="275"/>
+    <g id="i">
+      <path d="M328 166V164Q343 163 343 150V85C343 76 340 73 328 73V71Q352 68 366 57V150Q366 163 381 164V166Z"/>
+      <use xlink:href="#glint" transform="translate(355 25) scale(1.75)"/>
+    </g>
+    <path id="u" d="M382 72V70Q406 68 420 57V130C420 149 427 156 440 156C450 156 461 149 468 137V85C468 76 464 73 453 72V70Q477 68 491 57V141C491 153 494 155 506 155V157Q484 160 469 169H468V143C457 160 445 169 427 169C407 169 397 156 397 134V85Q397 72 382 72Z"/>
+    <path id="m" d="M509 166V164Q524 163 524 150V85C524 76 520 73 509 72V70Q533 68 547 57V83C558 66 571 58 586 58C602 58 612 67 615 84C626 67 639 58 655 58C677 58 685 72 685 94V150Q685 163 700 164V166H648V164Q662 163 662 150V96C662 79 656 71 643 71C633 71 622 79 616 90V150Q616 163 630 164V166H579V164Q593 163 593 150V96C593 79 587 71 574 71C564 71 554 78 547 90V150Q547 163 561 164V166Z"/>
+  </g>
+  <g id="version" transform="translate(422 461) scale(.93)" fill="url(#rose)">
+    <g id="ornament" fill="#fa92b2">
+      <use xlink:href="#rule"/><use xlink:href="#rule" transform="scale(-1 1)"/>
+      <use xlink:href="#glint" x="-212"/><use xlink:href="#glint" x="212"/>
+      <circle cx="-231" r="1.8"/><circle cx="231" r="1.8"/>
+    </g>
+    <g id="v2.1" transform="skewX(-11)">
+      <path transform="translate(-6)" d="M-74 -7Q-63 -15 -56 -15L-48 18Q-31 -1 -37 -6C-44 -11 -37 -19 -32 -14C-25 -7 -37 7 -53 26H-55L-63 -6Q-64 -11 -73 -5Z"/>
+      <path transform="translate(-1)" d="M-28 25V23C-16 12 1 -3 1 -15C1 -27 -12 -30 -21 -16L-23 -17C-19 -27 -11 -32 -3 -32C6 -32 12 -27 12 -18C12 -5 -5 5 -21 17H2C7 17 10 15 13 9H15L11 25Z"/>
+      <circle cx="26" cy="20" r="5.6"/>
+      <path transform="translate(5)" d="M38 25V23Q51 22 51 18V-22L37 -18V-20L60 -32H62V18Q62 22 73 23V25Z"/>
+    </g>
+  </g>
+</svg>

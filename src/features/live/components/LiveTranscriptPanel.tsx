@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { AvatarBadge } from "../../../components/AvatarBadge";
 import { useI18n } from "../../../shared/i18n";
 import type {
@@ -12,12 +12,13 @@ import { LiveAttachmentButton, LiveAttachmentChips } from "./LiveAttachmentQueue
 import { LiveIcon } from "./LiveIcon";
 import { LiveModelActivity, type LiveModelActivityCall } from "./LiveModelActivity";
 import { LiveTranscriptMessage } from "./LiveTranscriptMessage";
-import { useComposerFileDrop } from "../../chat/public";
+import { useComposerFileDrop, type RevealState } from "../../chat/public";
 
 /** Distance from the bottom, in pixels, within which the transcript keeps following new turns. */
 const STICK_TO_BOTTOM_THRESHOLD = 120;
 
 interface LiveTranscriptPanelProps {
+  desktopSimple?: boolean;
   messages: ChatMessage[];
   character: CharacterDetail | null;
   characterAvatarUrl: string | null;
@@ -58,6 +59,7 @@ interface LiveTranscriptPanelProps {
 }
 
 export function LiveTranscriptPanel({
+  desktopSimple,
   messages,
   character,
   characterAvatarUrl,
@@ -99,6 +101,10 @@ export function LiveTranscriptPanel({
   const { t } = useI18n();
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const stickToBottomRef = useRef(true);
+  const reveal = useRef<RevealState | null>(null);
+  useLayoutEffect(() => {
+    if (!desktopSimple || !streamingReply) reveal.current = null;
+  }, [desktopSimple, streamingReply]);
   const [showJumpToLatest, setShowJumpToLatest] = useState(false);
   const userName = persona?.name || t("live.you");
   const voiceActive = voicePhase !== "ready" || busy;
@@ -180,6 +186,7 @@ export function LiveTranscriptPanel({
           <LiveTranscriptMessage
             key={message.id}
             message={message}
+            reveal={desktopSimple && message.role === "assistant" && message === messages[messages.length - 1] ? reveal : undefined}
             speakerName={message.role === "user"
               ? userName
               : (message.characterName || character?.name || t("live.assistant"))}

@@ -1,0 +1,128 @@
+@media (min-width: 901px) {
+  .app-shell[data-simple-mode] {
+    .app-nav-current { max-width: min(16vw, 13rem); }
+
+    .chat-jump-latest {
+      position: absolute;
+      bottom: calc(100% + 10px);
+      left: calc(50% - 18px);
+      width: 36px;
+      height: 36px;
+      padding: 8px;
+      border-radius: 50%;
+      background: var(--color-bg-secondary);
+      color: var(--color-text-primary);
+      border: 1px solid var(--color-border);
+      box-shadow: 0 4px 16px rgb(0 0 0 / .2);
+      @media (prefers-reduced-motion: no-preference) {
+        animation: desktop-reveal 220ms var(--settle) backwards;
+      }
+    }
+    .chat-jump-latest:hover { border-color: var(--color-accent-border); color: var(--color-accent); }
+
+    /* History keeps the same row height as its actions fade in. */
+    .chat-switcher-key {
+      margin-left: auto;
+      color: var(--color-text-secondary);
+      font-size: 11px;
+      padding: 3px 6px;
+      border-radius: 6px;
+      background: var(--color-bg-secondary);
+      border: 1px solid var(--color-border);
+    }
+    .chat-switcher-key kbd { font: inherit; }
+    .chat-switcher-key:hover { color: var(--color-accent); border-color: var(--color-accent-border); }
+    .chat-simple-sidebar-panel .chat-sidebar-select > :first-child { width: 30px; height: 30px; }
+    .chat-history-detail {
+      display: flex;
+      gap: 6px;
+      align-items: baseline;
+      color: var(--color-text-tertiary);
+      font-size: 11px;
+      line-height: 16px;
+      overflow: hidden;
+      white-space: nowrap;
+    }
+    .chat-history-detail time { font-variant-numeric: tabular-nums; }
+    .chat-sidebar-item.bg-accent-subtle .chat-history-detail { color: var(--color-text-secondary); }
+    .chat-simple-sidebar-panel .chat-sidebar-item:is(:hover, :focus-within) .chat-sidebar-select { padding-right: 0; }
+    .chat-simple-sidebar-panel .chat-sidebar-row-actions {
+      border-radius: 8px;
+      pointer-events: none;
+      background: var(--color-bg-secondary);
+      box-shadow: 0 2px 6px rgb(0 0 0 / .1);
+    }
+    .chat-simple-sidebar-panel .chat-sidebar-item:is(:hover, :focus-within) .chat-sidebar-row-actions { pointer-events: auto; }
+
+    /* Give the next action a clear hierarchy on a blank canvas. */
+    .writing-simple-editor-main .flex-1:has(> .ui-empty-state) {
+      display: flex;
+      border: 0;
+      background: transparent;
+      min-height: 0;
+      overflow: auto;
+    }
+    :is(.library-workspace, .writing-simple-layout) [data-mobile-pane="center"] .ui-empty-state:has(.ui-empty-state-actions) {
+      gap: 9px;
+      padding: 24px;
+      margin-block: auto;
+      .ui-empty-state-title { font-size: 21px; line-height: 1.3; letter-spacing: -.025em; text-wrap: balance; }
+      .ui-empty-state-desc { max-width: 390px; color: var(--color-text-secondary); font-size: 14px; text-wrap: balance; }
+      .ui-empty-state-actions { gap: 10px; margin-top: 12px; }
+      .ui-empty-state-actions button { min-height: 37px; padding-inline: 16px; font-size: 13px; }
+    }
+    .library-workspace [data-mobile-pane="left"] .ui-empty-state.is-compact .ui-empty-state-title {
+      color: var(--color-text-tertiary);
+      font-size: 12px;
+      font-weight: 400;
+    }
+    .writing-simple-top-button { min-height: 34px; padding-inline: 12px; font-size: 13px; }
+    .writing-simple-top-button:hover { color: var(--color-text-primary); background: var(--color-bg-hover); }
+
+    .settings-nav-item > .truncate, .settings-nav-section {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      line-height: 1.4;
+      text-align: left;
+    }
+    .settings-nav-section { color: var(--color-text-secondary); }
+    .settings-nav-sections { border-left-color: var(--color-accent-border); }
+    .settings-content-inner .settings-section-title { font-size: 15px; }
+    .settings-content-inner :is(.settings-section-desc, .setting-row-desc, .settings-workbench-desc) {
+      color: var(--color-text-secondary);
+      text-wrap: pretty;
+    }
+    .settings-content-inner .settings-group:not(.settings-search-target) {
+      box-shadow: inset 0 0 0 1px var(--color-border-subtle);
+    }
+    .settings-content-inner .settings-group-header { padding-top: 18px; }
+    .settings-content-inner .settings-group-body { padding-bottom: 10px; }
+  }
+
+  /* Keep the field still while results narrow, including when there are no matches. */
+  body:has(.app-shell[data-simple-mode]) .chat-switcher {
+    width: min(100%, 520px);
+    .vellium-modal-header { align-items: center; min-height: 62px; padding: 12px 18px; }
+    .vellium-modal-footer { min-height: 46px; padding: 4px 16px; }
+    .settings-command-footer { border: 0; font-size: 11px; color: var(--color-text-secondary); padding: 0; }
+    .chat-search-modal-body {
+      grid-template-rows: auto minmax(0, 1fr);
+      grid-template-columns: minmax(0, 1fr);
+      height: min(410px, 52dvh);
+      padding: 16px;
+      scrollbar-gutter: auto;
+    }
+    .chat-search-modal-field { background: var(--color-bg-primary); backdrop-filter: none; }
+    .chat-search-modal-input { font-size: 14px; }
+    .chat-search-modal-input:focus-visible { outline: none; box-shadow: none; }
+    .chat-match-count { color: var(--color-text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; }
+    .chat-search-modal-results { align-content: start; gap: 3px; overscroll-behavior: contain; scrollbar-gutter: auto; }
+    .ui-empty-state { grid-area: 2 / 1; padding: 8px; }
+    .chat-search-result { min-width: 0; background: transparent; gap: 12px; }
+    .chat-search-result:hover { background: var(--color-bg-hover); }
+    .chat-search-result.is-active { background: var(--color-accent-subtle); border-color: var(--color-accent-border); }
+    .chat-search-result-title { font-size: 14px; font-weight: 550; }
+    .chat-search-result-meta { color: var(--color-text-secondary); font-size: 12px; }
+    .chat-search-result > svg { color: var(--color-accent); width: 18px; height: 18px; }
+  }
+}

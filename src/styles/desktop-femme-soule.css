@@ -1,0 +1,217 @@
+.femme-soule-signature { display: none; }
+
+@media (min-width: 901px) {
+  /* Preview the same bundled artwork before the theme is selected. */
+  .app-shell[data-simple-mode] {
+    --soule-art: url("../assets/themes/femme-soule.webp");
+    --soule-star: polygon(50% 0, 60% 36%, 88% 50%, 60% 63%, 50% 100%, 40% 63%, 12% 50%, 40% 36%);
+  }
+  .app-shell[data-simple-mode] .femme-soule-preview {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    min-height: 166px;
+    padding: 20px clamp(16px, 2.4vw, 28px);
+    text-align: left;
+    border-radius: var(--panel-radius);
+    border: 1px solid #784357;
+    color: #fff3f6;
+    background:
+      linear-gradient(90deg, #21111e 0%, #321b2ce6 25%, transparent 68%),
+      var(--soule-art) 78% 16% / cover no-repeat, #281620;
+  }
+  .app-shell[data-simple-mode] .femme-soule-preview:is(:hover, :focus-visible, [aria-pressed=true]) {
+    border-color: #ffb4cc;
+  }
+  .femme-soule-edition {
+    color: #ffb4cc;
+    text-transform: uppercase;
+    font-size: 10px;
+    font-weight: 650;
+    letter-spacing: .14em;
+  }
+  .femme-soule-name {
+    font-size: clamp(30px, 3.4vw, 46px);
+    line-height: 1.2;
+    letter-spacing: -.035em;
+    margin: 4px 0 14px;
+    font-family: Georgia, serif;
+    font-style: italic;
+    font-weight: 400;
+  }
+  .femme-soule-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    background: #ffb4cc;
+    color: #311423;
+    border-radius: 9px;
+  }
+  .femme-soule-preview[aria-pressed=true] .femme-soule-action {
+    color: #fff3f6;
+    background: #402032;
+    box-shadow: inset 0 0 0 1px #ffffff45;
+  }
+
+  :root[data-desktop-theme="femme-soule"] {
+    color-scheme: dark;
+    --color-bg-primary: #18111a;
+    --color-bg-secondary: #231923;
+    --color-bg-tertiary: #322330;
+    --color-bg-hover: #402b39;
+    --color-bg-active: #513243;
+    --color-border: #48313f;
+    --color-border-subtle: #352430;
+    --color-border-strong: #694457;
+    --color-text-primary: #fff2f6;
+    --color-text-secondary: #e2c6d1;
+    --color-text-tertiary: #ba9fae;
+    --color-text-inverse: #28101d;
+    --color-accent: #ff9fbe;
+    --color-accent-hover: #ffbdd2;
+    --color-accent-subtle: rgb(255 130 171 / .13);
+    --color-accent-border: rgb(255 151 185 / .36);
+    --color-accent-secondary: #ed709c;
+    --color-accent-tertiary: #ffd1cf;
+    --scrollbar-thumb: #54394a;
+    --scrollbar-thumb-hover: #83546a;
+    --range-track: #503245;
+    --checkbox-bg: var(--color-bg-tertiary);
+    --checkbox-border: var(--color-border-strong);
+    --checkbox-check: var(--color-text-inverse);
+    --prose-em: #ffc4d8;
+    --prose-blockquote: #dcacbf;
+    --prose-code-bg: #ffbfdb10;
+    --prose-code-border: #ffbfdb24;
+    --shadow-panel: 0 14px 36px #10071242;
+    --shadow-float: 0 16px 38px #0f051169;
+    --shadow-settings-tab: inset 0 0 0 1px var(--color-accent-border);
+
+    /* A seamless, pre-rendered pencil grain under the controls. The wallpaper
+       and text stay sharp, with no filters on moving surfaces. */
+    --soule-grain: url("../assets/themes/femme-soule-grain.png");
+
+    .vellium-modal-surface,
+    .app-shell[data-simple-mode] :is(.app-header, .settings-sidebar, .settings-group,
+        .chat-simple-sidebar-panel, .chat-simple-right-panel, .writing-simple-left-panel,
+        .writing-simple-right-panel, .live-transcript) {
+      background-image: var(--soule-grain) !important;
+    }
+    .app-shell[data-simple-mode] :is(.app-nav-menu, .chat-simple-more-menu-panel,
+        .message-more-menu-panel, .chat-simple-model-popover, .character-actions-menu-panel,
+        .live-menu-panel, .settings-command-palette, .task-manager-popover) {
+      background-image: var(--soule-grain), linear-gradient(160deg, var(--popup-tint), transparent 120px) !important;
+    }
+
+    .app-shell[data-simple-mode] {
+      .app-brand-mark {
+        background: linear-gradient(140deg, #ffd1dd, #f079a2);
+        box-shadow: 0 3px 20px #f384a829;
+      }
+      .app-header { border-color: var(--color-border) !important; }
+      .app-nav::before, .settings-nav-item.is-active {
+        background: linear-gradient(110deg, #4a2d3f, #362232);
+        box-shadow: inset 0 0 0 1px #ffb7ce2b;
+      }
+      .winter-theme-preview { opacity: .58; filter: grayscale(.85); }
+
+      /* The center panel snaps to its final width before the drawer slides.
+         Paint the tint and artwork together on the fixed workspace instead. */
+      .chat-simple-layout.is-thread {
+        --soule-thread-tint: linear-gradient(105deg, #170d19a8, #170d196e);
+      }
+      .chat-simple-layout {
+        background:
+          var(--soule-thread-tint, none),
+          linear-gradient(90deg, #180f1a 9%, #1c0c1b96 29%, #210d1ca6 53%, transparent 79%),
+          linear-gradient(0deg, #160d1abf, transparent 53%),
+          var(--soule-art) calc(79% + 8vw) 8% / cover no-repeat, var(--color-bg-primary);
+      }
+      .chat-simple-layout .chat-simple-center-panel {
+        background: transparent !important;
+      }
+      .chat-simple-layout.is-home {
+        .chat-simple-hero-eyebrow {
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          gap: 12px;
+          color: #ffbfd2;
+          font-size: 11px;
+          font-weight: 600;
+          letter-spacing: .21em;
+        }
+        .femme-soule-signature {
+          display: inline-flex;
+          align-items: center;
+          gap: 10px;
+        }
+        .femme-soule-signature::before {
+          content: "";
+          width: 32px;
+          height: 1px;
+          background: currentColor;
+          opacity: .68;
+        }
+        .femme-soule-signature::after {
+          content: "";
+          width: 14px;
+          height: 18px;
+          background: currentColor;
+          clip-path: var(--soule-star);
+        }
+        .chat-simple-hero-title {
+          font: 400 clamp(43px, 4.4vw, 70px)/1.09 Georgia, "Times New Roman", serif;
+          letter-spacing: -.04em;
+          color: #fff1f4;
+          background: none;
+          -webkit-text-fill-color: currentColor;
+          text-shadow: 0 3px 24px #10071470;
+          text-align: center;
+          margin-inline: auto;
+          padding: 0;
+        }
+        .chat-simple-hero-subtitle {
+          margin-inline: auto;
+          text-align: center;
+          color: #fae8ef;
+          text-shadow: 0 1px 5px #1e0a1a;
+        }
+        .chat-simple-quick-chip {
+          background: var(--soule-grain) #241523e0 !important;
+          color: #f9e3ed;
+          border-color: #f9b9d23b;
+        }
+        .chat-simple-quick-chip:hover {
+          background: var(--soule-grain) #482638 !important;
+          border-color: #f9b9d288;
+        }
+      }
+      .chat-simple-layout .chat-simple-composer-shell {
+        border-color: #e99db94f !important;
+        background: var(--soule-grain), linear-gradient(115deg, #2c1c29f7, #1d141ff7) !important;
+        box-shadow: inset 0 1px #fff3f510, 0 12px 32px #11061333 !important;
+      }
+      .chat-simple-textarea::placeholder { color: #caaebb; opacity: 1; }
+      .chat-simple-layout .chat-simple-send-btn:disabled {
+        background: #714359;
+        color: #ffe1ec;
+        opacity: .8;
+      }
+      .chat-simple-layout .chat-simple-thread-bar { background: var(--soule-grain) #211521f5 !important; }
+      .chat-simple-layout :is(.chat-message-assistant, .chat-streaming) {
+        background: var(--soule-grain) #1b111ded !important;
+        border: 1px solid #ffc9d91a !important;
+      }
+      .chat-simple-layout .chat-message-user {
+        background: var(--soule-grain) #47293df5 !important;
+        border-color: #ffafca3b;
+      }
+    }
+  }
+}

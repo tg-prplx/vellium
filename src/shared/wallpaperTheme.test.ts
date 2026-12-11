@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deriveWallpaperThemeVariables, type WallpaperThemePalette } from "./wallpaperTheme";
+import { applyWallpaperThemePalette, deriveWallpaperThemeVariables, type WallpaperThemePalette } from "./wallpaperTheme";
 
 const palette: WallpaperThemePalette = {
   accent: "#c06bf2",
@@ -14,6 +14,12 @@ const palette: WallpaperThemePalette = {
 };
 
 describe("wallpaper theme variables", () => {
+  it("ignores a late wallpaper palette while Femme Soule owns the colors", () => {
+    const root = { dataset: { desktopTheme: "femme-soule" } } as unknown as HTMLElement;
+    applyWallpaperThemePalette(palette, root);
+    expect(root.dataset.wallpaperTheme).toBeUndefined();
+  });
+
   it("derives a complete dark semantic theme instead of only an accent", () => {
     const variables = deriveWallpaperThemeVariables(palette, false);
     expect(variables).toMatchObject({

@@ -376,6 +376,8 @@ export function clearWallpaperTheme(root = document.documentElement) {
 }
 
 export function applyWallpaperThemePalette(palette: WallpaperThemePalette, root = document.documentElement) {
+  // A palette generated in the background may finish after a theme switch.
+  if (root.dataset.desktopTheme === "femme-soule") return;
   if (!previousInlineValues) {
     previousInlineValues = new Map(OVERRIDE_KEYS.map((key) => [key, root.style.getPropertyValue(key)]));
   }

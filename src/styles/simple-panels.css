@@ -390,6 +390,7 @@
   }
   .chat-simple-sidebar-panel .chat-sidebar-row-actions { opacity: 1; }
   .chat-simple-sidebar-panel .chat-sidebar-select { padding-right: 58px; }
+  .app-shell[data-simple-mode] .chat-simple-layout .chat-simple-panel-backdrop,
   .chat-simple-layout.is-sidebar-open .chat-simple-panel-backdrop,
   .chat-simple-layout.is-inspector-open .chat-simple-panel-backdrop {
     position: absolute;
@@ -402,6 +403,11 @@
     border-radius: 0;
     background: rgb(5 6 10 / 0.38);
     cursor: default;
+  }
+  .app-shell[data-simple-mode] .chat-simple-layout.is-sidebar-closed.is-inspector-closed .chat-simple-panel-backdrop {
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
   }
 }
 

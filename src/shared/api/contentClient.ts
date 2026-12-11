@@ -9,8 +9,8 @@ export const contentClient = {
     patchReq<CharacterDetail[]>("/characters/reorder", { characterIds })
   ),
   characterGet: (id: string) => get<CharacterDetail>(`/characters/${id}`),
-  characterImportV2: (rawJson: string) => notifyAfterCharacterCatalogMutation(
-    post<CharacterDetail>("/characters/import", { rawJson })
+  characterImportV2: (rawJson: string, replaceIfUnchanged?: { id: string; sha256: string }) => notifyAfterCharacterCatalogMutation(
+    post<CharacterDetail>("/characters/import", { rawJson, replaceIfUnchanged })
   ),
   characterTranslateCopy: (id: string, targetLanguage?: string, signal?: AbortSignal) =>
     notifyAfterCharacterCatalogMutation(

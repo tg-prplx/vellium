@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type MutableRefObject } from "react";
 import { AvatarBadge } from "../../../components/AvatarBadge";
-import { AttachmentCard, renderContentWithFallback } from "../../chat/public";
+import { AttachmentCard, MessageBody, renderContentWithFallback, type RevealState } from "../../chat/public";
 import { useI18n } from "../../../shared/i18n";
 import type { AppSettings, ChatMessage, FileAttachment } from "../../../shared/types/contracts";
 
@@ -24,6 +24,7 @@ function ActionIcon({ name }: { name: LiveMessageAction }) {
 
 interface LiveTranscriptMessageProps {
   message: ChatMessage;
+  reveal?: MutableRefObject<RevealState | null>;
   speakerName: string;
   avatarUrl?: string | null;
   characterName?: string;
@@ -44,6 +45,7 @@ interface LiveTranscriptMessageProps {
 
 export function LiveTranscriptMessage({
   message,
+  reveal,
   speakerName,
   avatarUrl,
   characterName,
@@ -101,6 +103,9 @@ export function LiveTranscriptMessage({
             <button type="button" onClick={() => setEditing(false)}>{t("chat.cancel")}</button>
           </div>
         </div>
+      ) : reveal ? (
+        <MessageBody className="live-message-body prose-chat" live={streaming} reveal={reveal}
+          content={message.content} character={characterName} user={userName} security={security} />
       ) : (
         <div
           className="live-message-body prose-chat"

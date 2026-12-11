@@ -1,5 +1,10 @@
+import { LayoutMotion } from "./components/LayoutMotion";
+import { useWorkspaceNavigation } from "./components/useWorkspaceNavigation";
+import { useDesktopSimpleMode } from "./shared/useDesktopSimpleMode";
+import { ThemeFeatureNotice } from "./components/ThemeFeatureNotice";
+import { markThemesAnnounced, shouldAnnounceThemes } from "./shared/featureAnnouncements";
 import { NovelFeatureNotice } from "./components/NovelFeatureNotice";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { PluginActionBar, PluginActionModalHost, PluginActionToastHost, PluginFrame, PluginProvider, usePlugins } from "./features/plugins/PluginHost";
 import { I18nContext, translations, useI18n, type Locale, type TranslationKey } from "./shared/i18n";
 import { api } from "./shared/api";
@@ -7,6 +12,7 @@ import { TitleBar } from "./components/TitleBar";
 import { ImmersiveNavigation } from "./components/ImmersiveNavigation";
 import { TaskManager } from "./components/TaskManager";
 import { UpdateNotification } from "./components/UpdateNotification";
+import { normalizeDesktopTheme, type DisplaySettings } from "./shared/types/appearance";
 import type { BackgroundTaskScope } from "./shared/backgroundTasks";
 import type { AppSettings, PluginCatalog, PluginDescriptor } from "./shared/types/contracts";
 import { hasCompletedWelcomeTour, resetWelcomeTourProgress, WelcomeTour, WELCOME_TOUR_START_EVENT, type TourVariant } from "./features/welcome/WelcomeTour";
@@ -89,10 +95,12 @@ function ScreenFallback() {
 
 function AppContent({
   locale,
+  desktopSimple,
   activeTab,
   setActiveTab
 }: {
   locale: Locale;
+  desktopSimple: boolean;
   activeTab: string;
   setActiveTab: (tab: string) => void;
 }) {
@@ -109,6 +117,7 @@ function AppContent({
   const [visitedScreens, setVisitedScreens] = useState<Set<string>>(() => new Set(["chat"]));
   const preloadedScreensRef = useRef(new Set<string>());
   const navRef = useRef<HTMLElement | null>(null);
+  const navEvents = useWorkspaceNavigation(navRef, desktopSimple, activeTab, setOpenNavGroup);
 
   const navigateToTab = useCallback((tabId: string) => {
     if (CORE_SCREEN_IDS.has(tabId)) {
@@ -139,6 +148,14 @@ function AppContent({
     preloadedScreensRef.current.add(tabId);
     void load().catch(() => preloadedScreensRef.current.delete(tabId));
   }, []);
+
+  // Settings is a direct destination. Resolve its local code between paints
+  // without mounting it or starting its provider and settings requests.
+  useEffect(() => {
+    if (!desktopSimple || !window.requestIdleCallback) return;
+    const id = window.requestIdleCallback(() => preloadScreen("settings"));
+    return () => window.cancelIdleCallback(id);
+  }, [desktopSimple, preloadScreen]);
 
   const coreTabs = useMemo<AppTab[]>(() => {
     return [
@@ -250,6 +267,10 @@ function AppContent({
     return () => window.removeEventListener("open-settings-view", handler);
   }, [navigateToTab]);
 
+  // Opening a navigation menu should not reconcile the entire message timeline.
+  const chatActive = activeTab === "chat";
+  const chatWorkspace = useMemo(() => <ChatScreen active={chatActive} />, [chatActive]);
+  const liveWorkspace = useMemo(() => <LiveScreen />, []);
   const cachedScreens = useMemo<Record<CachedScreenId, React.ReactNode>>(() => ({
     novels: <NovelsScreen />,
     writing: <WritingScreen key="writing-books" initialWorkspaceMode="books" lockWorkspaceMode />,
@@ -339,19 +360,25 @@ function AppContent({
   const renderTabsNode = (mobile = false) => (
     <nav
       ref={navRef}
+      {...navEvents}
       className={`app-nav ${mobile ? "app-mobile-nav" : ""} my-1.5 flex items-center gap-1 rounded-lg border border-border-subtle bg-bg-secondary p-1`}
       style={noDrag}
-      aria-label={mobile ? t("app.name") : undefined}
+      aria-label={mobile || desktopSimple ? t("app.name") : undefined}
     >
+      {desktopSimple && (
+        <LayoutMotion layoutKey={activeTab} root={() => navRef.current?.parentElement ?? null}
+          targets=".app-nav, .app-nav-group, .app-nav-chevron" />
+      )}
       {tabGroups.map((group) => {
         const activeGroupTab = group.tabs.find((tab) => tab.id === activeTab);
         const triggerTab = activeGroupTab || group.tabs[0];
         const isGroupActive = Boolean(activeGroupTab);
         const isMenuOpen = openNavGroup === group.id;
         return (
-          <div key={group.id} className={`app-nav-group ${isGroupActive ? "is-active" : ""} ${isMenuOpen ? "is-open" : ""}`}>
+          <div key={group.id} data-group={desktopSimple ? group.id : undefined} className={`app-nav-group ${isGroupActive ? "is-active" : ""} ${isMenuOpen ? "is-open" : ""}`}>
             <button
               type="button"
+              aria-current={desktopSimple && isGroupActive ? "page" : undefined}
               aria-haspopup={group.tabs.length > 1 ? "menu" : undefined}
               aria-expanded={group.tabs.length > 1 ? isMenuOpen : undefined}
               aria-controls={group.tabs.length > 1 ? `app-nav-menu-${mobile ? "mobile-" : ""}${group.id}` : undefined}
@@ -360,6 +387,7 @@ function AppContent({
                   setOpenNavGroup((current) => current === group.id ? null : group.id);
                   return;
                 }
+                if (desktopSimple) setOpenNavGroup(null);
                 preloadScreen(triggerTab.id);
                 navigateToTab(triggerTab.id);
               }}
@@ -382,17 +410,24 @@ function AppContent({
                 : null}
               {group.tabs.length > 1 ? <span className="app-nav-chevron" aria-hidden="true">⌄</span> : null}
             </button>
-            {group.tabs.length > 1 && isMenuOpen ? (
-              <div id={`app-nav-menu-${mobile ? "mobile-" : ""}${group.id}`} className="app-nav-menu" role="menu">
+            {group.tabs.length > 1 && (desktopSimple || isMenuOpen) ? (
+              <div id={`app-nav-menu-${mobile ? "mobile-" : ""}${group.id}`} className="app-nav-menu" role="menu"
+                aria-label={desktopSimple ? group.label : undefined} aria-hidden={!isMenuOpen || undefined}>
                 <div className="app-nav-menu-label">{group.label}</div>
                 {group.tabs.map((tab) => (
                   <button
                     key={tab.id}
                     type="button"
                     role="menuitem"
+                    tabIndex={desktopSimple ? -1 : undefined}
+                    aria-current={desktopSimple && activeTab === tab.id ? "page" : undefined}
                     onPointerEnter={() => preloadScreen(tab.id)}
                     onFocus={() => preloadScreen(tab.id)}
-                    onClick={() => {
+                    onClick={(event) => {
+                      if (desktopSimple) {
+                        const parent = event.currentTarget.closest(".app-nav-group");
+                        parent?.querySelector<HTMLButtonElement>(".app-nav-trigger")?.focus({ preventScroll: true });
+                      }
                       navigateToTab(tab.id);
                       setOpenNavGroup(null);
                     }}
@@ -426,7 +461,7 @@ function AppContent({
   );
 
   return (
-    <div className={`app-shell flex h-full w-full flex-col overflow-hidden bg-bg-primary ${activeTab === "novels" ? "has-immersive-novel" : ""}`}>
+    <div data-simple-mode={desktopSimple || undefined} className={`app-shell flex h-full w-full flex-col overflow-hidden bg-bg-primary ${activeTab === "novels" ? "has-immersive-novel" : ""}`}>
       <ImmersiveNavigation active={activeTab === "novels"}>
       {isElectron ? (
         <TitleBar immersive={activeTab === "novels"}>
@@ -463,13 +498,13 @@ function AppContent({
             className={`app-screen-keepalive h-full ${activeTab === "chat" ? "is-active" : "is-hidden"}`}
             aria-hidden={activeTab === "chat" ? undefined : true}
           >
-            <Suspense fallback={<ScreenFallback />}><ChatScreen /></Suspense>
+            <Suspense fallback={<ScreenFallback />}>{desktopSimple ? chatWorkspace : <ChatScreen active={chatActive} />}</Suspense>
           </div>
           <div
             className={`app-screen-keepalive h-full ${activeTab === "live" ? "is-active" : "is-hidden"}`}
             aria-hidden={activeTab === "live" ? undefined : true}
           >
-            {activeTab === "live" ? <Suspense fallback={<ScreenFallback />}><LiveScreen /></Suspense> : null}
+            {activeTab === "live" ? <Suspense fallback={<ScreenFallback />}>{desktopSimple ? liveWorkspace : <LiveScreen />}</Suspense> : null}
           </div>
           {CACHED_SCREEN_IDS.map((tabId) => visitedScreens.has(tabId) || activeTab === tabId ? (
             <div
@@ -489,6 +524,7 @@ function AppContent({
       </main>
       {compactNavigation && activeTab !== "novels" ? renderTabsNode(true) : null}
       <SettingsCommandPalette
+        desktopSimple={desktopSimple}
         onNavigate={(entry) => {
           setPendingSettingsView({
             category: entry.category,
@@ -502,9 +538,11 @@ function AppContent({
   );
 }
 
-function AppWorkspace({ locale }: { locale: Locale }) {
+function AppWorkspace({ locale, desktopSimple }: { locale: Locale; desktopSimple: boolean }) {
   const [activeTab, setActiveTab] = useState<string>("chat");
   const [welcomeTourOpen, setWelcomeTourOpen] = useState(() => !hasCompletedWelcomeTour());
+  // Pick one announcement per launch, even if the user later changes mode or resizes.
+  const [announceThemes] = useState(() => shouldAnnounceThemes(desktopSimple));
   const [tourVariant, setTourVariant] = useState<TourVariant>("welcome");
   const welcomeTourOpenRef = useRef(welcomeTourOpen);
   welcomeTourOpenRef.current = welcomeTourOpen;
@@ -514,7 +552,8 @@ function AppWorkspace({ locale }: { locale: Locale }) {
     const startTour = (event: Event) => {
       const detail = (event as CustomEvent<{ variant?: unknown; once?: unknown } | undefined>).detail;
       const variant: TourVariant = detail?.variant === "chat" ? "chat" : "welcome";
-      if (detail?.once === true && (welcomeTourOpenRef.current || hasCompletedWelcomeTour(variant))) return;
+      if (detail?.once === true && (welcomeTourOpenRef.current || hasCompletedWelcomeTour(variant)
+        || document.querySelector(".theme-notice"))) return;
       setTourVariant(variant);
       setWelcomeTourOpen(true);
     };
@@ -540,14 +579,16 @@ function AppWorkspace({ locale }: { locale: Locale }) {
 
   return (
     <PluginProvider locale={locale} activeTab={activeTab}>
-      <AppContent locale={locale} activeTab={activeTab} setActiveTab={setActiveTab} />
+      <AppContent locale={locale} desktopSimple={desktopSimple} activeTab={activeTab} setActiveTab={setActiveTab} />
       <WelcomeTour
         open={welcomeTourOpen}
         variant={tourVariant}
         onClose={() => { setWelcomeTourOpen(false); setTourVariant("welcome"); }}
         onNavigate={handleTourNavigate}
       />
-      <NovelFeatureNotice enabled={!welcomeTourOpen} onOpen={()=>setActiveTab("novels")} />
+      {announceThemes
+        ? <ThemeFeatureNotice enabled={desktopSimple && !welcomeTourOpen} />
+        : <NovelFeatureNotice enabled={!welcomeTourOpen} onOpen={() => setActiveTab("novels")} />}
       <PluginActionModalHost />
       <PluginActionToastHost />
     </PluginProvider>
@@ -564,9 +605,28 @@ function clearCustomThemeVariables() {
   activeCustomThemeKeys = [];
 }
 
-function applyTheme(theme: string, customTheme?: { base: "dark" | "light"; variables: Record<string, string> } | null) {
+type CustomTheme = { base: "dark" | "light"; variables: Record<string, string> };
+let baseTheme: { theme: string; customTheme?: CustomTheme | null } = { theme: "dark" };
+
+function applyTheme(theme: string, customTheme?: CustomTheme | null) {
+  // Retain the resolved plugin palette across desktop/mobile resizes.
+  baseTheme = { theme, customTheme };
+  renderTheme();
+}
+
+let hasPersonalWallpaper = false;
+
+function syncWallpaper(root: HTMLElement) {
+  const personal = hasPersonalWallpaper && root.dataset.desktopTheme !== "femme-soule";
+  root.dataset.simpleWallpaper = personal ? "active" : "none";
+  applyStoredWallpaperTheme(personal, root);
+}
+
+function renderTheme() {
   const root = document.documentElement;
-  const wallpaperPresent = root.dataset.simpleWallpaper === "active";
+  const { theme, customTheme } = root.dataset.desktopTheme
+    ? { theme: "dark", customTheme: null }
+    : baseTheme;
   clearWallpaperTheme(root);
   clearCustomThemeVariables();
   root.classList.remove("theme-light", "theme-cream-rose");
@@ -585,7 +645,7 @@ function applyTheme(theme: string, customTheme?: { base: "dark" | "light"; varia
       activeCustomThemeKeys.push(key);
     }
   }
-  applyStoredWallpaperTheme(wallpaperPresent, root);
+  syncWallpaper(root);
 }
 
 function findPluginTheme(catalog: PluginCatalog | null, pluginThemeId: string | null | undefined) {
@@ -599,16 +659,6 @@ function findPluginTheme(catalog: PluginCatalog | null, pluginThemeId: string | 
   }
   return null;
 }
-
-type DisplaySettings = Pick<
-  AppSettings,
-  | "fontScale"
-  | "density"
-  | "simpleModeWallpaper"
-  | "simpleModeWallpaperDim"
-  | "simpleModeWallpaperBlur"
-  | "simpleModeWallpaperPosition"
->;
 
 function applyDisplaySettings(settings: DisplaySettings) {
   const root = document.documentElement;
@@ -635,8 +685,8 @@ function applyDisplaySettings(settings: DisplaySettings) {
   root.style.setProperty("--simple-wallpaper-dim", String(Number.isFinite(dim) ? Math.max(0.15, Math.min(0.9, dim)) : 0.6));
   root.style.setProperty("--simple-wallpaper-blur", `${Number.isFinite(blur) ? Math.max(0, Math.min(24, blur)) : 0}px`);
   root.style.setProperty("--simple-wallpaper-position", position);
-  root.dataset.simpleWallpaper = wallpaper ? "active" : "none";
-  applyStoredWallpaperTheme(Boolean(wallpaper), root);
+  hasPersonalWallpaper = Boolean(wallpaper);
+  syncWallpaper(root);
   root.dataset.density = settings.density === "compact" ? "compact" : "comfortable";
 }
 
@@ -662,6 +712,18 @@ export function App() {
   const [initialSettings, setInitialSettings] = useState<AppSettings | null>(null);
   const [isBooting, setIsBooting] = useState(true);
   const isElectron = !!window.electronAPI;
+  const desktopSimple = useDesktopSimpleMode(initialSettings?.alternateSimpleMode === true);
+  const desktopTheme = desktopSimple && initialSettings?.onboardingCompleted
+    ? normalizeDesktopTheme(initialSettings.desktopSimpleTheme) : null;
+
+  useLayoutEffect(() => {
+    const root = document.documentElement;
+    if ((root.dataset.desktopTheme ?? null) === desktopTheme) return;
+    if (desktopTheme) root.dataset.desktopTheme = desktopTheme;
+    else delete root.dataset.desktopTheme;
+    renderTheme();
+    window.dispatchEvent(new Event("theme-change"));
+  }, [desktopTheme]);
 
   useEffect(() => {
     Promise.all([api.settingsGet(), api.pluginsList().catch(() => null)]).then(([s, catalog]) => {
@@ -732,6 +794,8 @@ export function App() {
 
   async function completeOnboarding(patch: Partial<AppSettings>) {
     const updated = await api.settingsUpdate({ ...patch, onboardingCompleted: true });
+    // A new installation already includes these themes.
+    markThemesAnnounced();
     setInitialSettings(updated);
     await applyThemeFromSettings(updated);
     applyDisplaySettings(updated);
@@ -776,14 +840,14 @@ export function App() {
           </main>
         </div>
       ) : (
-        <AppWorkspace locale={locale} />
+        <AppWorkspace locale={locale} desktopSimple={desktopSimple} />
       )}
       {initialSettings?.onboardingCompleted
         && initialSettings.checkForUpdates
         && !initialSettings.fullLocalMode
         ? <UpdateNotification />
         : null}
-      <WinterSeason />
+      {!desktopTheme && <WinterSeason />}
     </I18nContext.Provider>
   );
 }

@@ -1,0 +1,103 @@
+/* Dotted uses the document palette so floating menus share the workspace colors. */
+@media (min-width: 901px) {
+  :root[data-desktop-theme="dotted"] {
+    color-scheme: dark;
+    --color-bg-primary: #101011;
+    --color-bg-secondary: #1a1a1c;
+    --color-bg-tertiary: #252528;
+    --color-bg-hover: #2b2b2e;
+    --color-bg-active: #333336;
+    --color-border: #38383c;
+    --color-border-subtle: #29292c;
+    --color-border-strong: #515155;
+    --color-text-primary: #f7f6f3;
+    --color-text-secondary: #c1c0c3;
+    --color-text-tertiary: #98989f;
+    --color-text-inverse: #141110;
+    --color-accent: #ff8555;
+    --color-accent-hover: #ff9a71;
+    --color-accent-subtle: rgb(255 122 73 / .12);
+    --color-accent-border: rgb(255 138 88 / .34);
+    --color-accent-secondary: #ffad76;
+    --color-accent-tertiary: #ffdbb9;
+    --scrollbar-thumb: #39393d;
+    --scrollbar-thumb-hover: #59595f;
+    --range-track: #3c3c40;
+    --checkbox-bg: var(--color-bg-tertiary);
+    --checkbox-border: var(--color-border-strong);
+    --checkbox-check: var(--color-text-inverse);
+    --prose-em: #d3ced0;
+    --prose-blockquote: var(--color-text-secondary);
+    --shadow-panel: 0 12px 32px rgb(0 0 0 / .26);
+    --shadow-float: 0 14px 32px rgb(0 0 0 / .38);
+    --shadow-settings-tab: inset 0 0 0 1px var(--color-accent-border);
+    --simple-wallpaper-tint: 16 16 17;
+
+    --dot-grid: radial-gradient(circle, rgb(255 255 255 / .19) .85px, transparent 1.25px);
+    --dot-fade: radial-gradient(ellipse 56% 42% at 50% 50%, var(--color-bg-primary) 34%, transparent 100%);
+
+    .app-shell[data-simple-mode] {
+      .app-brand-mark { box-shadow: none; }
+      .app-nav::before, .settings-nav-item.is-active, .writing-simple-top-button.is-active {
+        background: var(--color-bg-tertiary);
+        box-shadow: inset 0 0 0 1px var(--color-border);
+      }
+      .app-tab-button.is-active > svg { color: var(--color-accent); }
+      .chat-simple-hero-eyebrow, .app-nav-menu-label {
+        font-family: var(--font-mono);
+        letter-spacing: .16em;
+      }
+      .chat-simple-hero-eyebrow::before, .app-nav-menu-label::before {
+        content: "";
+        display: inline-block;
+        vertical-align: middle;
+        width: 15px;
+        height: 15px;
+        margin: -2px 9px 0 0;
+        background: radial-gradient(circle, currentColor 1.3px, transparent 1.7px) 0 0 / 5px 5px;
+      }
+      .chat-simple-hero-title, .ui-empty-state-title {
+        background: none;
+        -webkit-text-fill-color: currentColor;
+      }
+      .chat-simple-layout .chat-simple-composer-shell {
+        background: var(--color-bg-secondary) !important;
+        border-color: var(--color-border-strong) !important;
+      }
+      .chat-simple-composer-shell::before { opacity: 0; }
+      .chat-simple-composer-shell:focus-within::before { opacity: .8; }
+      .chat-simple-textarea::placeholder { color: var(--color-text-tertiary); opacity: 1; }
+      .chat-simple-layout.is-home .chat-simple-quick-chip:not(:hover) {
+        background: var(--color-bg-primary) !important;
+        border-color: var(--color-border);
+      }
+      .chat-simple-layout .chat-message-user {
+        background: var(--color-bg-tertiary) !important;
+        border-color: var(--color-border);
+      }
+    }
+
+    /* Fade out the pattern through the whole reading column, even on long threads. */
+    .is-thread .chat-simple-center-panel {
+      --dot-fade: linear-gradient(90deg, transparent, var(--color-bg-primary) 26% 74%, transparent);
+    }
+    &:not([data-simple-wallpaper="active"]) .chat-simple-center-panel,
+    .live-screen .live-stage {
+      background: var(--dot-fade), var(--dot-grid) center / 20px 20px, var(--color-bg-primary) !important;
+    }
+    &[data-simple-wallpaper="active"] .chat-simple-center-panel {
+      background: var(--dot-grid) center / 20px 20px !important;
+      --dot-grid: radial-gradient(circle, rgb(255 255 255 / .09) .8px, transparent 1.2px);
+    }
+    .winter-theme-preview { filter: grayscale(1); opacity: .6; }
+    .settings-content-area, .writing-simple-center-panel,
+    .three-panel-layout:not(.chat-simple-layout, .writing-simple-layout) > [data-mobile-pane="center"] {
+      background-image: radial-gradient(circle, rgb(255 255 255 / .09) .8px, transparent 1.2px);
+      background-size: 20px 20px;
+    }
+    body > .vellium-modal-layer .vellium-modal-surface .vellium-modal-header {
+      background: linear-gradient(90deg, var(--color-bg-secondary) 42%, transparent),
+        var(--dot-grid) center / 12px 12px, var(--color-bg-secondary);
+    }
+  }
+}

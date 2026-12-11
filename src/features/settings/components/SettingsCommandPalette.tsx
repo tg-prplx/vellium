@@ -8,6 +8,7 @@ import {
 } from "../settingsSearch";
 
 interface SettingsCommandPaletteProps {
+  desktopSimple: boolean;
   onNavigate: (entry: SettingsSearchEntry) => void;
 }
 
@@ -34,7 +35,7 @@ function ResultIcon({ section }: { section: boolean }) {
   );
 }
 
-export function SettingsCommandPalette({ onNavigate }: SettingsCommandPaletteProps) {
+export function SettingsCommandPalette({ desktopSimple, onNavigate }: SettingsCommandPaletteProps) {
   const { t } = useI18n();
   const { state: winter } = useWinterSeason();
   const [open, setOpen] = useState(false);
@@ -42,7 +43,7 @@ export function SettingsCommandPalette({ onNavigate }: SettingsCommandPalettePro
   const [activeIndex, setActiveIndex] = useState(0);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const restoreFocusRef = useRef<HTMLElement | null>(null);
-  const entries = useMemo(() => buildSettingsSearchEntries(t, winter.inSeason), [t, winter.inSeason]);
+  const entries = useMemo(() => buildSettingsSearchEntries(t, winter.inSeason, desktopSimple), [t, winter.inSeason, desktopSimple]);
   const results = useMemo(() => searchSettingsEntries(entries, query), [entries, query]);
   const isMac = typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform);
 

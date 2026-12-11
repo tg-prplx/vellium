@@ -1,3 +1,5 @@
+import { useStreamText } from "../../shared/useStreamText";
+import { useDesktopSimpleMode } from "../../shared/useDesktopSimpleMode";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AttachmentPreviewModal,
@@ -143,7 +145,8 @@ export function LiveScreen() {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [interimTranscript, setInterimTranscript] = useState("");
-  const [streamingReply, setStreamingReply] = useState("");
+  const desktopSimple = useDesktopSimpleMode(settings?.alternateSimpleMode === true);
+  const [streamingReply, setStreamingReply] = useStreamText(desktopSimple);
   const [streamingToolCalls, setStreamingToolCalls] = useState<LiveStreamingCall[]>([]);
   const [streamingReasoningCalls, setStreamingReasoningCalls] = useState<LiveStreamingCall[]>([]);
   const [streamingReasoningText, setStreamingReasoningText] = useState("");
@@ -1624,6 +1627,7 @@ export function LiveScreen() {
           />
         </div>
         <LiveTranscriptPanel
+          desktopSimple={desktopSimple}
           messages={visibleMessages}
           character={selectedCharacter}
           characterAvatarUrl={characterAvatarUrl}

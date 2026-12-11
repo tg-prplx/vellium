@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import type { AppSettings, CustomInspectorField } from "../../../shared/types/contracts";
 import type { TranslationKey } from "../../../shared/i18n";
+import { useExitPresence } from "../../../shared/useExitPresence";
 import { ModalShell } from "../../../components/ModalShell";
 import { InputField, ToggleSwitch } from "../../../components/FormControls";
 import { DEFAULT_SCENE_FIELD_VISIBILITY } from "../constants";
@@ -17,6 +18,7 @@ const BUILT_IN_SCENE_FIELDS = [
 
 interface SceneControlsEditorProps {
   open: boolean;
+  animateExit?: boolean;
   saving: boolean;
   errorText: string;
   builtInVisibility: SceneFieldVisibility;
@@ -116,6 +118,7 @@ function buildUniqueControlKey(label: string, fields: CustomInspectorField[]) {
 
 export function SceneControlsEditor({
   open,
+  animateExit = false,
   saving,
   errorText,
   builtInVisibility,
@@ -164,7 +167,8 @@ export function SceneControlsEditor({
     };
   }, [newSlider]);
 
-  if (!open) return null;
+  const present = useExitPresence(open, animateExit);
+  if (!present) return null;
 
   function updateField(fieldId: string, patch: Partial<CustomInspectorField>) {
     setDraftFields((prev) => prev.map((field) => (
@@ -243,7 +247,7 @@ export function SceneControlsEditor({
       size="xl"
       originId="scene-controls"
       surfaceClassName="scene-controls-modal"
-      layerClassName="vellium-modal-layer-elevated"
+      layerClassName={open ? "vellium-modal-layer-elevated" : "vellium-modal-layer-elevated is-dismissing"}
       bodyClassName="scene-controls-modal-body"
       icon={(
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8}>

@@ -10,8 +10,15 @@ export function requestOpenNovel(id: string) {
 export function takePendingNovel() {
   const id = pendingNovel; pendingNovel = null; return id;
 }
-/** Chat is always mounted, so an event is enough. */
+// An announcement can open a chat before the lazy chat workspace has loaded.
+let pendingChat: string | null = null;
+export function takePendingChat() {
+  const id = pendingChat;
+  pendingChat = null;
+  return id;
+}
 export function requestOpenChat(chatId: string) {
+  pendingChat = chatId;
   window.dispatchEvent(new CustomEvent("open-chat", { detail: { chatId } }));
   window.dispatchEvent(new CustomEvent("open-app-tab", { detail: { tabId: "chat" } }));
 }

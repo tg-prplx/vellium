@@ -110,8 +110,9 @@ npm run dist:linux
 
 `build:desktop` compiles the renderer, server bundle, Electron main process, and
 preload. Platform packages are written to `release/`. Pushing a `v*` tag starts
-the multi-platform workflow in `.github/workflows/build-desktop.yml` and
-publishes GitHub Release assets; do not use release tags as a local test command.
+the Windows and Linux jobs in `.github/workflows/build-desktop.yml` and drafts a
+GitHub Release; macOS DMGs are built locally and attached before publishing. Do
+not use release tags as a local test command.
 
 ## Headless local web mode
 

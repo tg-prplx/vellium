@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "fs";
 import { createServer, request as httpRequest, type Server as HttpServer } from "http";
 import { tmpdir } from "os";
@@ -2439,6 +2440,27 @@ process.stdin.on("data", (chunk) => {
       role: "assistant",
       content: "MOCK STREAM RESPONSE"
     });
+  });
+
+  it("stores desktop themes independently of the shared theme and personal wallpaper", async () => {
+    const patch = (body: Record<string, unknown>) => requestJson("/api/settings", { method: "PATCH", body });
+    const read = async () => {
+      const response = await fetch(`${baseUrl}/api/settings`);
+      expect(response.ok).toBe(true);
+      return await response.json() as { theme: string; desktopSimpleTheme: string | null; simpleModeWallpaper: string };
+    };
+    const before = await read();
+    expect(before.desktopSimpleTheme).toBeNull();
+    expect((await patch({ desktopSimpleTheme: "dotted" })).ok).toBe(true);
+    expect(await read()).toMatchObject({ desktopSimpleTheme: "dotted", theme: before.theme });
+    expect((await patch({ theme: before.theme })).ok).toBe(true);
+    expect(await read()).toMatchObject({ desktopSimpleTheme: "dotted" });
+    expect((await patch({ desktopSimpleTheme: "femme-soule" })).ok).toBe(true);
+    expect(await read()).toMatchObject({
+      desktopSimpleTheme: "femme-soule", theme: before.theme, simpleModeWallpaper: before.simpleModeWallpaper
+    });
+    expect((await patch({ desktopSimpleTheme: null })).ok).toBe(true);
+    expect(await read()).toMatchObject({ desktopSimpleTheme: null, theme: before.theme });
   });
 
   it("keeps the deprecated workspace setting available to Legacy clients", async () => {
@@ -4946,6 +4968,26 @@ process.stdin.on("data", (chunk) => {
       db.prepare("DELETE FROM providers WHERE id = 'proxy-provider'").run();
       await updateSettings({ mcpServers: [], customEndpointAdapters: [] });
     }
+  });
+
+  it("updates a bundled card in place and preserves independent card and lorebook edits", async () => {
+    const card = (text: string) => JSON.stringify({
+      spec: "chara_card_v2", spec_version: "2.0",
+      data: { name: "Theme test", first_mes: text, character_book: { name: "Test", entries: [{ content: text }] } }
+    });
+    const upgrade = (id: string, from: string, to: string) => postJson("/api/characters/import", {
+      rawJson: card(to), replaceIfUnchanged: { id, sha256: createHash("sha256").update(card(from)).digest("hex") }
+    });
+    const original = await postJson("/api/characters/import", { rawJson: card("one") });
+    const bookPath = `/api/lorebooks/${original.lorebookId}`;
+    const second = await upgrade(original.id, "one", "two");
+    expect(second).toMatchObject({ id: original.id, lorebookId: original.lorebookId, greeting: "two", sortOrder: original.sortOrder });
+    expect(await (await requestJson(bookPath)).json()).toMatchObject({ entries: [{ content: "two" }] });
+    await requestJson(bookPath, { method: "PUT", body: { entries: [{ content: "edited" }] } });
+    expect(await upgrade(original.id, "two", "three")).toMatchObject({ id: original.id, greeting: "three" });
+    expect(await (await requestJson(bookPath)).json()).toMatchObject({ entries: [{ content: "edited" }] });
+    await requestJson(`/api/characters/${original.id}`, { method: "PUT", body: { greeting: "custom" } });
+    expect(await upgrade(original.id, "three", "four")).toMatchObject({ id: original.id, greeting: "custom" });
   });
 
   it("ignores imported card avatar paths/URLs and never deletes files outside the avatars directory", async () => {

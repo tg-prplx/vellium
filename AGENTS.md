@@ -134,8 +134,9 @@ uncommitted changes belong to the user unless their provenance is certain.
 - `scripts/ensure-better-sqlite3.cjs` — native addon readiness for Node runtime.
 - `scripts/ensure-dev-port.cjs` — avoids stale development server collisions.
 - `scripts/run-dist.cjs` — native rebuild and Electron packaging orchestration.
-- `.github/workflows/build-desktop.yml` — Node 20 CI for macOS arm64/x64,
-  Windows x64, Linux AppImage, and tag-driven GitHub Releases.
+- `.github/workflows/build-desktop.yml` — Node 22 CI for Windows x64, Linux
+  AppImage, and tag-driven draft GitHub Releases; macOS jobs run only manually.
+- `scripts/prepare-release-assets.sh` — collects and validates release assets.
 - `docs/vellium/` — user and maintainer documentation.
 - `docs/plugins/` — plugin author documentation and example.
 - `bundled-plugins/` — plugins packaged under Electron `extraResources`.
@@ -582,9 +583,14 @@ For server work, verify status codes and persisted state, not just response shap
 - `npm run dist:*` packages with electron-builder into `release/`.
 - Package contents include `dist/`, `dist-electron/`, `server-bundle.mjs`, and
   bundled plugins as `extraResources`.
-- CI uses Node 20 and Python 3.11 + Pillow.
-- Pushing a `v*` tag triggers macOS, Windows, and Linux artifacts and publishes a
-  GitHub Release. Do not push a tag merely to test a local build.
+- CI uses Node 22 and Python 3.11 + Pillow.
+- Pushing a `v*` tag builds Windows and Linux and creates a draft GitHub Release.
+  Attach the DMGs from a local `npm run dist:mac`, then publish the draft. Do not
+  push a tag merely to test a local build.
+- The app downloads TeraTTS and macOS Whisper runtimes from the release of its own
+  version, so every release must carry them. CI reuses the macOS ones from the
+  latest release that has them; after bumping a runtime version, build it with a
+  manual workflow run and attach it.
 - Releases are currently unsigned; do not claim notarization/signing that the
   workflow does not perform.
 

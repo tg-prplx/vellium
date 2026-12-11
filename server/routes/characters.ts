@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { Router } from "express";
 import { existsSync, rmSync, unlinkSync, writeFileSync } from "fs";
 import { join } from "path";
@@ -411,7 +412,7 @@ router.post("/validate", (req, res) => {
 
 // Import character from chara_card_v2 JSON
 router.post("/import", (req, res) => {
-  const { rawJson } = req.body;
+  const { rawJson, replaceIfUnchanged } = req.body;
   try {
     const parsed = JSON.parse(rawJson) as { spec?: string; spec_version?: string; data?: Record<string, unknown> };
     if (parsed.spec !== "chara_card_v2") {
@@ -420,7 +421,12 @@ router.post("/import", (req, res) => {
     }
 
     const data = (parsed.data || {}) as Record<string, unknown>;
-    const id = newId();
+    if (replaceIfUnchanged !== undefined && (typeof replaceIfUnchanged?.id !== "string"
+      || !replaceIfUnchanged.id || !/^[a-f0-9]{64}$/.test(replaceIfUnchanged.sha256))) {
+      res.status(400).json({ error: "Invalid card replacement" });
+      return;
+    }
+    const id = replaceIfUnchanged?.id ?? newId();
     const name = String(data.name || "Unnamed").trim() || "Unnamed";
     const tags = JSON.stringify(Array.isArray(data.tags) ? data.tags : []);
     const greeting = String(data.first_mes || "");
@@ -438,6 +444,26 @@ router.post("/import", (req, res) => {
     let lorebookId: string | null = null;
 
     const importTx = db.transaction(() => {
+      if (replaceIfUnchanged) {
+        const previous = db.prepare("SELECT * FROM characters WHERE id = ?").get(id) as CharacterRow | undefined;
+        if (!previous || createHash("sha256").update(previous.card_json).digest("hex") !== replaceIfUnchanged.sha256) return;
+
+        // Preserve the character ID, avatar, sort order and all existing chat references.
+        db.prepare(`UPDATE characters SET name = ?, card_json = ?, tags = ?, greeting = ?, system_prompt = ?,
+          description = ?, personality = ?, scenario = ?, mes_example = ?, creator_notes = ? WHERE id = ?`)
+          .run(name, rawJson, tags, greeting, systemPrompt, description, personality, scenario, mesExample, creatorNotes, id);
+
+        // A linked book can be edited independently of the card.
+        const oldBook = parseCharacterLoreBook(parseCardData(previous.card_json));
+        if (previous.lorebook_id && oldBook && parsedLorebook) {
+          db.prepare(`UPDATE lorebooks SET name = ?, description = ?, entries_json = ?, updated_at = ?
+            WHERE id = ? AND source_character_id = ? AND name = ? AND description = ? AND entries_json = ?`)
+            .run(parsedLorebook.name, parsedLorebook.description, JSON.stringify(parsedLorebook.entries), ts,
+              previous.lorebook_id, id, oldBook.name, oldBook.description, JSON.stringify(oldBook.entries));
+        }
+        return;
+      }
+
       db.prepare("UPDATE characters SET sort_order = sort_order + 1").run();
       if (parsedLorebook) {
         lorebookId = newId();
@@ -478,7 +504,11 @@ router.post("/import", (req, res) => {
 
     importTx();
 
-    const row = db.prepare("SELECT * FROM characters WHERE id = ?").get(id) as CharacterRow;
+    const row = db.prepare("SELECT * FROM characters WHERE id = ?").get(id) as CharacterRow | undefined;
+    if (!row) {
+      res.status(404).json({ error: "Character not found" });
+      return;
+    }
     res.json(characterToJson(row));
   } catch (e) {
     res.status(400).json({ error: String(e) });

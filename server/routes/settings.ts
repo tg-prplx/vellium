@@ -5,6 +5,7 @@ import { describeBlockedMcpLaunch, discoverMcpToolCatalog, testMcpServerConnecti
 import { normalizeApiParamPolicy } from "../services/apiParamPolicy.js";
 import { fetchCustomAdapterModels, fetchCustomAdapterVoices } from "../services/customProviderAdapters.js";
 import { normalizeCustomEndpointAdapters, normalizeCustomInspectorFields } from "../services/extensions.js";
+import { normalizeDesktopTheme } from "../../src/shared/types/appearance.js";
 import { normalizeManagedBackends } from "../../src/shared/managedBackends.js";
 import { normalizeRuntimeTuningSettings } from "../services/runtimeTuning.js";
 import { createRequestTimeout } from "../services/requestTimeout.js";
@@ -179,6 +180,7 @@ function getSettings() {
     agentToolContextChars: Number.isFinite(Number(stored.agentToolContextChars))
       ? Math.max(400, Math.min(12000, Math.floor(Number(stored.agentToolContextChars))))
       : DEFAULT_SETTINGS.agentToolContextChars,
+    desktopSimpleTheme: normalizeDesktopTheme(stored.desktopSimpleTheme),
     simpleModeWallpaper: normalizeSimpleModeWallpaper(stored.simpleModeWallpaper),
     simpleModeWallpaperDim: clampWallpaperNumber(
       stored.simpleModeWallpaperDim,
@@ -514,6 +516,9 @@ router.patch("/", (req, res) => {
     agentToolContextChars: patchData.agentToolContextChars === undefined
       ? current.agentToolContextChars
       : Math.max(400, Math.min(12000, Math.floor(Number(patchData.agentToolContextChars) || current.agentToolContextChars))),
+    desktopSimpleTheme: patchData.desktopSimpleTheme === undefined
+      ? current.desktopSimpleTheme
+      : normalizeDesktopTheme(patchData.desktopSimpleTheme),
     simpleModeWallpaper: patchData.simpleModeWallpaper === undefined
       ? current.simpleModeWallpaper
       : normalizeSimpleModeWallpaper(patchData.simpleModeWallpaper),

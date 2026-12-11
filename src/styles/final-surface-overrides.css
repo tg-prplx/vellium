@@ -184,9 +184,9 @@
 
 /* Visible overflow lets the toolbar leave the message; the delete animation still clips. */
 .chat-simple-layout .chat-message:not(.is-deleting) { max-height: none; overflow: visible; }
-.chat-simple-scroll > .chat-message + .chat-message,
-.chat-simple-scroll > .chat-message + .chat-generation-failure { margin-top: 34px; }
-.chat-simple-scroll > .chat-message:last-of-type { margin-bottom: 34px; }
+:is(.chat-simple-scroll, .chat-simple-timeline) > .chat-message + .chat-message,
+:is(.chat-simple-scroll, .chat-simple-timeline) > .chat-message + .chat-generation-failure { margin-top: 34px; }
+:is(.chat-simple-scroll, .chat-simple-timeline) > .chat-message:last-of-type { margin-bottom: 34px; }
 /* A streaming reply already looks like the finished one, so nothing jumps when it lands. */
 .chat-simple-layout .chat-streaming {
   padding: 10px 14px 12px;
@@ -218,9 +218,9 @@
     pointer-events: auto;
   }
   .chat-simple-layout .chat-message-user .message-actions { right: auto; margin-left: auto; }
-  .chat-simple-scroll > .chat-message + .chat-message,
-  .chat-simple-scroll > .chat-message + .chat-generation-failure { margin-top: 14px; }
-  .chat-simple-scroll > .chat-message:last-of-type { margin-bottom: 0; }
+  :is(.chat-simple-scroll, .chat-simple-timeline) > .chat-message + .chat-message,
+  :is(.chat-simple-scroll, .chat-simple-timeline) > .chat-message + .chat-generation-failure { margin-top: 14px; }
+  :is(.chat-simple-scroll, .chat-simple-timeline) > .chat-message:last-of-type { margin-bottom: 0; }
   .chat-simple-layout .chat-message-metadata { opacity: 1; }
 }
 

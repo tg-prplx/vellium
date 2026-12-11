@@ -1,0 +1,130 @@
+/* A pair of theme-derived ink colors ties the live text to the work surfaces. */
+@media (min-width: 901px) {
+  .app-shell[data-simple-mode],
+  body:has(.app-shell[data-simple-mode]) > .vellium-modal-layer {
+    --ink-light: color-mix(in oklab, var(--color-accent) 57%, var(--color-text-primary));
+    --ink-violet: color-mix(in oklab, var(--color-accent-secondary) 76%, var(--color-accent));
+    --ink-edge: color-mix(in srgb, var(--color-accent) 40%, transparent);
+    --ink-fog: color-mix(in srgb, var(--ink-violet) 10%, transparent);
+
+    .chat-simple-hero-eyebrow { color: var(--color-accent); letter-spacing: .15em; }
+    .chat-simple-hero-title {
+      width: fit-content;
+      max-width: 100%;
+      font-size: clamp(32px, 3.2vw, 44px);
+      letter-spacing: -.045em;
+    }
+    .scene-state-modal-body input.scene-level-range {
+      height: 22px;
+      cursor: pointer;
+      background-image: linear-gradient(90deg, var(--ink-violet), var(--color-accent)),
+        linear-gradient(var(--range-track), var(--range-track));
+      background-position: left center;
+      background-repeat: no-repeat;
+    }
+    .scene-state-modal-body input.scene-level-range::-webkit-slider-thumb {
+      background: var(--ink-light);
+      box-shadow: 0 0 0 3px var(--color-accent-subtle);
+    }
+    .scene-state-modal-body input.scene-level-range:is(:hover, :focus-visible)::-webkit-slider-thumb {
+      transform: scale(1.14);
+      box-shadow: 0 0 0 4px var(--color-accent-subtle), 0 0 16px var(--ink-edge);
+    }
+    .scene-state-modal-body input.scene-level-range:active::-webkit-slider-thumb { transform: scale(1.35, 1.1); }
+    .app-nav::before, .settings-nav-item.is-active, .writing-simple-top-button.is-active {
+      background: linear-gradient(112deg, var(--color-accent-subtle), var(--ink-fog));
+      box-shadow: inset 0 1px 0 var(--ink-edge), inset 0 -1px 0 var(--ink-fog);
+    }
+    .app-tab-button.is-active > svg { color: var(--ink-light); }
+    .chat-simple-layout .chat-message-user {
+      background: linear-gradient(120deg, var(--color-accent-subtle), var(--ink-fog)), var(--color-bg-secondary) !important;
+      border-color: color-mix(in srgb, var(--color-accent) 20%, var(--color-border));
+    }
+    .chat-simple-layout .chat-simple-composer-shell {
+      background: radial-gradient(ellipse 52% 150% at 0% 0%, color-mix(in srgb, var(--color-accent) 6%, transparent), transparent),
+        var(--color-bg-secondary) !important;
+    }
+    .chat-simple-layout .chat-simple-composer-shell:focus-within {
+      border-color: var(--ink-edge) !important;
+      box-shadow: 0 12px 40px -10px var(--ink-fog), 0 6px 24px -8px var(--color-accent-subtle) !important;
+    }
+    .chat-simple-composer-shell::before {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      padding: 1.5px;
+      pointer-events: none;
+      border-radius: inherit;
+      background: linear-gradient(115deg, var(--color-accent), transparent 34%, var(--ink-violet) 60%, var(--ink-light) 82%, var(--color-accent));
+      background-size: 180% 100%;
+      mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+      opacity: .3;
+    }
+    .chat-simple-composer-shell:focus-within::before { opacity: 1; background-position: 100% 0; }
+    .chat-simple-layout .chat-simple-send-btn:not(.is-stop):enabled,
+    .app-nav-menu-item.is-active .app-nav-menu-icon,
+    .vellium-modal-header .vellium-modal-icon {
+      background: linear-gradient(140deg, var(--color-accent), color-mix(in oklab, var(--color-accent) 45%, var(--ink-violet)));
+      color: var(--color-text-inverse);
+      box-shadow: 0 4px 14px var(--color-accent-subtle);
+    }
+    .chat-simple-quick-chip:nth-child(even) svg { color: var(--ink-violet); }
+    .chat-simple-quick-chip:hover svg { color: var(--ink-light); }
+    .chat-simple-layout .chat-simple-thread-bar { box-shadow: inset 0 1px var(--color-border); }
+    .chat-sidebar-item.bg-accent-subtle, .chat-search-result.is-active {
+      background: linear-gradient(105deg, var(--color-accent-subtle), var(--ink-fog));
+    }
+    .vellium-modal-surface .vellium-modal-header {
+      background: radial-gradient(ellipse 55% 190% at 95% -65%, var(--ink-fog) 25%, transparent 85%),
+        linear-gradient(112deg, var(--color-accent-subtle), transparent 68%);
+    }
+    .vellium-modal-surface .vellium-modal-header::after, .app-nav-menu::after {
+      content: "";
+      pointer-events: none;
+      position: absolute;
+      left: 5%;
+      right: 5%;
+      top: 0;
+      height: 1px;
+      background: linear-gradient(90deg, transparent, var(--ink-light) 27%, var(--ink-violet) 70%, transparent);
+      opacity: .75;
+    }
+    @media (forced-colors: none) {
+      @supports (background-clip: text) {
+        .chat-simple-hero-title,
+        .ui-empty-state:has(.ui-empty-state-actions) .ui-empty-state-title {
+          background: linear-gradient(109deg, var(--color-text-primary) 24%, var(--ink-light) 78%,
+            color-mix(in oklab, var(--ink-violet) 72%, var(--color-text-primary)));
+          background-clip: text;
+          -webkit-text-fill-color: transparent;
+          padding-bottom: .07em;
+        }
+      }
+    }
+  }
+}
+
+@media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
+  .app-shell[data-simple-mode] {
+    .chat-simple-composer-shell::before { transition: opacity 300ms ease, background-position 780ms var(--settle); }
+    .chat-simple-composer-shell:has(.is-stop)::before { animation: ink-writing 2.4s ease-in-out infinite alternate; }
+    .app-nav-menu-icon, .chat-search-result > :first-child { transition: transform 320ms var(--spring, ease-out); }
+    .app-nav-menu-item:is(:hover, :focus-visible) .app-nav-menu-icon,
+    .chat-search-result.is-active > :first-child { transform: scale(1.07) rotate(-4deg); }
+    .chat-simple-quick-chip svg { transition: transform 370ms var(--spring), color 220ms; }
+    .chat-simple-quick-chip:hover svg { transform: rotate(-9deg) scale(1.14); }
+    .chat-simple-send-btn:not(.is-stop):hover > svg { translate: 0 -2px; }
+    .chat-simple-send-btn > svg { transition: translate 260ms var(--spring); }
+  }
+}
+
+@media (min-width: 901px) and (prefers-reduced-motion: no-preference) {
+  body:has(.app-shell[data-simple-mode]) .scene-state-modal-body input.scene-level-range::-webkit-slider-thumb {
+    transition: transform 260ms cubic-bezier(.2, 1.55, .4, 1), box-shadow 230ms ease;
+  }
+}
+
+@keyframes ink-writing {
+  from { background-position: 0% 0; opacity: .68; }
+  to { background-position: 100% 0; opacity: 1; }
+}

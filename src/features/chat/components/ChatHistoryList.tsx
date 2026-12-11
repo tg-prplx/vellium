@@ -1,3 +1,5 @@
+import { useMemo } from "react";
+import { historyDates } from "../historyDates";
 import { AvatarBadge } from "../../../components/AvatarBadge";
 import { Badge, EmptyState } from "../../../components/Panels";
 import { resolveApiAssetUrl } from "../../../shared/api";
@@ -9,6 +11,7 @@ interface ChatHistoryListProps {
   characters: CharacterDetail[];
   activeChatId?: string;
   simple: boolean;
+  desktopSimple?: boolean;
   searching?: boolean;
   renamingId: string | null;
   renamingTitle: string;
@@ -20,16 +23,19 @@ interface ChatHistoryListProps {
   onDelete: (id: string) => void;
 }
 
-export function ChatHistoryList({ chats, characters, activeChatId, simple, searching, renamingId, renamingTitle,
+export function ChatHistoryList({ chats, characters, activeChatId, simple, desktopSimple, searching, renamingId, renamingTitle,
   onRenamingTitleChange, onSelect, onRename, onSaveRename, onCancelRename, onDelete }: ChatHistoryListProps) {
   const { t, locale } = useI18n();
+  const dates = desktopSimple ? historyDates(locale) : null;
+  const byId = useMemo(() => new Map(characters.map(item => [item.id, item])), [characters]);
   return (
     <div className="chat-sidebar-list min-h-0 flex-1 space-y-1 overflow-y-auto">
       {chats.length === 0 ? (
         <EmptyState title={t(searching ? "chat.noSearchResults" : "chat.noChatYet")} description={t(searching ? "chat.noSearchResultsDesc" : "chat.noChatDesc")} />
       ) : chats.map((chat) => {
+        const created = new Date(chat.createdAt);
         const primaryId = chat.characterId || chat.characterIds?.[0];
-        const character = characters.find((item) => item.id === primaryId);
+        const character = primaryId ? byId.get(primaryId) : undefined;
         const active = activeChatId === chat.id;
         const multiCount = chat.characterIds?.length || 0;
         return (
@@ -48,15 +54,19 @@ export function ChatHistoryList({ chats, characters, activeChatId, simple, searc
             ) : (
               <>
                 <button onClick={() => onSelect(chat)} aria-current={active ? "true" : undefined}
-                  title={simple ? `${chat.title}\n${new Date(chat.createdAt).toLocaleString(locale)}` : chat.title} className="chat-sidebar-select flex min-w-0 flex-1 items-start gap-2 text-left">
+                  title={simple ? `${chat.title}\n${dates ? dates.tooltip.format(created) : created.toLocaleString(locale)}` : chat.title} className="chat-sidebar-select flex min-w-0 flex-1 items-start gap-2 text-left">
                   {(character || simple) && <AvatarBadge name={character?.name || chat.title}
                     src={resolveApiAssetUrl(character?.avatarUrl)} className="h-7 w-7 shrink-0 rounded-lg"
                     fallbackClassName="bg-bg-tertiary text-[10px] font-semibold text-text-secondary" />}
                   <span className="min-w-0 flex-1">
                     <span className="chat-sidebar-item-title block text-sm font-medium leading-snug">{chat.title}</span>
+                    {dates && <span className="chat-history-detail">
+                      {character && <span className="truncate">{character.name}</span>}
+                      <time dateTime={chat.createdAt}>{dates.sidebar.format(created)}</time>
+                    </span>}
                     {!simple && <span className="chat-sidebar-item-meta mt-1 flex items-center gap-1.5 text-[11px] text-text-tertiary">
-                      <time dateTime={chat.createdAt} title={new Date(chat.createdAt).toLocaleString(locale)}>
-                        {new Date(chat.createdAt).toLocaleDateString(locale, { day: "numeric", month: "short" })}
+                      <time dateTime={chat.createdAt} title={created.toLocaleString(locale)}>
+                        {created.toLocaleDateString(locale, { day: "numeric", month: "short" })}
                       </time>
                       {multiCount > 1 && <Badge>{multiCount}</Badge>}
                     </span>}

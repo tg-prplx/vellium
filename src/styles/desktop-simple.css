@@ -1,0 +1,158 @@
+/* Keep the original workspace layout and use the selected theme's palette. */
+@media (min-width: 901px) {
+  .app-shell[data-simple-mode] {
+    .app-header-inner { min-height: 48px; padding: 6px 20px; }
+    header.app-header .app-header-inner { min-height: 58px; }
+    .app-brand-mark { border-radius: var(--control-radius); }
+    .app-brand > span { font-size: 16px; font-weight: 600; letter-spacing: -.025em; }
+
+    .app-nav {
+      margin: 0;
+      padding: 0;
+      background: transparent !important;
+    }
+    .app-tab-button {
+      font-size: 13px;
+      color: var(--color-text-secondary);
+      white-space: nowrap;
+    }
+    .app-tab-button:hover,
+    .app-nav-group.is-open .app-tab-button {
+      background: var(--color-bg-secondary);
+      color: var(--color-text-primary);
+    }
+    .app-tab-button.is-active {
+      background: var(--color-accent-subtle) !important;
+      font-weight: 600;
+    }
+    .app-tab-button.is-active::after { display: none; }
+    .app-tab-button.is-active > svg { color: var(--color-accent); }
+    .app-nav-current {
+      margin-left: 3px;
+      padding-left: 9px;
+      border-left: 1px solid var(--color-accent-border);
+      line-height: 18px;
+      color: var(--color-text-primary);
+    }
+    .app-nav-chevron {
+      width: 6px;
+      height: 6px;
+      margin: -3px 3px 0 4px;
+      border: solid currentColor;
+      border-width: 0 1.5px 1.5px 0;
+      font-size: 0;
+      transform: rotate(45deg);
+    }
+    .app-nav-group.is-open .app-nav-chevron { transform: translateY(3px) rotate(225deg); }
+
+    /* Preserve the full setup instructions and their action. */
+    .chat-simple-layout .chat-model-setup-notice {
+      border-color: var(--color-border-subtle);
+      background: var(--color-bg-secondary);
+    }
+    .chat-simple-layout .chat-model-setup-notice-dot {
+      box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-warning) 12%, transparent);
+    }
+    .chat-simple-layout.is-home .chat-simple-quick-row { padding-top: 0; gap: 8px; justify-content: center; }
+    .chat-simple-layout.is-home .chat-simple-quick-chip {
+      border-color: var(--color-border-subtle);
+      padding: 7px 10px;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 500;
+      min-height: 34px;
+    }
+    .chat-simple-layout.is-home .chat-simple-quick-chip:hover {
+      border-color: var(--color-accent-border);
+      background: var(--color-accent-subtle) !important;
+      color: var(--color-text-primary);
+    }
+
+    /* Composer */
+    .chat-simple-composer-shell { border-radius: 20px; }
+    .chat-simple-textarea { padding: 18px 20px 10px; font-size: 15px; }
+    .chat-simple-send-btn { border-radius: 50%; }
+    .chat-simple-send-btn > svg { width: 19px; height: 19px; }
+    .chat-simple-composer-shell:not(:focus-within) {
+      box-shadow: 0 6px 20px rgb(0 0 0 / .09), inset 0 1px 0 var(--color-border-subtle) !important;
+    }
+    .chat-simple-composer-bar {
+      padding: 8px 12px 12px;
+      gap: 8px;
+    }
+    .chat-simple-controls .chat-simple-bar-model { font-size: 12px; min-height: 32px; }
+    .chat-simple-controls > [aria-controls="chat-simple-inspector-sidebar"] { margin-left: auto; }
+    .chat-simple-controls > :is([aria-controls="chat-simple-inspector-sidebar"], [data-modal-trigger="scene-state"]) > span {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    .chat-simple-controls > :is([aria-controls="chat-simple-inspector-sidebar"], [data-modal-trigger="scene-state"]) > svg {
+      width: 17px;
+      height: 17px;
+    }
+    .chat-simple-controls .chat-simple-controls-model {
+      background: var(--color-bg-tertiary);
+      color: var(--color-text-primary);
+      font-weight: 500;
+    }
+    .chat-simple-controls .chat-simple-controls-model:hover:not(:disabled) {
+      background: var(--color-bg-hover);
+    }
+    .chat-simple-controls .chat-simple-controls-model[aria-expanded="true"] {
+      background: var(--color-accent-subtle);
+      color: var(--color-accent);
+    }
+
+    /* The inspector keeps a zero-width grid track when closed. A gap there
+       would expose a strip of undimmed wallpaper along the window edge. */
+    .chat-simple-layout:has(> .chat-simple-sidebar-panel) { column-gap: 0; }
+
+    /* The native scrollbar belongs to the entire pane. Only the reading
+       column moves with the header and composer as drawers open and close. */
+    .chat-simple-layout.is-thread {
+      .chat-simple-center-panel { padding-inline: 0 !important; }
+      .chat-simple-scroll {
+        max-width: none;
+        padding-inline: clamp(16px, 2.4vw, 36px) !important;
+        scrollbar-gutter: stable both-edges;
+        /* Measure the final toolbar insets before scrolling to the last reply. */
+        transition-property: opacity, max-height, transform, border-color;
+      }
+      .chat-simple-timeline {
+        display: flow-root;
+        max-width: 940px;
+        margin-inline: auto;
+        padding-inline: clamp(6px, 2vw, 28px);
+      }
+    }
+
+    .chat-simple-thread-chrome:not(:has(.chat-multi-bar)) .chat-simple-thread-bar {
+      border-radius: var(--panel-radius);
+    }
+    .chat-simple-thread-title { font-size: 15px; font-weight: 600; }
+    .chat-simple-layout .chat-message .chat-message-header .uppercase {
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .chat-simple-layout .chat-message-assistant .chat-message-header .uppercase {
+      color: var(--color-accent);
+    }
+    .chat-simple-sidebar-panel .chat-sidebar-item.bg-accent-subtle {
+      box-shadow: inset 3px 0 0 var(--color-accent);
+    }
+
+    /* Keep selected items consistent across workspaces. */
+    .settings-nav-item.is-active,
+    .writing-simple-top-button.is-active { background: var(--color-accent-subtle); }
+    .writing-simple-top-button { font-size: 12px; }
+    .writing-simple-top-button:not(.is-active) { color: var(--color-text-secondary); }
+    .panel-header-count {
+      border-radius: 6px;
+      background: var(--color-bg-tertiary);
+      color: var(--color-text-secondary);
+    }
+  }
+}

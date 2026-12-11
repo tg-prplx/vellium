@@ -1,3 +1,4 @@
+export { MessageBody, type RevealState } from "./components/MessageBody";
 export { AttachmentCard } from "./components/AttachmentCard";
 export {
   AttachmentPreviewModal,

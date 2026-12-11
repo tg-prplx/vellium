@@ -1,3 +1,4 @@
+import type { AppearanceSettings } from "./appearance";
 import type { ManagedBackendLlamaCppOptions } from "./managedBackends";
 import type { ApiParamPolicy } from "./apiParamPolicy";
 import type { ComfySettings } from "./comfy"; import type { CharacterEngineAppSettings } from "./characterEngine";
@@ -697,7 +698,7 @@ export interface PluginHostContext {
   grantedPermissions: string[];
   payload?: Record<string, unknown>;
 }
-export interface AppSettings extends ComfySettings, CharacterEngineAppSettings {
+export interface AppSettings extends ComfySettings, CharacterEngineAppSettings, AppearanceSettings {
   onboardingCompleted: boolean;
   checkForUpdates: boolean;
   /** @deprecated The Agents workspace is available only through the Legacy tab. */
@@ -713,14 +714,6 @@ export interface AppSettings extends ComfySettings, CharacterEngineAppSettings {
   agentToolContextChars: number;
   /** @deprecated The non-Simple workspace can be enabled only through the Legacy tab. */
   alternateSimpleMode: boolean;
-  theme: "dark" | "light" | "cream-rose" | "custom";
-  pluginThemeId?: string | null;
-  fontScale: number;
-  density: "comfortable" | "compact";
-  simpleModeWallpaper: string;
-  simpleModeWallpaperDim: number;
-  simpleModeWallpaperBlur: number;
-  simpleModeWallpaperPosition: "center" | "top" | "bottom";
   censorshipMode: CensorshipMode;
   fullLocalMode: boolean;
   useAlternateGreetings: boolean;
