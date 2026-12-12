@@ -326,7 +326,6 @@
 
 .chat-simple-hero-title {
   margin: 0;
-  font-family: Georgia, "Times New Roman", serif;
   font-size: clamp(2rem, 4.4vw, 4rem);
   font-weight: 500;
   letter-spacing: -0.02em;

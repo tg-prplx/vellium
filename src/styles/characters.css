@@ -466,7 +466,7 @@
 }
 
 .char-editor-mono {
-  font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", "Roboto Mono", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 11px;
   line-height: 1.55;
 }

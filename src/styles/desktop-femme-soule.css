@@ -37,7 +37,7 @@
     line-height: 1.2;
     letter-spacing: -.035em;
     margin: 4px 0 14px;
-    font-family: Georgia, serif;
+    font-family: var(--font-serif);
     font-style: italic;
     font-weight: 400;
   }
@@ -166,7 +166,7 @@
           clip-path: var(--soule-star);
         }
         .chat-simple-hero-title {
-          font: 400 clamp(43px, 4.4vw, 70px)/1.09 Georgia, "Times New Roman", serif;
+          font: 400 clamp(43px, 4.4vw, 70px)/1.09 var(--font-serif);
           letter-spacing: -.04em;
           color: #fff1f4;
           background: none;

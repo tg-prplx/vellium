@@ -217,7 +217,7 @@ button.attachment-card:hover {
   border-radius: 9px;
   padding: 8px 9px;
   color: var(--color-text-secondary);
-  font: 500 10px/1.55 ui-monospace, "SFMono-Regular", "Cascadia Code", "Roboto Mono", Consolas, monospace;
+  font: 500 10px/1.55 var(--font-mono);
   overflow-wrap: anywhere;
   white-space: pre-wrap;
 }
@@ -750,7 +750,7 @@ button.attachment-card:hover {
 .chat-tool-call-status svg { width: 12px; height: 12px; }
 .chat-tool-call.is-running .chat-tool-call-status { background: var(--color-accent-subtle); color: var(--color-accent); }
 .chat-tool-call.is-error .chat-tool-call-status { background: var(--color-danger-subtle); color: var(--color-danger); }
-.chat-tool-call-name { flex: 0 1 auto; overflow: hidden; color: var(--color-text-primary); font: 600 11.5px/1.3 ui-monospace, "SFMono-Regular", "Cascadia Code", "Roboto Mono", Consolas, monospace; text-overflow: ellipsis; white-space: nowrap; }
+.chat-tool-call-name { flex: 0 1 auto; overflow: hidden; color: var(--color-text-primary); font: 600 11.5px/1.3 var(--font-mono); text-overflow: ellipsis; white-space: nowrap; }
 .chat-tool-call-source { flex: 0 0 auto; max-width: 120px; overflow: hidden; border-radius: 999px; padding: 1px 7px; background: var(--color-bg-tertiary); color: var(--color-text-tertiary); font-size: 10.5px; text-overflow: ellipsis; white-space: nowrap; }
 .chat-tool-call-summary { flex: 1 1 auto; min-width: 0; overflow: hidden; color: var(--color-text-tertiary); text-overflow: ellipsis; white-space: nowrap; }
 .chat-tool-call-state { flex: 0 0 auto; color: var(--color-text-tertiary); font-size: 11px; }

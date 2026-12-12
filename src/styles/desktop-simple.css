@@ -4,7 +4,6 @@
     .app-header-inner { min-height: 48px; padding: 6px 20px; }
     header.app-header .app-header-inner { min-height: 58px; }
     .app-brand-mark { border-radius: var(--control-radius); }
-    .app-brand > span { font-size: 16px; font-weight: 600; letter-spacing: -.025em; }
 
     .app-nav {
       margin: 0;
@@ -40,6 +39,7 @@
       margin: -3px 3px 0 4px;
       border: solid currentColor;
       border-width: 0 1.5px 1.5px 0;
+      font-size-adjust: none;
       font-size: 0;
       transform: rotate(45deg);
     }
@@ -132,7 +132,7 @@
     .chat-simple-thread-chrome:not(:has(.chat-multi-bar)) .chat-simple-thread-bar {
       border-radius: var(--panel-radius);
     }
-    .chat-simple-thread-title { font-size: 15px; font-weight: 600; }
+    .chat-simple-thread-title { font-size: 17px; font-weight: 600; }
     .chat-simple-layout .chat-message .chat-message-header .uppercase {
       font-size: 12px;
       font-weight: 600;

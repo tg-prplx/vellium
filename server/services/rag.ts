@@ -779,6 +779,7 @@ export async function retrieveRagContextForCollections(params: {
   collectionIds: string[];
   queryText: string;
   settings: Record<string, unknown>;
+  attachmentScope?: { chatId: string; canReadMessage: (attendance: string | null) => boolean };
 }) {
   const collectionIds = selectExistingCollectionIds(params.collectionIds);
   if (!collectionIds.length) {
@@ -846,6 +847,20 @@ export async function retrieveRagContextForCollections(params: {
     }
   }
 
+  // Filter before reranking so invisible attachments never enter a model request.
+  if (params.attachmentScope && candidates.length) {
+    const { chatId, canReadMessage } = params.attachmentScope;
+    const ids = [...new Set(candidates.map(row => row.document_id))];
+    // Forks share the collection, so check attendance on the original upload.
+    const attachments = db.prepare(`SELECT d.id, m.id AS message_id, m.ce_participants
+      FROM rag_documents d LEFT JOIN messages m
+        ON m.id = json_extract(d.metadata_json, '$.messageId') AND m.chat_id = ?
+      WHERE d.source_type = 'chat_attachment' AND d.id IN (${ids.map(() => "?").join(",")})
+        AND json_extract(d.metadata_json, '$.chatId') = ?`)
+      .all(chatId, ...ids, chatId) as { id: string; message_id: string | null; ce_participants: string | null }[];
+    const hidden = new Set(attachments.filter(doc => !doc.message_id || !canReadMessage(doc.ce_participants)).map(doc => doc.id));
+    candidates = candidates.filter(row => !hidden.has(row.document_id));
+  }
   if (candidates.length === 0) {
     return { context: "", sources: [] as RagContextSource[] };
   }
@@ -982,6 +997,7 @@ export async function retrieveRagContext(params: {
   chatId: string;
   queryText: string;
   settings: Record<string, unknown>;
+  canReadMessage?: (attendance: string | null) => boolean;
 }) {
   const binding = getChatRagBinding(params.chatId, params.settings);
   if (!binding.enabled || binding.collectionIds.length === 0) {
@@ -990,6 +1006,7 @@ export async function retrieveRagContext(params: {
   return retrieveRagContextForCollections({
     collectionIds: binding.collectionIds,
     queryText: params.queryText,
+    attachmentScope: params.canReadMessage ? { chatId: params.chatId, canReadMessage: params.canReadMessage } : undefined,
     settings: params.settings
   });
 }

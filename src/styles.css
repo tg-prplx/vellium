@@ -1,3 +1,9 @@
+@import "@fontsource-variable/ysabeau-office/index.css";
+@import "@fontsource-variable/ysabeau-office/wght-italic.css";
+@import "@fontsource-variable/alegreya/index.css";
+@import "@fontsource-variable/alegreya/wght-italic.css";
+@import "@fontsource-variable/jetbrains-mono/index.css";
+
 /* Keep this order: later feature rules intentionally refine earlier surfaces. */
 @import "./styles/global-foundation.css";
 @import "./styles/app-navigation.css";

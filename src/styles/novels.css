@@ -7,7 +7,7 @@
 .novel-primary:hover:not(:disabled) { background: var(--color-accent-hover); }
 .novel-library { display: grid; grid-template-columns: 260px minmax(0,1fr); height: 100%; }
 .novel-library aside { display: flex; flex-direction: column; align-items: flex-start; padding: 42px 28px; border-right: 1px solid var(--color-border-subtle); background: var(--color-bg-secondary); }
-.novel-library h1 { margin: 12px 0 14px; font: 34px/1.12 Georgia, serif; letter-spacing: -.03em; }
+.novel-library h1 { margin: 12px 0 14px; font: 34px/1.12 var(--font-serif); letter-spacing: -.03em; }
 .novel-library aside > p { margin: 0 0 26px; font-size: 13px; line-height: 1.7; color: var(--color-text-secondary); }
 .novel-library-note { display: flex; align-items: flex-start; gap: 12px; margin-top: auto; padding-top: 40px; font-size: 11px; line-height: 1.6; color: var(--color-text-tertiary); }
 .novel-library-note svg { width: 28px; flex: 0 0 28px; }
@@ -15,15 +15,15 @@
 .novel-library-empty { display: grid; grid-template-columns: minmax(0,1fr) minmax(220px,.75fr); align-items: center; height: 100%; min-height: 450px; }
 .novel-library-art { height: 100%; min-height: 420px; background: linear-gradient(90deg, transparent 60%, var(--color-bg-primary)), url('/novels/minase.jpg') center/cover; }
 .novel-library-empty > div:last-child { padding: 34px 44px 34px 20px; }
-.novel-library-empty h2 { margin: 16px 0; font: 38px/1.14 Georgia,serif; letter-spacing: -.035em; }
+.novel-library-empty h2 { margin: 16px 0; font: 38px/1.14 var(--font-serif); letter-spacing: -.035em; }
 .novel-library-empty p { margin: 0 0 26px; color: var(--color-text-secondary); font-size: 13px; line-height: 1.8; }
 .novel-library-empty button { font-size: 13px; color: var(--color-accent); }
 .novel-books { display: grid; grid-template-columns: repeat(auto-fill,minmax(210px,1fr)); gap: 32px; padding: 36px; }
 .novel-book { display: block; min-width: 0; text-align: left; padding: 0; border: 0; background: transparent; }
 .novel-book-cover { position: relative; aspect-ratio: 3/4; display: flex; align-items: flex-end; padding: 18px; border-radius: 6px 14px 14px 6px; background: linear-gradient(135deg,#272d38,#191d25); background-size: cover; background-position: center; box-shadow: inset 5px 0 0 rgb(255 255 255 / .05); }
-.novel-book-cover > span { display: grid; color: #f5eee5; font: 30px Georgia,serif; text-shadow: 0 1px 8px #000; }
-.novel-book-cover small { margin-top: 4px; font: 10px sans-serif; letter-spacing: .15em; text-transform: uppercase; }
-.novel-book h2 { margin: 16px 0 6px; font: 22px/1.2 Georgia,serif; }
+.novel-book-cover > span { display: grid; color: #f5eee5; font: 30px var(--font-serif); text-shadow: 0 1px 8px #000; }
+.novel-book-cover small { margin-top: 4px; font: 10px var(--font-sans); letter-spacing: .15em; text-transform: uppercase; }
+.novel-book h2 { margin: 16px 0 6px; font: 22px/1.2 var(--font-serif); }
 .novel-book p { color: var(--color-text-tertiary); font-size: 11px; }
 .novel-book > span { display: inline-block; margin-top: 14px; font-size: 12px; color: var(--color-accent); }
 .novel-reader { position: relative; isolation: isolate; height: 100%; min-height: 420px; overflow: hidden; background: #131720; color: #eee9e1; }
@@ -44,10 +44,10 @@
 @media (max-width: 640px) { .novel-sprites { padding: 0 2%; gap: 0; } .novel-sprite { max-width: 48%; } }
 .novel-reader-top { display: flex; align-items: center; gap: 24px; padding: 24px 30px; }
 .novel-reader-top > div { flex: 1; }
-.novel-reader-top h1 { margin: 5px 0 0; font: 20px Georgia,serif; letter-spacing: -.015em; }
+.novel-reader-top h1 { margin: 5px 0 0; font: 20px var(--font-serif); letter-spacing: -.015em; }
 .novel-reader-top button { padding: 7px 10px; font-size: 12px; color: #d6d2ce; border-radius: 6px; background: rgb(12 17 25 / .45); }
 .novel-scene-context { position: absolute; top: 115px; left: 40px; display: grid; gap: 7px; text-shadow: 0 1px 8px #000; }
-.novel-scene-context > span { font: 17px Georgia,serif; }
+.novel-scene-context > span { font: 17px var(--font-serif); }
 .novel-scene-context small { color: #c6c9d1; font-size: 10px; letter-spacing: .08em; }
 .novel-scene-strip { position: absolute; top: 115px; right: 25px; display: flex; flex-direction: column; gap: 5px; max-height: 30%; overflow: auto; }
 .novel-scene-strip button { width: 35px; height: 30px; border-radius: 4px; font-size: 10px; color: #bfc5cc; background: rgb(12 17 25 / .5); }
@@ -56,10 +56,10 @@
 .novel-dialogue-heading { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
 .novel-dialogue-heading > span { padding: 3px 11px; border: 1px solid rgb(255 255 255 / .12); border-radius: 999px; background: rgb(12 16 24 / .72); color: var(--color-accent); font-size: 13px; font-weight: 600; }
 .novel-dialogue-heading small { color: #999da7; font-size: 10px; font-variant-numeric: tabular-nums; }
-.novel-dialogue { display: block; width: 100%; min-height: 96px; text-align: left; color: #ede9e2; background: transparent; border: 0; padding: 0 0 18px; font: clamp(18px,1.6vw,25px)/1.75 Georgia,serif; white-space: pre-wrap; }
+.novel-dialogue { display: block; width: 100%; min-height: 96px; text-align: left; color: #ede9e2; background: transparent; border: 0; padding: 0 0 18px; font: clamp(18px,1.6vw,25px)/1.75 var(--font-serif); white-space: pre-wrap; }
 .novel-dialogue > span { display: block; animation: novel-text-in .65s ease both; text-shadow: 0 1px 3px rgb(0 0 0 / .85), 0 0 12px rgb(0 0 0 / .45); }
 .novel-dialogue.is-revealed > span { animation: none; }
-.novel-dialogue i { display: block; text-align: right; color: var(--color-accent); font: 14px sans-serif; }
+.novel-dialogue i { display: block; text-align: right; color: var(--color-accent); font: 14px var(--font-sans); }
 /* Toolbar: labelled main actions, icon buttons for the rest, rare ones under "More". */
 .novel-reader-controls { display: flex; align-items: center; gap: 4px; border-top: 1px solid rgb(255 255 255 / .1); padding-top: 12px; }
 .novel-control { display: inline-flex; flex: none; align-items: center; justify-content: center; gap: 7px; height: 32px; padding: 0 10px; border-radius: 7px; color: #c3c7cf; font-size: 12px; cursor: pointer; list-style: none; }
@@ -85,11 +85,11 @@
 .novel-more-heading:first-child { margin-top: 2px; }
 .novel-control-spacer { flex: 1; }
 .novel-opening { padding: 5px 0 28px; }
-.novel-opening h2 { font: 32px Georgia,serif; margin: 14px 0; }
+.novel-opening h2 { font: 32px var(--font-serif); margin: 14px 0; }
 .novel-opening p { color: #bfc3cc; font-size: 13px; margin-bottom: 20px; }
 /* Choices sit in a readable centred column above the toolbar. */
 .novel-choices { display: grid; gap: 7px; width: min(760px, 100%); margin: 0 auto 16px; }
-.novel-choices > p { margin: 0 0 6px; text-align: center; color: #ece8e1; font: 16px/1.5 Georgia,serif; text-shadow: 0 1px 3px rgb(0 0 0 / .8); }
+.novel-choices > p { margin: 0 0 6px; text-align: center; color: #ece8e1; font: 16px/1.5 var(--font-serif); text-shadow: 0 1px 3px rgb(0 0 0 / .8); }
 .novel-choices > button { display: flex; align-items: center; gap: 14px; text-align: left; padding: 11px 16px; border: 1px solid rgb(255 255 255 / .14); border-radius: 8px; color: #eceae6; font-size: 14px; background: rgb(14 18 26 / .86); transition: border-color .15s, background .15s; }
 .novel-choices > button:hover:not(:disabled), .novel-choices > button:focus-visible { border-color: var(--color-accent); background: rgb(24 29 40 / .95); outline: 0; }
 .novel-choices > button > span { display: inline-grid; place-items: center; flex: none; width: 22px; height: 22px; border-radius: 50%; background: rgb(255 255 255 / .08); color: var(--color-accent); font-size: 11px; }
@@ -124,7 +124,7 @@
 .novel-error { color: var(--color-warning); font-size: 12px; line-height: 1.5; margin-bottom: 15px; }
 .novel-detail-panel { color: var(--color-text-secondary); font-size: 13px; line-height: 1.75; }
 .novel-detail-panel section { padding: 18px 0; border-bottom: 1px solid var(--color-border); }
-.novel-detail-panel h3 { font: 22px Georgia,serif; margin: 16px 0; color: var(--color-text-primary); }
+.novel-detail-panel h3 { font: 22px var(--font-serif); margin: 16px 0; color: var(--color-text-primary); }
 .novel-detail-panel h4, .novel-detail-panel b { color: var(--color-text-primary); }
 .novel-detail-panel small { color: var(--color-text-tertiary); }
 @keyframes novel-text-in { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: translateY(0); } }
@@ -155,7 +155,7 @@
 
 /* Guided creation shares the existing form surfaces and keeps advanced knobs out of the first step. */
 .novel-step-intro { margin: 7px 0 24px; }
-.novel-step-intro h2 { margin: 7px 0 8px; color: var(--color-text-primary); font: 26px/1.2 Georgia, serif; letter-spacing: -.02em; }
+.novel-step-intro h2 { margin: 7px 0 8px; color: var(--color-text-primary); font: 26px/1.2 var(--font-serif); letter-spacing: -.02em; }
 .novel-step-intro p { margin: 0; max-width: 62ch; color: var(--color-text-secondary); font-size: 12px; line-height: 1.7; }
 .novel-wizard-steps { display: flex; gap: 18px; list-style: none; padding: 0 0 21px; margin: 0 0 26px; box-shadow: 0 1px 0 var(--color-border-subtle); }
 .novel-wizard-steps li { flex: 1; min-width: 0; }
@@ -188,7 +188,7 @@
 .novel-connection-help h3 { margin: 0 0 7px; font-size: 13px; }
 .novel-connection-help p { margin: 0 0 14px; color: var(--color-text-secondary); font-size: 12px; line-height: 1.65; }
 .novel-text-only-note { display: flex; align-items: center; gap: 18px; margin: 30px 0; padding: 16px 0; }
-.novel-text-only-note > span { color: var(--color-accent); font: 38px Georgia, serif; }
+.novel-text-only-note > span { color: var(--color-accent); font: 38px var(--font-serif); }
 .novel-text-only-note h3 { margin: 0 0 6px; font-size: 13px; }
 .novel-text-only-note p { margin: 0; font-size: 12px; color: var(--color-text-secondary); line-height: 1.7; }
 .novel-visual-settings { margin-top: 24px; }

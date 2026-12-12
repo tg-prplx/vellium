@@ -47,7 +47,8 @@ export async function previewChatContext(req: Request, res: Response) {
     const counted = provider && !context.hasImages && !hasTools ? await tokenizeContext(provider, context.messages, context.samplerConfig, context.settings.apiParamPolicy) : null;
     const inputTokens = counted ?? context.inputTokens;
     const result: ChatContextPreview = {
-      branchId, model: context.modelId || null, config: context.config,
+      branchId, model: context.modelId || null,
+      config: context.savedSummary === context.contextSummary ? context.config : { ...context.config, summary: context.savedSummary },
       effective: { contextWindowSize: context.contextWindowBudget, maxMessages: context.maxMessages, includeReasoning: context.includeReasoning, summary: context.contextSummary },
       inputTokens, reservedOutputTokens: context.reservedOutputTokens,
       availableTokens: Math.max(0, context.contextWindowBudget - inputTokens - context.reservedOutputTokens),

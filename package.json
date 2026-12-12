@@ -1,7 +1,7 @@
 {
   "name": "vellium",
   "private": true,
-  "version": "2.1.0",
+  "version": "2.1.1",
   "description": "Local-first AI workbench for character chat, roleplay and long-form writing.",
   "author": {
     "name": "tg-prplx",
@@ -56,6 +56,9 @@
     "uuid": "^11.1.1"
   },
   "devDependencies": {
+    "@fontsource-variable/alegreya": "^5.3.1",
+    "@fontsource-variable/jetbrains-mono": "^5.3.1",
+    "@fontsource-variable/ysabeau-office": "^5.3.1",
     "@tailwindcss/postcss": "^4.3.3",
     "@types/better-sqlite3": "^7.6.12",
     "@types/cors": "^2.8.17",

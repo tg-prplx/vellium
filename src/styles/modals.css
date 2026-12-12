@@ -442,7 +442,7 @@ body > .vellium-modal-layer {
   border-radius: 12px;
   color: var(--color-text-secondary);
   background: var(--color-bg-primary);
-  font: 500 11px/1.55 ui-monospace, "SFMono-Regular", "Cascadia Code", "Roboto Mono", Consolas, monospace;
+  font: 500 11px/1.55 var(--font-mono);
   white-space: nowrap;
 }
 
@@ -455,7 +455,7 @@ body > .vellium-modal-layer {
   border-radius: 14px;
   color: var(--color-text-primary);
   background: var(--color-bg-primary);
-  font: 500 11px/1.6 ui-monospace, "SFMono-Regular", "Cascadia Code", "Roboto Mono", Consolas, monospace;
+  font: 500 11px/1.6 var(--font-mono);
   box-shadow: inset 0 1px 12px rgb(0 0 0 / 0.5);
 }
 
@@ -478,7 +478,7 @@ body > .vellium-modal-layer {
 }
 .attachment-preview-image { max-width: 100%; max-height: 68vh; border-radius: 14px; object-fit: contain; box-shadow: 0 22px 64px rgb(0 0 0 / 0.36); }
 .attachment-preview-text-wrap { max-height: 70vh; overflow: auto; padding: 18px; background: var(--color-bg-primary); }
-.attachment-preview-text { margin: 0; padding: 18px; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--color-border-subtle); border-radius: 14px; color: var(--color-text-secondary); background: var(--color-bg-secondary); font: 500 12px/1.7 ui-monospace, "SFMono-Regular", "Cascadia Code", "Roboto Mono", Consolas, monospace; }
+.attachment-preview-text { margin: 0; padding: 18px; white-space: pre-wrap; overflow-wrap: anywhere; border: 1px solid var(--color-border-subtle); border-radius: 14px; color: var(--color-text-secondary); background: var(--color-bg-secondary); font: 500 12px/1.7 var(--font-mono); }
 .plugin-action-frame { border: 0; border-radius: 0 0 23px 23px; }
 
 @keyframes velliumBackdropIn {

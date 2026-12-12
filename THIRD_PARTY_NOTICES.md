@@ -1,5 +1,11 @@
 # Third-party notices
 
+## Fonts
+
+Vellium bundles Ysabeau Office, Alegreya and JetBrains Mono through Fontsource. The
+copyright notices and SIL Open Font License 1.1 are included in
+[`public/font-licenses.txt`](public/font-licenses.txt) and shipped with the renderer.
+
 ## Inochi2D WebAssembly runtime
 
 Vellium's avatar renderer embeds the official Inochi2D D SDK at commit

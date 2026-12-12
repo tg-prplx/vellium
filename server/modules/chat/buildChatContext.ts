@@ -1,11 +1,11 @@
 import { db, roughTokenCount } from "../../db.js";
-import { buildSystemPrompt, buildMessageArray, buildMultiCharSystemPrompt, buildMultiCharMessageArray, coalesceSystemMessages, mergeConsecutiveRoles, replacePromptPlaceholders, type CharacterCardData, type ChatCompletionMessage, type PriorToolCall } from "../../domain/rpEngine.js";
+import { buildSystemPrompt, buildMessageArray, buildMultiCharSystemPrompt, buildMultiCharMessageArray, coalesceSystemMessages, mergeConsecutiveRoles, replacePromptPlaceholders, type ChatCompletionMessage, type PriorToolCall } from "../../domain/rpEngine.js";
 import { getTriggeredLoreEntries, injectLoreBlocks } from "../../domain/lorebooks.js";
 import { retrieveRagContext, type RagContextSource } from "../../services/rag.js";
 import { buildPromptContentWithAttachments, getTailBudgetPercent, resolveLorebookIds, selectTimelineForPrompt, toChatAttachments } from "./attachments.js";
 import { buildSillyTavernCompatibleLightPrompt, buildSillyTavernCompatiblePurePrompt, getAuthorNote, getCharacterCard, getLorebookEntries, getSceneState } from "./promptContext.js";
 import { buildReasoningAwareTimeline } from "./reasoningContext.js";
-import { getPromptBlocks, getSettings, getTimeline, type MessageAttachmentPayload, type UserPersonaPayload } from "./routeHelpers.js";
+import { getPromptBlocks, getSettings, getTimelineRows, messageToJson, type MessageAttachmentPayload, type UserPersonaPayload } from "./routeHelpers.js";
 import { appendRpReasoningTurnGuard, inlineRpReasoningHistory, RP_REASONING_SYSTEM_PROMPT } from "./rpReasoning.js";
 import { buildLiveAvatarControlPrompt, normalizeLiveAvatarCapabilities } from "../../../src/shared/liveAvatarControl.js";
 import type { LiveAvatarControlCapabilities } from "../../../src/shared/types/inochiAvatar.js";
@@ -15,6 +15,8 @@ import { DEFAULT_PURE_CHAT_SYSTEM_PROMPT } from "../../db/defaultSettings.js";
 import { accountContext } from "./contextAccounting.js";
 import { prepareOpenAiCompatibleMessages } from "./providerMessages.js";
 import { prepareCharacterContext } from "../characterEngine/pipeline.js";
+import { wasPresent } from "../characterEngine/attendance.js";
+import { isEngineActive } from "../characterEngine/config.js";
 import type { CeRetrievalTrace } from "../../../src/shared/types/characterEngine.js";
 
 /** Replay tool calls of only the last few tool-using turns; older ones cost tokens without teaching anything new. */
@@ -98,23 +100,34 @@ export async function buildChatContext(params: BuildChatContextParams) {
     characterIds = [chat.character_id];
   }
 
-  const characterCards: CharacterCardData[] = characterIds
-    .map((id) => getCharacterCard(id))
-    .filter((card): card is CharacterCardData => card !== null);
+  const characterCards = characterIds.map(getCharacterCard).filter(card => card !== null);
 
-  const currentCharCard = params.overrideCharacterName
-    ? characterCards.find((card) => card.name === params.overrideCharacterName) ?? characterCards[0] ?? null
+  const speaker = params.overrideCharacterName
+    ? characterCards.find((card) => card.name === params.overrideCharacterName)
     : characterCards[0] ?? getCharacterCard(chat?.character_id ?? null);
+  const currentCharCard = speaker ?? characterCards[0] ?? null;
 
   const includeReasoning = config.includeReasoning ?? settings.includeReasoningInContext !== false;
-  const storedTimeline = getTimeline(params.chatId, params.branchId);
-  const draftTimeline = params.draft && (params.draft.content.trim() || params.draft.attachments?.length)
+  // Filter before history selection, lore triggers and retrieval. Tool traces and
+  // reasoning are replayed only through their parent assistant message.
+  const rows = getTimelineRows(params.chatId, params.branchId);
+  const gate = !pureChatMode && currentCharCard && isEngineActive(settings, params.chatId);
+  const canReadMessage = gate
+    ? (attendance: string | null | undefined) => wasPresent(attendance, speaker?.id ?? "", gate.session.absentCharacterIds)
+    : undefined;
+  const visibleRows = canReadMessage
+    ? rows.filter(row => row.role === "tool" || canReadMessage(row.ce_participants))
+    : rows;
+  const storedTimeline = visibleRows.map(messageToJson);
+  const draftTimeline = params.draft && canReadMessage?.(null) !== false && (params.draft.content.trim() || params.draft.attachments?.length)
     ? [...storedTimeline, { id: "__draft__", chatId: params.chatId, branchId: params.branchId, role: "user", content: params.draft.content, attachments: params.draft.attachments || [], tokenCount: 0, createdAt: "", tokenCountSource: "estimate" as const, generationStats: undefined, generationStartedAt: undefined, generationCompletedAt: undefined, generationDurationMs: undefined, parentId: null, characterName: params.userPersona?.name, ragSources: [] }]
     : storedTimeline;
   const timeline = keepRecentToolHistory(buildReasoningAwareTimeline(draftTimeline, includeReasoning)).map(item => ({ ...item, tokenCount: roughTokenCount(buildPromptContentWithAttachments(item.content, item.attachments)) + roughTokenCount(item.reasoningContent || "") + priorToolTokens(item.toolHistory) + 4 }));
   const excluded = new Set(config.excludedMessageIds || []);
   const candidates = timeline.filter(item => !excluded.has(item.id));
-  const contextSummary = config.summary ?? chat?.context_summary ?? "";
+  // Shared summaries have no per-message provenance and can repeat missed facts.
+  const savedSummary = config.summary ?? chat?.context_summary ?? "";
+  const contextSummary = visibleRows.length === rows.length ? savedSummary : "";
   const maxMessages = config.maxMessages ?? settings.contextMaxMessages;
   const withSummaryPercent = getTailBudgetPercent(settings as Record<string, unknown>, "contextTailBudgetWithSummaryPercent", 35);
   const withoutSummaryPercent = getTailBudgetPercent(settings as Record<string, unknown>, "contextTailBudgetWithoutSummaryPercent", 75);
@@ -133,6 +146,7 @@ export async function buildChatContext(params: BuildChatContextParams) {
   try {
     const ragResult = await retrieveRagContext({
       chatId: params.chatId,
+      canReadMessage,
       queryText: latestUserPrompt,
       settings: settings as Record<string, unknown>
     });
@@ -148,12 +162,12 @@ export async function buildChatContext(params: BuildChatContextParams) {
   // Advanced Character Engine: returns null without any work when disabled.
   let characterAppendix = "";
   let characterTrace: CeRetrievalTrace | null = null;
-  if (!pureChatMode) {
+  if (gate && speaker) {
     try {
       const lastAssistant = [...promptTimeline].reverse().find((item) => item.role === "assistant")?.content || "";
       const prepared = await prepareCharacterContext({
         chatId: params.chatId, branchId: params.branchId, settings: settings as Record<string, unknown>,
-        speakerName: characterCards.length > 1 ? params.overrideCharacterName || currentCharCard?.name : undefined,
+        speakerId: speaker.id,
         userName: resolvedUserName, promptMessageIds: promptTimeline.map((item) => item.id),
         queryText: `${latestUserPrompt.slice(-1500)}\n${lastAssistant.slice(-600)}`, latestUserText: params.draft?.content ?? latestUserPrompt,
         purpose: params.purpose ?? (params.draft ? "preview" : "generate"), signal: params.signal
@@ -400,7 +414,7 @@ export async function buildChatContext(params: BuildChatContextParams) {
   const candidatePositions = new Map(candidates.map((item, index) => [item.id, index]));
   return { settings: { ...settings, rpReasoningEnabled }, chatMode, providerId, modelId, samplerConfig, liveAvatar, timeline, promptTimeline,
     ragSourcesForAssistant, characterTrace, apiMessages: assembled.apiMessages, messages: assembled.messages, ...assembled.accounting,
-    config, contextSummary, contextWindowBudget, reservedOutputTokens, maxMessages, includeReasoning,
+    config, savedSummary, contextSummary, contextWindowBudget, reservedOutputTokens, maxMessages, includeReasoning,
     history: timeline.map(item => ({ id: item.id, role: item.role, content: item.content.slice(0, 500), tokens: item.tokenCount,
       characterName: item.characterName, included: includedIds.has(item.id),
       reason: excluded.has(item.id) ? "manual" as const : maxMessages > 0 && (candidatePositions.get(item.id) ?? -1) < candidates.length - maxMessages ? "limit" as const : "budget" as const }))

@@ -2,6 +2,7 @@ import { db, now } from "../../db.js";
 import type { CeCharacterProfile, CeCharacterState, CeRetrievalTrace, CeSessionConfig, CeSubsystemFlags, CharacterEngineSettings } from "../../../src/shared/types/characterEngine.js";
 import { buildAnalysisSystemPrompt, buildAnalysisUserPrompt, analysisSchema, normalizeAnalysis, type AnalysisCharacter, type AnalysisMessage, type NormalizedAnalysis, type ResolveContext } from "./analysis.js";
 import { commitAnalysis } from "./apply.js";
+import { wasPresent } from "./attendance.js";
 import { anySubsystem, effectiveMode, effectiveSubsystems, engineSettings, getProfile, getSession, isEngineActive, modeCadence } from "./config.js";
 import { runMemoryUpkeep } from "./consolidation.js";
 import { buildCharacterContext } from "./contextBuilder.js";
@@ -105,7 +106,7 @@ export interface PrepareParams {
   chatId: string;
   branchId: string;
   settings: Record<string, unknown>;
-  speakerName?: string;
+  speakerId: string;
   userName: string;
   promptMessageIds: string[];
   queryText: string;
@@ -141,25 +142,21 @@ async function provisionalReaction(setup: CharacterSetup, state: CeCharacterStat
  * single extra query — when the engine, the session or the speaker is off.
  */
 export async function prepareCharacterContext(params: PrepareParams): Promise<PreparedCharacterContext | null> {
-  if (!isEngineActive(params.settings, params.chatId)) return null;
+  const gate = isEngineActive(params.settings, params.chatId);
+  if (!gate) return null;
   const work = registerEngineWork({ chatId: params.chatId, branchId: params.branchId }, params.signal, "context");
   try {
-    const result = await buildPreparedCharacterContext({ ...params, signal: work.signal });
+    const result = await buildPreparedCharacterContext({ ...params, signal: work.signal }, gate);
     return work.isCurrent() ? result : null;
   } finally {
     work.finish();
   }
 }
 
-async function buildPreparedCharacterContext(params: PrepareParams): Promise<PreparedCharacterContext | null> {
-  const gate = isEngineActive(params.settings, params.chatId);
-  if (!gate) return null;
-  const { engine, session } = gate;
+async function buildPreparedCharacterContext(params: PrepareParams, { engine, session }: { engine: CharacterEngineSettings; session: CeSessionConfig }): Promise<PreparedCharacterContext | null> {
   userNames.set(params.chatId, params.userName);
   const setups = characterSetups(params.chatId, params.branchId, engine, session);
-  const speaker = params.speakerName
-    ? setups.find((setup) => setup.participant.name === params.speakerName)
-    : setups.find((setup) => setup.participant.id === chatParticipants(params.chatId)[0]?.id);
+  const speaker = setups.find((setup) => setup.participant.id === params.speakerId);
   if (!speaker) return null;
   if (session.absentCharacterIds.includes(speaker.participant.id)) return null;
   const timings: Record<string, number> = {};
@@ -425,15 +422,7 @@ async function runAnalysisJob(chatId: string, branchId: string, options: { force
     const messages: AnalysisMessage[] = batch.map((row, index) => ({ ref: `m${index + 1}`, id: row.id, speaker: speakerOf(row, userName, participants), role: row.role, content: row.content, position: row.sort_order }));
     const beforePosition = batch[0].sort_order - 1;
     const counter = { m: 0, b: 0, g: 0 };
-    const perceivedBy = (row: TimelineRow, id: string) => {
-      if (row.ce_participants == null) return !session.absentCharacterIds.includes(id);
-      try {
-        const present: unknown = JSON.parse(row.ce_participants);
-        return Array.isArray(present) && present.includes(id);
-      } catch {
-        return false;
-      }
-    };
+    const perceivedBy = (row: TimelineRow, id: string) => wasPresent(row.ce_participants, id, session.absentCharacterIds);
     const characters: AnalysisCharacter[] = setups.filter((setup) => batch.some((row) => perceivedBy(row, setup.participant.id))).map((setup) => {
       const state = setup.subsystems.emotions ? foldState(setup, engine, session, false, beforePosition) : null;
       return {

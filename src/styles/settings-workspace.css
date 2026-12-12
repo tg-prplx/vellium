@@ -23,9 +23,9 @@
   display: flex;
   min-height: 38px;
   align-items: center;
-  gap: 9px;
+  gap: 6px;
   margin-bottom: 8px;
-  padding: 0 10px;
+  padding: 0 8px;
   border: 1px solid var(--color-border);
   border-radius: 9px;
   background: var(--color-bg-primary);

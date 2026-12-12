@@ -240,11 +240,15 @@ On restart, old running diagnostics are marked interrupted. An in-memory job doe
 not resume itself; future accepted turns or an explicit history-analysis action
 can schedule new work.
 
-Accepted engine-enabled turns record which characters were present. Analysis,
-backfill and rebuild filter history by that recorded attendance, and forks carry
-it to copied messages. Marking a character present later does not grant knowledge
-of a previously recorded absent scene. Legacy turns and turns written while the
-engine was off have no attendance record. Explicit history analysis cannot
-recover unrecorded past absence from prose; review the characters selected for
-that operation.
+Accepted engine-enabled turns record which characters were present. While the
+engine is active, reply generation and prompt preview use the speaker's recorded
+attendance, just like analysis, backfill and rebuild. Forks copy attendance.
+Missed turns stay in the chat log but cannot trigger LoreBook entries or supply
+attachments through this chat's knowledge search. If the speaker missed any
+turn in the branch, the prompt omits the shared summary because it can repeat
+private details. The summary remains editable and available to witnesses.
+
+Legacy turns and turns written while the engine was off have no attendance
+record. For those turns the engine uses current presence. It cannot infer past
+absence from prose or isolate a whisper between characters marked present.
 

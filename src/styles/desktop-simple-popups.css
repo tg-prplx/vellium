@@ -206,7 +206,7 @@
   }
   .theme-notice-options [data-theme-preview="femme-soule"] {
     --preview-accent: #ffb3cf;
-    font: italic 400 24px/1.05 Georgia, serif;
+    font: italic 400 24px/1.05 var(--font-serif);
     background: #281620;
   }
   [data-theme-preview="femme-soule"]::before {

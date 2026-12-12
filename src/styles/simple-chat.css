@@ -670,6 +670,16 @@ select:hover:not(:disabled) {
 }
 
 /* Markdown prose styles for chat messages */
+.chat-scroll .chat-message .prose-chat:not(.text-xs) {
+  font-size: 1rem;
+  line-height: 1.6;
+}
+
+.chat-scroll:is([data-chat-mode="rp"], [data-chat-mode="light_rp"]) .chat-message .prose-chat {
+  font-family: var(--font-serif);
+  font-weight: 400;
+}
+
 .prose-chat {
   line-height: 1.72;
   word-break: break-word;
@@ -705,7 +715,7 @@ select:hover:not(:disabled) {
 }
 
 .prose-chat code {
-  font-family: ui-monospace, "SFMono-Regular", "Cascadia Code", "Roboto Mono", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.84em;
   background: var(--prose-code-bg);
   border: 1px solid var(--prose-code-border);
@@ -732,6 +742,7 @@ select:hover:not(:disabled) {
 }
 
 .prose-chat blockquote {
+  font-family: var(--font-serif);
   margin: 0.55em 0;
   padding: 0.35em 0.85em;
   border-left: 3px solid var(--color-accent);

@@ -2359,6 +2359,7 @@ export function ChatScreen({ active = true }: { active?: boolean }) {
 
             <div
               ref={chatScrollRef}
+              data-chat-mode={chatMode}
               onWheel={desktopSimple ? (event) => { if (event.deltaY < 0 && !event.ctrlKey) pauseScroll(); } : undefined}
               onScroll={desktopSimple ? onStreamScroll : (event) => {
                 const scroller = event.currentTarget;

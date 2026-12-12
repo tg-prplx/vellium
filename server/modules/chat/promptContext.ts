@@ -158,7 +158,7 @@ export function buildSillyTavernCompatibleLightPrompt(params: {
   );
 }
 
-export function getCharacterCard(characterId: string | null): CharacterCardData | null {
+export function getCharacterCard(characterId: string | null): (CharacterCardData & { id: string }) | null {
   if (!characterId) return null;
   const row = db.prepare("SELECT * FROM characters WHERE id = ?").get(characterId) as {
     name: string;
@@ -174,6 +174,7 @@ export function getCharacterCard(characterId: string | null): CharacterCardData 
   const cardData = parseCardData(row.card_json);
   const alternateGreetings = pickStringList(cardData.alternate_greetings);
   return {
+    id: characterId,
     name: row.name,
     description: row.description || "",
     personality: row.personality || "",

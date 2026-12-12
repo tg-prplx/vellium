@@ -23,6 +23,13 @@ const sourceKeys = {
   history: "context.history", attachments: "context.attachments", reasoning: "context.reasoning", characterState: "context.characterState", formatting: "context.formatting"
 } as const satisfies Record<ContextSource, string>;
 
+function editableConfig(preview: ChatContextPreview): ChatContextConfig {
+  const { config, effective, reservedOutputTokens } = preview;
+  // The speaker's prompt can omit a shared summary. Keep its saved text when editing other settings.
+  return { ...config, contextWindowSize: effective.contextWindowSize, maxOutputTokens: reservedOutputTokens,
+    maxMessages: effective.maxMessages, includeReasoning: effective.includeReasoning, summary: config.summary ?? effective.summary };
+}
+
 export function ContextManagerModal({ chatId, branchId, draft, attachments, userPersona, liveAvatar, busy, onClose }: Props) {
   const { t } = useI18n();
   const [preview, setPreview] = useState<ChatContextPreview | null>(null);
@@ -42,7 +49,7 @@ export function ContextManagerModal({ chatId, branchId, draft, attachments, user
       const next = await api.chatPreviewContext(chatId, { branchId, draft, attachments, userPersona, liveAvatar }, request.signal);
       if (!request.signal.aborted && mounted.current) {
         setPreview(next);
-        if (syncConfig) setConfig({ ...next.config, contextWindowSize: next.effective.contextWindowSize, maxOutputTokens: next.reservedOutputTokens, maxMessages: next.effective.maxMessages, includeReasoning: next.effective.includeReasoning, summary: next.effective.summary });
+        if (syncConfig) setConfig(editableConfig(next));
       }
     } catch (failure) {
       if (!request.signal.aborted && mounted.current) setError(failure instanceof Error ? failure.message : t("context.failed"));
@@ -82,7 +89,7 @@ export function ContextManagerModal({ chatId, branchId, draft, attachments, user
   const number = (value: number) => value.toLocaleString();
   const occupied = preview ? Math.min(100, (preview.inputTokens + preview.reservedOutputTokens) / preview.effective.contextWindowSize * 100) : 0;
   const toggleMessage = (id: string) => setConfig(current => ({ ...current, excludedMessageIds: excluded.has(id) ? [...excluded].filter(value => value !== id) : [...excluded, id] }));
-  const pending = preview && JSON.stringify({ ...config, excludedMessageIds: config.excludedMessageIds || [] }) !== JSON.stringify({ ...preview.config, contextWindowSize: preview.effective.contextWindowSize, maxOutputTokens: preview.reservedOutputTokens, maxMessages: preview.effective.maxMessages, includeReasoning: preview.effective.includeReasoning, summary: preview.effective.summary, excludedMessageIds: preview.config.excludedMessageIds || [] });
+  const pending = preview && JSON.stringify({ ...config, excludedMessageIds: config.excludedMessageIds || [] }) !== JSON.stringify({ ...editableConfig(preview), excludedMessageIds: preview.config.excludedMessageIds || [] });
 
   return <ModalShell title={t("context.title")} description={t("context.description")} size="xl" onClose={onClose} closeDisabled={saving} closeLabel={t("common.close")} bodyClassName="context-manager-body"
     headerActions={<button className="context-button" disabled={loading || saving} onClick={() => { void refresh(); }}>{t("context.refresh")}</button>}

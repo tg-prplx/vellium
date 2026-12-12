@@ -402,6 +402,92 @@ describe.sequential("character engine HTTP and persistence integration", () => {
     expect(repository.listVisibleMemories(f).some(memory => memory.content.includes("PRIVATE_ORBIT_CIPHER"))).toBe(true);
   });
 
+  it("keeps a missed exchange out of the returning speaker's provider request and preview", async () => {
+    const anna = await fixture("Anna");
+    const nina = await fixture("Nina");
+    const boris = await fixture("Boris");
+    const { chatId, branchId } = anna;
+    await json(`/api/chats/${chatId}/characters`, { characterIds: [anna.characterId, nina.characterId, boris.characterId] }, "PATCH");
+    await patchEngine({ analysisEveryTurns: 10 });
+    await send(anna, "Everyone meets at the station.");
+    await session(anna, { absentCharacterIds: [boris.characterId] });
+    chatReply = "Nina, the spare key is in locker 37.";
+    const rows = await send(anna, "Anna, whisper the location to Nina.");
+    await json(`/api/chats/${chatId}/context`, { branchId, config: { summary: "PRIVATE_SUMMARY: key location" } }, "PATCH");
+    await session(anna, { absentCharacterIds: [] });
+    const fork = await json(`/api/chats/${chatId}/fork`, { parentMessageId: rows.at(-1)!.id });
+    chatReply = "The train is late.";
+    const response = await request(`/api/chats/${chatId}/next-turn`, { branchId, characterName: "Boris", isAutoConvo: true });
+    expect(await response.text()).toContain('"type":"done"');
+    const prompt = () => JSON.stringify(modelCalls("chat").at(-1)!.body.messages);
+    expect(prompt()).toContain("Everyone meets at the station");
+    expect(prompt()).not.toMatch(/whisper the location|locker 37|PRIVATE_SUMMARY/);
+
+    const draft = "Boris, when is the train due?";
+    const preview = await json(`/api/chats/${chatId}/context/preview`, { branchId: fork.id, draft });
+    expect(preview.config.summary).toContain("PRIVATE_SUMMARY");
+    expect(preview.effective.summary).toBe("");
+    expect(JSON.stringify(preview.messages)).toContain(draft);
+    expect(JSON.stringify([preview.messages, preview.history, preview.sections])).not.toMatch(/whisper the location|locker 37|PRIVATE_SUMMARY/);
+    await send(anna, draft);
+    expect(prompt()).toContain(draft);
+    expect(prompt()).not.toMatch(/whisper the location|locker 37|PRIVATE_SUMMARY/);
+    await send(anna, "Nina, do you remember?");
+    expect(prompt()).toContain("locker 37");
+    expect(prompt()).toContain("PRIVATE_SUMMARY");
+    expect((await timeline(anna)).map(row => row.content)).toContain("Nina, the spare key is in locker 37.");
+  });
+
+  it("distinguishes legacy history from empty or damaged attendance before budgeting the default speaker's prompt", async () => {
+    const f = await fixture();
+    const ids = seedHistory(f, 2);
+    const setAttendance = db.prepare("UPDATE messages SET ce_participants = ? WHERE id = ?");
+    setAttendance.run(JSON.stringify([f.characterId]), ids[1]);
+    setAttendance.run("[]", ids[2]);
+    setAttendance.run("broken", ids[3]);
+    const path = `/api/chats/${f.chatId}/context`;
+    await json(path, { branchId: f.branchId, config: { maxMessages: 2 } }, "PATCH");
+    const preview = async () => json(`${path}/preview`, { branchId: f.branchId, draft: "New question" });
+    const present = await preview();
+    expect(present.history.map((row: Body) => row.id)).toEqual([ids[0], ids[1], "__draft__"]);
+    expect(JSON.stringify(present.messages)).toContain("Confirmed event 0");
+    expect(JSON.stringify(present.messages)).not.toContain("event 1");
+    await session(f, { absentCharacterIds: [f.characterId] });
+    expect((await preview()).history.map((row: Body) => row.id)).toEqual([ids[1]]);
+    await patchEngine({ enabled: false });
+    expect((await preview()).history.map((row: Body) => row.id)).toEqual([...ids, "__draft__"]);
+  });
+
+  it("keeps missed attachments out of retrieval without hiding shared documents or the witness's copy", async () => {
+    const f = await fixture();
+    const bram = await fixture("Bram");
+    const path = `/api/chats/${f.chatId}`;
+    await json(`${path}/characters`, { characterIds: [f.characterId, bram.characterId] }, "PATCH");
+    await session(f, { absentCharacterIds: [bram.characterId] });
+    const collection = await json("/api/rag/collections", { name: "Station", scope: "chat" });
+    const documents = `/api/rag/collections/${collection.id}/documents`;
+    try {
+      await json(`${path}/rag`, { enabled: true, collectionIds: [collection.id] }, "PATCH");
+      await json(documents, { title: "Timetable", text: "Station PUBLIC_TIMETABLE" });
+      const response = await request(`${path}/send`, { branchId: f.branchId, content: "Read this note.",
+        attachments: [{ id: "note", filename: "note.txt", type: "text", content: "Station PRIVATE_ATTACHMENT" }] });
+      expect(await response.text()).toContain('"type":"done"');
+      await pipeline.waitForIdle(f.chatId);
+      await vi.waitFor(async () => expect(await json(documents, undefined, "GET")).toHaveLength(2));
+      await session(f, { absentCharacterIds: [] });
+      await json(`${path}/context`, { branchId: f.branchId, config: { maxMessages: 1 } }, "PATCH");
+      const returned = await send(f, "Bram, station?");
+      expect(returned.at(-1)!.ragSources.map((source: Body) => source.documentTitle)).toEqual(["Timetable"]);
+      const prompt = JSON.stringify(modelCalls("chat").at(-1)!.body.messages);
+      expect(prompt).toContain("PUBLIC_TIMETABLE");
+      expect(prompt).not.toContain("PRIVATE_ATTACHMENT");
+      await send(f, "Ada, station?");
+      expect(JSON.stringify(modelCalls("chat").at(-1)!.body.messages)).toContain("PRIVATE_ATTACHMENT");
+    } finally {
+      await json(`/api/rag/collections/${collection.id}`, undefined, "DELETE");
+    }
+  });
+
   it("deduplicates memories, exposes contradictions, and isolates absent characters and other chats", async () => {
     const f = await fixture();
     const absent = await fixture("Bram");

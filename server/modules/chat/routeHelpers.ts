@@ -114,10 +114,14 @@ export function resolveBranch(chatId: string, branchId?: string): string {
   return id;
 }
 
-export function getTimeline(chatId: string, branchId: string) {
-  const rows = db.prepare(
+export function getTimelineRows(chatId: string, branchId: string) {
+  return db.prepare(
     "SELECT * FROM messages WHERE chat_id = ? AND branch_id = ? AND deleted = 0 ORDER BY sort_order ASC, created_at ASC"
   ).all(chatId, branchId) as MessageRow[];
+}
+
+export function getTimeline(chatId: string, branchId: string) {
+  const rows = getTimelineRows(chatId, branchId);
   return withReplyVariants(chatId, branchId, rows.map(messageToJson));
 }
 

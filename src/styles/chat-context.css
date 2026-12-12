@@ -35,7 +35,7 @@
 .context-source summary small { font-weight: 400; color: var(--color-text-tertiary); }
 .context-source summary::after { content: "+"; color: var(--color-text-tertiary); width: 10px; }
 .context-source[open] summary::after { content: "−"; }
-.context-source pre, .context-prompt pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow: auto; margin: 0 0 16px; padding: 14px; font: 11px/1.65 ui-monospace, monospace; background: var(--color-bg-primary); color: var(--color-text-secondary); border-radius: 8px; }
+.context-source pre, .context-prompt pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 300px; overflow: auto; margin: 0 0 16px; padding: 14px; font: 11px/1.65 var(--font-mono); background: var(--color-bg-primary); color: var(--color-text-secondary); border-radius: 8px; }
 .context-last { margin-top: 26px; }
 .context-last h3, .context-controls h3 { color: var(--color-text-primary); font-size: 13px; font-weight: 600; margin: 0; }
 .context-last dl { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; margin: 16px 0 0; }
