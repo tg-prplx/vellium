@@ -44,6 +44,7 @@ From both `Settings` and `Welcome`, you can create a provider profile from a pre
 - `API Route`
 - `UberLLM`
 - `Synap`
+- `Atlara`
 - `Custom`
 
 ### Manual provider setup
@@ -147,6 +148,18 @@ listed at https://synap402.com/pricing.html.
 Disclosure: Synap is operated by Linkrra, an independent inference provider.
 This preset is a third-party OpenAI-compatible endpoint, not affiliated with
 the Vellium project.
+
+### Atlara setup
+
+Choose `Atlara` from the quick presets, enter an API key from
+https://cloud.atlara.ai, save the profile, and use `Load models`. Vellium
+queries the authenticated `https://api.atlara.ai/v1/models` endpoint, which
+returns case-sensitive model IDs such as `DeepSeek-V4.1-Flash`, `GLM-5.3`,
+`qwen/qwen3.8-27b`, `claude-haiku-5.5` and `gemini-3.8-flash`. If the model
+list cannot be loaded, add one or more model IDs to `manual fallback models`.
+Atlara uses the existing `OpenAI-compatible` provider path. Usage is billed
+from prepaid Atlara credits; the model list is at https://atlara.ai/models and
+the API docs are at https://cloud.atlara.ai/docs.
 
 ### Provider types
 
