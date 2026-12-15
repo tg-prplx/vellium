@@ -1033,16 +1033,17 @@ export async function runToolCallingCompletion(params: {
     const maxToolCallsRaw = clampToolIterationLimit(params.settings.maxToolCallsPerTurn);
     const maxToolCalls = policy === "conservative" ? Math.min(2, maxToolCallsRaw) : maxToolCallsRaw;
     const reasoningMaxChars = Math.max(1000, Math.min(100000, Math.floor(Number(params.settings.reasoningMaxChars) || 12000)));
-    const messagesWithToolPolicy = coalesceSystemMessages([
-      ...expandPriorToolHistory(params.apiMessages, exposedTools.map((tool) => tool.function.name)),
+    const rpReasoning = params.settings.rpReasoningEnabled === true;
+    const history = expandPriorToolHistory(params.apiMessages, exposedTools.map((tool) => tool.function.name));
+    // The tool guide goes after the RP reasoning guard: whichever rule comes last wins,
+    // and a last "start with <think>" rule makes the model answer instead of calling a tool.
+    const workingMessages = coalesceSystemMessages([
+      ...(rpReasoning ? appendRpReasoningTurnGuard(history) : history),
       {
         role: "system",
-        content: buildToolGuide(exposedTools, policy)
+        content: buildToolGuide(exposedTools, policy, { rpReasoning })
       }
     ] as Array<OpenAICompletionMessage>);
-    const workingMessages = params.settings.rpReasoningEnabled === true
-      ? appendRpReasoningTurnGuard(messagesWithToolPolicy)
-      : messagesWithToolPolicy;
     const sc = params.samplerConfig;
     const openAiSampling = buildOpenAiSamplingPayload({
       samplerConfig: sc,

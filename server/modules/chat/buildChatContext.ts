@@ -11,6 +11,7 @@ import { buildLiveAvatarControlPrompt, normalizeLiveAvatarCapabilities } from ".
 import type { LiveAvatarControlCapabilities } from "../../../src/shared/types/inochiAvatar.js";
 import type { ContextSource } from "../../../src/shared/types/chatContext.js";
 import { resolveContextBudget } from "./contextBudget.js";
+import { keepRecentToolHistory } from "./toolHistory.js";
 import { DEFAULT_PURE_CHAT_SYSTEM_PROMPT } from "../../db/defaultSettings.js";
 import { accountContext } from "./contextAccounting.js";
 import { prepareOpenAiCompatibleMessages } from "./providerMessages.js";
@@ -18,20 +19,6 @@ import { prepareCharacterContext } from "../characterEngine/pipeline.js";
 import { wasPresent } from "../characterEngine/attendance.js";
 import { isEngineActive } from "../characterEngine/config.js";
 import type { CeRetrievalTrace } from "../../../src/shared/types/characterEngine.js";
-
-/** Replay tool calls of only the last few tool-using turns; older ones cost tokens without teaching anything new. */
-const PRIOR_TOOL_TURNS = 3;
-
-function keepRecentToolHistory<T extends { toolHistory?: PriorToolCall[] }>(timeline: T[]): T[] {
-  let kept = 0;
-  const result = timeline.map((item) => ({ ...item }));
-  for (let index = result.length - 1; index >= 0; index -= 1) {
-    if (!result[index].toolHistory?.length) continue;
-    if (kept < PRIOR_TOOL_TURNS) kept += 1;
-    else delete result[index].toolHistory;
-  }
-  return result;
-}
 
 function priorToolTokens(calls?: PriorToolCall[]) {
   return calls?.length ? roughTokenCount(calls.map((call) => `${call.name} ${call.args} ${call.result}`).join("\n")) + calls.length * 8 : 0;

@@ -43,6 +43,27 @@ export function expandPriorToolHistory<T extends HistoryMessage>(messages: T[], 
   return expanded;
 }
 
+/** Replay tool calls of at least this many recent tool-using turns. */
+export const PRIOR_TOOL_TURNS = 3;
+/** Older tool turns are released in batches of this size, not one per turn. */
+export const PRIOR_TOOL_TURN_STEP = 8;
+
+/**
+ * Keeps replayed tool calls for the recent tool-using turns only; older ones cost
+ * tokens without teaching anything new. Stripping one turn's calls rewrites the
+ * history from that turn onward and invalidates the provider's prompt cache, so
+ * the cut moves in steps: between PRIOR_TOOL_TURNS and
+ * PRIOR_TOOL_TURNS + PRIOR_TOOL_TURN_STEP - 1 turns keep their calls, and the
+ * prefix changes once per PRIOR_TOOL_TURN_STEP tool turns instead of every turn.
+ */
+export function keepRecentToolHistory<T extends { toolHistory?: PriorToolCall[] }>(timeline: T[]): T[] {
+  const result = timeline.map((item) => ({ ...item }));
+  const toolTurns = result.filter((item) => item.toolHistory?.length);
+  const dropCount = Math.floor(Math.max(0, toolTurns.length - PRIOR_TOOL_TURNS) / PRIOR_TOOL_TURN_STEP) * PRIOR_TOOL_TURN_STEP;
+  for (const item of toolTurns.slice(0, dropCount)) delete item.toolHistory;
+  return result;
+}
+
 const POLICY_LINES = {
   conservative: "Call a tool only when the user asks for something a tool does; otherwise answer directly.",
   balanced: "Call a tool whenever the request needs what it does; otherwise answer directly.",
@@ -59,8 +80,14 @@ function firstSentence(text: string) {
  * Turn-level tool instructions, appended to the one leading system message.
  * Roleplay prompts make models act out tool use ("it's rendering, wait") instead
  * of calling the tool, so the guide forbids claiming tool work without a call.
+ * It must stay the last part of the system message: a later "start with <think>"
+ * format rule otherwise wins and the model writes a reply instead of a call.
  */
-export function buildToolGuide(tools: ToolDefinition[], policy: keyof typeof POLICY_LINES): string {
+export function buildToolGuide(
+  tools: ToolDefinition[],
+  policy: keyof typeof POLICY_LINES,
+  options: { rpReasoning?: boolean } = {}
+): string {
   const catalogue = tools.map((tool) => `- ${tool.function.name}: ${firstSentence(tool.function.description || "")}`).join("\n");
   return [
     "[Tools]",
@@ -70,6 +97,9 @@ export function buildToolGuide(tools: ToolDefinition[], policy: keyof typeof POL
     "When the user asks for something one of these tools does, call it in this same reply.",
     "Never say you are doing, will do or have done what a tool does (generating, searching, loading, retrying) unless you call the tool in this reply.",
     "Staying in character does not prevent tool calls: call the tool, then continue in character using its result.",
+    ...(options.rpReasoning
+      ? ["The <think> format does not replace tool calls: when a tool is needed, write the <think> block and then call the tool instead of writing the reply; write the reply after the tool result."]
+      : []),
     "If a tool returns an error, say it failed; never pretend it worked."
   ].join("\n");
 }

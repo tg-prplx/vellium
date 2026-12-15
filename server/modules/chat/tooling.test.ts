@@ -371,8 +371,11 @@ describe("runToolCallingCompletion", () => {
       const systemContent = String(systemMessages[0]?.content || "");
       expect(systemContent).toContain("Call a tool whenever the request needs what it does; otherwise answer directly.");
       expect(systemContent).toContain("Never say you are doing, will do or have done what a tool does");
-      expect(systemContent.endsWith(RP_REASONING_TURN_GUARD)).toBe(true);
       expect(systemContent.split(RP_REASONING_TURN_GUARD)).toHaveLength(2);
+      // The tool guide must come after the "start with <think>" guard, or the guard wins and no tool gets called.
+      expect(systemContent.indexOf("[Tools]")).toBeGreaterThan(systemContent.indexOf(RP_REASONING_TURN_GUARD));
+      expect(systemContent).toContain("The <think> format does not replace tool calls");
+      expect(systemContent.trimEnd().endsWith("If a tool returns an error, say it failed; never pretend it worked.")).toBe(true);
     }
   });
 
