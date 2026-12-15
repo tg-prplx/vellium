@@ -675,6 +675,8 @@ export const zh = {
   "chat.homeOpenCharacters": "打开角色库",
   "chat.sendHint": "发送（Enter）。Shift+Enter 换行",
   "chat.resendHint": "将你的上一条消息重新发送给模型",
+  "chat.continue": "继续",
+  "chat.continueHint": "无需输入，直接继续（Enter）",
   "chat.sendEmptyHint": "输入消息后即可发送",
   "chat.contextSetupHint": "本会话的人设、世界书、知识库（RAG）、系统提示词和生成参数",
   "chat.sceneStateHint": "情绪、节奏等场景滑块，用于引导角色扮演",

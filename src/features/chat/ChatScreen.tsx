@@ -48,6 +48,7 @@ import {
   DEFAULT_CHAT_SECURITY_SETTINGS,
   DEFAULT_SCENE_FIELD_VISIBILITY,
   DEFAULT_SCENE_STATE,
+  EMPTY_ACTION_ICONS,
   MESSAGE_DELETE_ANIMATION_MS,
   type ChatMode
 } from "./constants";
@@ -67,7 +68,9 @@ import {
   buildActivePersonaPayload,
   calcSimpleHomeComposerWidth,
   filterChatsByQuery,
+  emptyComposerAction,
   groupToolMessages,
+  nextSpeakerIndex,
   resolveActiveProviderType,
   type GroupedToolMessage
 } from "./derived";
@@ -311,7 +314,7 @@ export function ChatScreen({ active = true }: { active?: boolean }) {
   const streamingActiveChat = streaming && (!streamingChatId || streamingChatId === activeChat?.id);
   const simpleHomeState = simpleModeActive && messages.length === 0 && !streamingActiveChat;
   const hasDraftPayload = input.trim().length > 0 || attachments.length > 0;
-  const canResendLast = messages.length > 0 && messages[messages.length - 1]?.role === "user";
+  const emptyAction = useMemo(() => emptyComposerAction(messages), [messages]);
   const activeBackgroundChatTask = useMemo(
     () => backgroundTasks.find((task) => task.scope === "chat" && task.status === "running") || null,
     [backgroundTasks]
@@ -1239,13 +1242,15 @@ export function ChatScreen({ active = true }: { active?: boolean }) {
     }
   }
 
-  async function handleNextTurn(characterName: string) {
+  /** With no name this continues a chat that has a single character or none. */
+  async function handleNextTurn(characterName?: string) {
     if (!activeChat || chatGenerationBusy) return;
+    if (promptForModel()) return;
     const targetChatId = activeChat.id;
     const targetBranchId = activeBranchId;
     setErrorText("");
-    const taskId = startChatBackgroundTask(`${t("chat.nextTurn")}: ${characterName}`, getChatTaskTemplate(activeChat.id));
-    startStreamingUi(characterName, targetChatId);
+    const taskId = startChatBackgroundTask(characterName ? `${t("chat.nextTurn")}: ${characterName}` : t("chat.continue"), getChatTaskTemplate(activeChat.id));
+    startStreamingUi(characterName ?? null, targetChatId);
     try {
       await flushPromptStack();
       const updated = await api.chatNextTurn(targetChatId, characterName, targetBranchId || undefined, {
@@ -1265,8 +1270,14 @@ export function ChatScreen({ active = true }: { active?: boolean }) {
         failBackgroundTask(taskId, String(error));
         clearChatBackgroundTask(taskId);
       }
-      await reportGenerationFailure(error, targetChatId, targetBranchId, characterName);
+      await reportGenerationFailure(error, targetChatId, targetBranchId, { characterName });
     }
+  }
+
+  // The empty composer still has a job: answer the waiting message or carry the scene on.
+  async function runEmptyComposerAction() {
+    if (emptyAction === "resend") await handleRegenerate();
+    else if (emptyAction === "continue") await handleNextTurn(continueSpeaker);
   }
 
   // Auto-conversation: characters take turns automatically
@@ -1297,13 +1308,7 @@ export function ChatScreen({ active = true }: { active?: boolean }) {
       }
       return;
     }
-    const lastAssistantChar = [...messages]
-      .reverse()
-      .find((msg) => msg.role === "assistant" && msg.characterName && charNames.includes(msg.characterName))
-      ?.characterName;
-    const startIndex = lastAssistantChar
-      ? (Math.max(0, charNames.indexOf(lastAssistantChar)) + 1) % charNames.length
-      : 0;
+    const startIndex = nextSpeakerIndex(messages, charNames);
     const turns = Number.isFinite(autoConversationConfig.turns) ? Math.max(1, Math.min(50, Math.floor(autoConversationConfig.turns))) : 1;
     updateBackgroundTask(taskId, {
       progress: 0,
@@ -1335,7 +1340,7 @@ export function ChatScreen({ active = true }: { active?: boolean }) {
           failBackgroundTask(taskId, String(error));
           clearChatBackgroundTask(taskId);
         }
-        await reportGenerationFailure(error, targetChatId, targetBranchId, charName);
+        await reportGenerationFailure(error, targetChatId, targetBranchId, { characterName: charName });
         break;
       }
 
@@ -1411,9 +1416,10 @@ export function ChatScreen({ active = true }: { active?: boolean }) {
     if (desktopSimple && e.nativeEvent.isComposing) return;
     if (e.key === "Enter" && !e.shiftKey) {
       e.preventDefault();
-      if (!uploading) {
-        void handleSend();
-      }
+      if (uploading) return;
+      if (hasDraftPayload) void handleSend();
+      // A held key must not chain replies once the draft is gone.
+      else if (!e.repeat && !e.nativeEvent.isComposing) void runEmptyComposerAction();
     }
   }
 
@@ -1468,6 +1474,14 @@ export function ChatScreen({ active = true }: { active?: boolean }) {
       .map((id) => characters.find((c) => c.id === id))
       .filter((c): c is CharacterDetail => Boolean(c));
   }, [chatCharacterIds, characters]);
+  const continueSpeaker = useMemo(() => {
+    const names = chatCharacters.map((character) => character.name);
+    return names.length > 1 ? names[nextSpeakerIndex(messages, names)] : undefined;
+  }, [chatCharacters, messages]);
+  const emptyActionLabel = emptyAction === "continue" ? t("chat.continue") : t("chat.resend");
+  const emptyActionHint = emptyAction === "continue"
+    ? `${t("chat.continueHint")}${continueSpeaker ? ` · ${continueSpeaker}` : ""}`
+    : emptyAction === "resend" ? t("chat.resendHint") : t("chat.sendEmptyHint");
 
   const chatRagCollectionsAvailable = useMemo(
     () => ragCollections.filter((collection) => collection.scope === "global" || collection.scope === "chat"),
@@ -2619,7 +2633,7 @@ export function ChatScreen({ active = true }: { active?: boolean }) {
               )}
 
               {generationFailure && <ChatGenerationFailure error={generationFailure.error} busy={chatGenerationBusy} onContext={() => setContextManagerOpen(true)}
-                onRetry={() => { void (generationFailure.characterName ? handleNextTurn(generationFailure.characterName) : handleRegenerate()); }} />}
+                onRetry={() => { void (generationFailure.nextTurn ? handleNextTurn(generationFailure.nextTurn.characterName) : handleRegenerate()); }} />}
               <div ref={messagesEndRef} />
               </Timeline>
             </div>
@@ -2722,18 +2736,18 @@ export function ChatScreen({ active = true }: { active?: boolean }) {
                     {!streamingActiveChat && activeBackgroundChatTask && (
                       <span className="chat-simple-bar-mode">{activeBackgroundChatTask.label}</span>
                     )}
-                    <button onClick={chatGenerationBusy ? handleAbort : (hasDraftPayload ? handleSend : handleRegenerate)}
-                      aria-label={chatGenerationBusy ? t("chat.stop") : hasDraftPayload ? t("chat.send") : t("chat.resend")}
-                      title={chatGenerationBusy ? t("chat.stop") : hasDraftPayload ? t("chat.sendHint") : canResendLast ? t("chat.resendHint") : t("chat.sendEmptyHint")}
-                      disabled={uploading || (!chatGenerationBusy && !hasDraftPayload && !canResendLast)}
-                      className={`chat-simple-send-btn ${chatGenerationBusy ? "is-stop" : ""} ${!chatGenerationBusy && !hasDraftPayload && canResendLast ? "is-regenerate" : ""}`}>
+                    <button onClick={chatGenerationBusy ? handleAbort : (hasDraftPayload ? handleSend : runEmptyComposerAction)}
+                      aria-label={chatGenerationBusy ? t("chat.stop") : hasDraftPayload ? t("chat.send") : emptyActionLabel}
+                      title={chatGenerationBusy ? t("chat.stop") : hasDraftPayload ? t("chat.sendHint") : emptyActionHint}
+                      disabled={uploading || (!chatGenerationBusy && !hasDraftPayload && !emptyAction)}
+                      className={`chat-simple-send-btn ${chatGenerationBusy ? "is-stop" : ""} ${!chatGenerationBusy && !hasDraftPayload && emptyAction ? "is-regenerate" : ""}`}>
                       {chatGenerationBusy && !desktopSimple ? (
                         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
                           <rect x="6" y="6" width="12" height="12" rx="1" />
                         </svg>
-                      ) : !chatGenerationBusy && !hasDraftPayload && canResendLast ? (
-                        <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
-                          <path strokeLinecap="round" strokeLinejoin="round" d="M4 4v5h4.586M20 20v-5h-4.586M4.93 9A8 8 0 0119.07 9M19.07 15A8 8 0 014.93 15" />
+                      ) : !chatGenerationBusy && !hasDraftPayload && emptyAction ? (
+                        <svg key={emptyAction} className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                          <path strokeLinecap="round" strokeLinejoin="round" d={EMPTY_ACTION_ICONS[emptyAction]} />
                         </svg>
                       ) : (
                         <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
@@ -2832,8 +2846,9 @@ export function ChatScreen({ active = true }: { active?: boolean }) {
                   accept="image/*,.txt,.md,.json,.csv,.log,.xml,.html,.js,.ts,.py,.rb,.yaml,.yml,.pdf,.docx" />
               </div>
               {!simpleModeActive && (
-                <button onClick={chatGenerationBusy ? handleAbort : (hasDraftPayload ? handleSend : handleRegenerate)}
-                  disabled={uploading || (!chatGenerationBusy && !hasDraftPayload && !canResendLast)}
+                <button onClick={chatGenerationBusy ? handleAbort : (hasDraftPayload ? handleSend : runEmptyComposerAction)}
+                  title={chatGenerationBusy ? t("chat.stop") : hasDraftPayload ? t("chat.sendHint") : emptyActionHint}
+                  disabled={uploading || (!chatGenerationBusy && !hasDraftPayload && !emptyAction)}
                   className={`flex h-[80px] w-[80px] flex-col items-center justify-center rounded-xl text-text-inverse ${
                     chatGenerationBusy
                       ? "bg-danger hover:bg-danger/80"
@@ -2845,10 +2860,10 @@ export function ChatScreen({ active = true }: { active?: boolean }) {
                     </svg>
                   ) : (
                     <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
-                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 19V5m0 0l-7 7m7-7l7 7" />
+                      <path strokeLinecap="round" strokeLinejoin="round" d={!hasDraftPayload && emptyAction ? EMPTY_ACTION_ICONS[emptyAction] : "M12 19V5m0 0l-7 7m7-7l7 7"} />
                     </svg>
                   )}
-                  <span className="mt-1 text-[10px] font-semibold">{chatGenerationBusy ? t("chat.stop") : (hasDraftPayload ? t("chat.send") : t("chat.resend"))}</span>
+                  <span className="mt-1 text-[10px] font-semibold">{chatGenerationBusy ? t("chat.stop") : (hasDraftPayload || !emptyAction ? t("chat.send") : emptyActionLabel)}</span>
                 </button>
               )}
             </div>

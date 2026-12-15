@@ -172,19 +172,27 @@ export async function regenerateChatReply(req: Request<{ id: string }>, res: Res
   });
 }
 
-// Multi-character: generate next turn for a specific character
+/**
+ * Generate another reply without a new user message: the next turn of a named
+ * character, or "Continue" in a chat with one character (or none).
+ */
 export async function nextCharacterTurn(req: Request<{ id: string }>, res: Response) {
   const chatId = req.params.id;
   const { characterName, branchId: reqBranchId, isAutoConvo, userName, userPersona, runtimeSystemPrompt, liveAvatar } = req.body;
   const branchId = resolveBranch(chatId, reqBranchId);
   const persona = normalizeUserPersona(userPersona, userName);
+  // Following a reply, not the user turn before it, keeps this reply's regenerated
+  // variants apart from the variants of the reply it continues.
+  const tail = db.prepare(
+    "SELECT id FROM messages WHERE chat_id = ? AND branch_id = ? AND role IN ('user', 'assistant') AND deleted = 0 ORDER BY sort_order DESC, created_at DESC, id DESC LIMIT 1"
+  ).get(chatId, branchId) as { id: string } | undefined;
 
   await streamLlmResponse({
     chatId,
     branchId,
     res,
-    parentMsgId: null,
-    overrideCharacterName: characterName,
+    parentMsgId: tail?.id ?? null,
+    overrideCharacterName: typeof characterName === "string" && characterName.trim() ? characterName : undefined,
     isAutoConvo,
     userPersona: persona,
     runtimeSystemPrompt: typeof runtimeSystemPrompt === "string" ? runtimeSystemPrompt : undefined,

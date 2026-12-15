@@ -973,6 +973,8 @@ export const en = {
   "chat.homeOpenCharacters": "Open characters",
   "chat.sendHint": "Send (Enter). Shift+Enter adds a new line",
   "chat.resendHint": "Send your last message to the model again",
+  "chat.continue": "Continue",
+  "chat.continueHint": "Continue without writing anything (Enter)",
   "chat.sendEmptyHint": "Type a message to send",
   "chat.contextSetupHint": "Persona, LoreBooks, knowledge (RAG), system prompt and generation settings for this chat",
   "chat.sceneStateHint": "Mood, pacing and other scene sliders that steer the roleplay",

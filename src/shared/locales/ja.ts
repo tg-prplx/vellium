@@ -676,6 +676,8 @@ export const ja = {
   "chat.homeOpenCharacters": "キャラクターを開く",
   "chat.sendHint": "送信（Enter）。Shift+Enterで改行",
   "chat.resendHint": "最後のメッセージをもう一度モデルに送信",
+  "chat.continue": "続ける",
+  "chat.continueHint": "何も入力せずに続ける（Enter）",
   "chat.sendEmptyHint": "メッセージを入力すると送信できます",
   "chat.contextSetupHint": "このチャットのペルソナ、LoreBook、ナレッジ（RAG）、システムプロンプト、生成設定",
   "chat.sceneStateHint": "ロールプレイを方向付ける雰囲気・テンポなどのシーンスライダー",

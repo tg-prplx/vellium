@@ -44,4 +44,9 @@ export const DEFAULT_SCENE_STATE: Omit<RpSceneState, "chatId"> = {
 };
 
 export const REASONING_CALL_NAME = "__reasoning__";
+/** Icons for what the send button does while the composer is empty. */
+export const EMPTY_ACTION_ICONS = {
+  resend: "M4 4v5h4.586M20 20v-5h-4.586M4.93 9A8 8 0 0119.07 9M19.07 15A8 8 0 014.93 15",
+  continue: "M6 6l6 6-6 6M13 6l6 6-6 6"
+};
 export const MESSAGE_DELETE_ANIMATION_MS = 180;

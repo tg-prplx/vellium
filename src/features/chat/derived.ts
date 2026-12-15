@@ -1,4 +1,5 @@
 import type { CharacterDetail, ChatMessage, ChatSession, ProviderProfile, UserPersona } from "../../shared/types/contracts";
+import { isLegacyChatFailure } from "../../shared/chatGenerationError";
 import { REASONING_CALL_NAME } from "./constants";
 import { parseToolCallContent, type ParsedToolCallContent } from "./utils";
 
@@ -41,6 +42,21 @@ export function groupToolMessages(messages: ChatMessage[]) {
     toolGrouped,
     reasoningGrouped
   };
+}
+
+/** What the empty composer does: answer the waiting user turn, carry the scene on, or nothing. */
+export function emptyComposerAction(messages: ChatMessage[]): "resend" | "continue" | null {
+  const tail = [...messages].reverse().find((message) => message.role !== "tool");
+  if (tail?.role === "user") return "resend";
+  return tail?.role === "assistant" && !isLegacyChatFailure(tail) ? "continue" : null;
+}
+
+/** Participants speak in chat order: the one after the latest speaker goes next. */
+export function nextSpeakerIndex(messages: ChatMessage[], names: string[]): number {
+  const latest = [...messages].reverse()
+    .find((message) => message.role === "assistant" && message.characterName && names.includes(message.characterName))
+    ?.characterName;
+  return latest ? (names.indexOf(latest) + 1) % names.length : 0;
 }
 
 export function buildActivePersonaPayload(activePersona: UserPersona | null, fallbackName: string) {

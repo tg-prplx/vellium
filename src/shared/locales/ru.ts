@@ -973,6 +973,8 @@ export const ru = {
   "chat.homeOpenCharacters": "Открыть персонажей",
   "chat.sendHint": "Отправить (Enter). Shift+Enter — новая строка",
   "chat.resendHint": "Отправить модели ваше последнее сообщение ещё раз",
+  "chat.continue": "Продолжить",
+  "chat.continueHint": "Продолжить, ничего не вводя (Enter)",
   "chat.sendEmptyHint": "Напишите сообщение, чтобы отправить",
   "chat.contextSetupHint": "Персона, LoreBook, база знаний (RAG), системный промпт и параметры генерации для этого чата",
   "chat.sceneStateHint": "Настроение, темп и другие ползунки сцены, которые направляют ролевую игру",

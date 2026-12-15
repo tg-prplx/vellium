@@ -274,7 +274,7 @@
 @media (max-width: 900px) { .chat-simple-home-characters-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 .chat-library-link { margin-left: 6px; border: 0; padding: 0; background: transparent; color: var(--color-accent); font: inherit; font-weight: 600; }
 .chat-library-link:hover { text-decoration: underline; }
-/* Resend reuses the send slot; a quieter fill tells it apart from "send". */
+/* Resend and Continue reuse the send slot; a quieter fill tells them apart from "send". */
 .chat-simple-send-btn.is-regenerate:not(:disabled) { background: var(--color-bg-hover); color: var(--color-text-primary); box-shadow: inset 0 0 0 1px var(--color-border); }
 
 .chat-simple-more-menu-panel {

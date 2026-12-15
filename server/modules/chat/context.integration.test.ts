@@ -101,6 +101,35 @@ describe.sequential("chat context and telemetry integration", () => {
     expect(before).toEqual({ n: 2 });
   });
 
+  it("continues without storing a user turn and keeps each reply's variants apart", async () => {
+    const chat = await json("/api/chats", { title: "Continue" });
+    const timeline = () => json(`/api/chats/${chat.id}/timeline`, undefined, "GET");
+    const generate = async (path: string) => {
+      const response = await request(`/api/chats/${chat.id}/${path}`, {});
+      expect(response.status).toBe(200);
+      expect(await response.text()).toContain('"type":"done"');
+      return timeline();
+    };
+    const [, first] = await send(chat.id, "Open the door");
+
+    const continued = await generate("next-turn");
+    expect(continued.map((message: any) => message.role)).toEqual(["user", "assistant", "assistant"]);
+    expect(lastBody.messages.map((message: any) => message.role)).toEqual(["system", "user", "assistant", "user"]);
+    expect(lastBody.messages[3].content).toContain("The user adds nothing this turn");
+
+    // Regenerating the continuation asks again the same way and leaves the first reply alone.
+    const regenerated = await generate("regenerate");
+    expect(lastBody.messages.map((message: any) => message.role)).toEqual(["system", "user", "assistant", "user"]);
+    expect(regenerated).toHaveLength(3);
+    expect(regenerated[1].id).toBe(first.id);
+    expect(regenerated[1].variants).toBeUndefined();
+    expect(regenerated[2].variants).toEqual({ index: 1, count: 2 });
+
+    // An ordinary message neither gets nor sees the closing turn.
+    await send(chat.id, "Step inside");
+    expect(JSON.stringify(lastBody.messages)).not.toContain("The user adds nothing this turn");
+  });
+
   it("keeps exclusions/summary/limits scoped to a branch and applies them to generation", async () => {
     const chat = await json("/api/chats", { title: "Scoped controls" });
     let timeline = await send(chat.id, "Keep this fact");

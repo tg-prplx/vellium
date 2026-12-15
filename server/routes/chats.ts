@@ -282,7 +282,7 @@ router.post("/:id/variants", (req, res) => {
   res.json(getTimeline(chatId, branchId));
 });
 
-// Multi-character: generate next turn for a specific character
+// Another reply without a new user message: a chosen character's turn, or "Continue".
 router.post("/:id/next-turn", nextCharacterTurn);
 
 router.post("/:id/compress", compressChat);

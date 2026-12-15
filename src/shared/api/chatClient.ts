@@ -48,7 +48,7 @@ export const chatClient = {
     get<ChatMessage[]>(`/chats/${chatId}/timeline${branchId ? `?branchId=${branchId}` : ""}`),
   chatExportJson: (chatId: string, branchId?: string) =>
     requestBlob("GET", `/chats/${chatId}/export/json${branchId ? `?branchId=${encodeURIComponent(branchId)}` : ""}`, undefined, { timeoutMs: 0 }),
-  chatNextTurn: async (chatId: string, characterName: string, branchId?: string, callbacks?: StreamCallbacks, isAutoConvo?: boolean, userPersona?: UserPersonaPayload | null, liveAvatar?: LiveAvatarControlCapabilities | null): Promise<ChatMessage[]> => {
+  chatNextTurn: async (chatId: string, characterName: string | undefined, branchId?: string, callbacks?: StreamCallbacks, isAutoConvo?: boolean, userPersona?: UserPersonaPayload | null, liveAvatar?: LiveAvatarControlCapabilities | null): Promise<ChatMessage[]> => {
     if (callbacks) {
       await streamPost(`/chats/${chatId}/next-turn`, { characterName, branchId, isAutoConvo, userPersona, liveAvatar }, callbacks);
       return loadTimelineAfterStream(chatId, branchId);

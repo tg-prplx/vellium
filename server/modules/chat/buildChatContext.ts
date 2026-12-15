@@ -11,6 +11,7 @@ import { buildLiveAvatarControlPrompt, normalizeLiveAvatarCapabilities } from ".
 import type { LiveAvatarControlCapabilities } from "../../../src/shared/types/inochiAvatar.js";
 import type { ContextSource } from "../../../src/shared/types/chatContext.js";
 import { resolveContextBudget } from "./contextBudget.js";
+import { appendContinuationTurn } from "./continuation.js";
 import { keepRecentToolHistory } from "./toolHistory.js";
 import { DEFAULT_PURE_CHAT_SYSTEM_PROMPT } from "../../db/defaultSettings.js";
 import { accountContext } from "./contextAccounting.js";
@@ -370,6 +371,7 @@ export async function buildChatContext(params: BuildChatContextParams) {
     if (rpReasoningEnabled) {
       apiMessages = appendRpReasoningTurnGuard(apiMessages);
     }
+    if (params.purpose === "generate") apiMessages = appendContinuationTurn(apiMessages, pureChatMode);
 
     const provider = providerId ? db.prepare("SELECT base_url FROM providers WHERE id = ?").get(providerId) as { base_url: string } | undefined : undefined;
     const messages = prepareOpenAiCompatibleMessages(provider?.base_url || "", apiMessages);

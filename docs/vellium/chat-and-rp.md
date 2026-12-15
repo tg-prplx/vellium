@@ -81,12 +81,14 @@ For messages and branches Vellium supports:
 - `Edit`
 - `Delete`
 - `Resend`
+- `Continue`
 - `Fork`
 
 Practical meaning:
 
 - `Edit` is useful when you want to preserve the conversation structure but fix context
 - `Regenerate` is useful when the logic is fine but the answer quality is not
+- `Continue` adds another reply without a message from you: leave the composer empty and press the send button or `Enter`. In a multi-character chat the next character in order speaks
 - `Fork` is useful when you want to keep a canon branch and still test alternatives
 
 ## Personas
