@@ -166,6 +166,17 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
       providerType: "openai"
     },
   {
+    key: "hopscotch",
+    label: "Hopscotch",
+    description: "Hopscotch OpenAI-compatible LLM router",
+    baseUrl: "https://api.hopscotchlabs.ai/v1",
+    defaultId: "hopscotch",
+    defaultName: "Hopscotch",
+    apiKeyHint: "ub_live_...",
+    localOnly: false,
+    providerType: "openai"
+  },
+  {
     key: "opencode-go",
     label: "OpenCode Go",
     description: "OpenCode Go subscription for open models",

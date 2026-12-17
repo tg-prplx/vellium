@@ -148,6 +148,23 @@ Disclosure: Synap is operated by Linkrra, an independent inference provider.
 This preset is a third-party OpenAI-compatible endpoint, not affiliated with
 the Vellium project.
 
+### Hopscotch setup
+
+Choose `Hopscotch` from the quick presets, enter an API key from
+https://platform.hopscotchlabs.ai/keys (keys start with `ub_live_`), save the profile,
+and use `Load models`. Vellium queries the authenticated
+`https://api.hopscotchlabs.ai/v1/models` endpoint, which returns pinned
+`provider/model` IDs such as `z-ai/glm-5.3` and
+`google-aistudio/gemini-4-neon`; bare IDs are rejected. If the model list
+cannot be loaded, add one or more model IDs to `manual fallback models`.
+Hopscotch uses the existing `OpenAI-compatible` provider path. It has no
+embeddings endpoint, so knowledge collections need another provider for
+embeddings. Docs: https://docs.hopscotchlabs.ai/integrations/overview.
+
+Disclosure: Hopscotch is operated by Hopscotch Labs. This preset is a
+third-party OpenAI-compatible endpoint, not affiliated with the Vellium
+project.
+
 ### Provider types
 
 Vellium distinguishes between:
