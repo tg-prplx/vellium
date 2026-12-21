@@ -157,9 +157,11 @@ and use `Load models`. Vellium queries the authenticated
 `provider/model` IDs such as `z-ai/glm-5.3` and
 `google-aistudio/gemini-4-neon`; bare IDs are rejected. If the model list
 cannot be loaded, add one or more model IDs to `manual fallback models`.
-Hopscotch uses the existing `OpenAI-compatible` provider path. It has no
-embeddings endpoint, so knowledge collections need another provider for
-embeddings. Docs: https://docs.hopscotchlabs.ai/integrations/overview.
+Hopscotch uses the existing `OpenAI-compatible` provider path. It also
+serves embeddings at `/v1/embeddings`, so knowledge collections can use it:
+under `RAG Embedding Model`, select the Hopscotch provider and an embedding
+model ID such as `cohere/embed-english-v3.0`.
+Docs: https://docs.hopscotchlabs.ai/integrations/overview.
 
 Disclosure: Hopscotch is operated by Hopscotch Labs. This preset is a
 third-party OpenAI-compatible endpoint, not affiliated with the Vellium
