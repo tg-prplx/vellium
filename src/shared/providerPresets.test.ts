@@ -142,4 +142,18 @@ describe("provider presets", () => {
       providerType: "openai"
     });
   });
+
+  it("includes the optional Hopscotch OpenAI-compatible profile", () => {
+    expect(PROVIDER_PRESETS).toContainEqual({
+      key: "hopscotch",
+      label: "Hopscotch",
+      description: "Hopscotch OpenAI-compatible LLM router",
+      baseUrl: "https://api.hopscotchlabs.ai/v1",
+      defaultId: "hopscotch",
+      defaultName: "Hopscotch",
+      apiKeyHint: "ub_live_...",
+      localOnly: false,
+      providerType: "openai"
+    });
+  });
 });
