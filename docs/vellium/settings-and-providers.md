@@ -130,7 +130,7 @@ https://martllm.com/signup?ref=agent:vellium&next=/dashboard/keys (keys start
 with `mart_`, older ones with `ull_`), save the profile, and use
 `Load models`. Vellium queries `https://api.martllm.com/v1/models`, which
 returns `vendor/model` IDs such as `deepseek/deepseek-v4.1-flash`,
-`anthropic/claude-sonnet-4.6`, and `z-ai/glm-5.2`. If the model list cannot be
+`google/gemini-3.7-flash`, and `z-ai/glm-5.2`. If the model list cannot be
 loaded, add one or more model IDs to `manual fallback models`. MartLLM uses the
 existing `OpenAI-compatible` provider path. Usage is billed from a prepaid
 MartLLM balance; per-model prices are listed at https://martllm.com/models.
