@@ -152,13 +152,13 @@ the Vellium project.
 ### TrustedRouter setup
 
 Choose `TrustedRouter` from the quick presets, enter an API key from
-https://trustedrouter.com/console/api-keys, save the profile, and use
+https://trustedrouter.com/console/api-keys?utm_source=vellium, save the profile, and use
 `Load models`. Vellium queries `https://api.trustedrouter.com/v1/models`, which
 returns the full current catalog as `vendor/model` IDs such as
 `deepseek/deepseek-v4-flash` and `anthropic/claude-sonnet-5.5`. If the model
 list cannot be loaded, add any IDs from that list to `manual fallback models`.
 TrustedRouter uses the existing `OpenAI-compatible` provider path. See
-https://trustedrouter.com/docs for details.
+https://trustedrouter.com/docs?utm_source=vellium for details.
 
 ### Provider types
 
