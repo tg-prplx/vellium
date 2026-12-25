@@ -154,11 +154,11 @@ the Vellium project.
 Choose `TrustedRouter` from the quick presets, enter an API key from
 https://trustedrouter.com/console/api-keys, save the profile, and use
 `Load models`. Vellium queries `https://api.trustedrouter.com/v1/models`, which
-returns `vendor/model` IDs such as `deepseek/deepseek-v4-flash` and
-`anthropic/claude-sonnet-5.5`. If the model list cannot be loaded, add one or
-more model IDs to `manual fallback models`. TrustedRouter uses the existing
-`OpenAI-compatible` provider path. See https://trustedrouter.com/docs for
-details.
+returns the full current catalog as `vendor/model` IDs such as
+`deepseek/deepseek-v4-flash` and `anthropic/claude-sonnet-5.5`. If the model
+list cannot be loaded, add any IDs from that list to `manual fallback models`.
+TrustedRouter uses the existing `OpenAI-compatible` provider path. See
+https://trustedrouter.com/docs for details.
 
 ### Provider types
 
