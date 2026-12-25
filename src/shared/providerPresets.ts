@@ -177,6 +177,17 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     providerType: "openai"
   },
   {
+    key: "trustedrouter",
+    label: "TrustedRouter",
+    description: "TrustedRouter OpenAI-compatible API",
+    baseUrl: "https://api.trustedrouter.com/v1",
+    defaultId: "trustedrouter",
+    defaultName: "TrustedRouter",
+    apiKeyHint: "TrustedRouter API key",
+    localOnly: false,
+    providerType: "openai"
+  },
+  {
     key: "custom",
     label: "Custom",
     description: "Any OpenAI-compatible provider",

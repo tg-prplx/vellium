@@ -44,6 +44,7 @@ From both `Settings` and `Welcome`, you can create a provider profile from a pre
 - `API Route`
 - `UberLLM`
 - `Synap`
+- `TrustedRouter`
 - `Custom`
 
 ### Manual provider setup
@@ -147,6 +148,17 @@ listed at https://synap402.com/pricing.html.
 Disclosure: Synap is operated by Linkrra, an independent inference provider.
 This preset is a third-party OpenAI-compatible endpoint, not affiliated with
 the Vellium project.
+
+### TrustedRouter setup
+
+Choose `TrustedRouter` from the quick presets, enter an API key from
+https://trustedrouter.com/console/api-keys?utm_source=vellium, save the profile, and use
+`Load models`. Vellium queries `https://api.trustedrouter.com/v1/models`, which
+returns the full current catalog as `vendor/model` IDs such as
+`deepseek/deepseek-v4-flash` and `anthropic/claude-sonnet-5.5`. If the model
+list cannot be loaded, add any IDs from that list to `manual fallback models`.
+TrustedRouter uses the existing `OpenAI-compatible` provider path. See
+https://trustedrouter.com/docs?utm_source=vellium for details.
 
 ### Provider types
 
