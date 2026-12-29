@@ -177,6 +177,17 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     providerType: "openai"
   },
   {
+    key: "airub",
+    label: "airub",
+    description: "airub OpenAI-compatible API",
+    baseUrl: "https://api.airub.ru/v1",
+    defaultId: "airub",
+    defaultName: "airub",
+    apiKeyHint: "sk-airub-...",
+    localOnly: false,
+    providerType: "openai"
+  },
+  {
     key: "custom",
     label: "Custom",
     description: "Any OpenAI-compatible provider",

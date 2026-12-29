@@ -44,6 +44,7 @@ From both `Settings` and `Welcome`, you can create a provider profile from a pre
 - `API Route`
 - `UberLLM`
 - `Synap`
+- `airub`
 - `Custom`
 
 ### Manual provider setup
@@ -147,6 +148,21 @@ listed at https://synap402.com/pricing.html.
 Disclosure: Synap is operated by Linkrra, an independent inference provider.
 This preset is a third-party OpenAI-compatible endpoint, not affiliated with
 the Vellium project.
+
+### airub setup
+
+Choose `airub` from the quick presets, enter an API key from https://airub.ru
+(keys start with `sk-airub-`), save the profile, and use `Load models`. Vellium
+queries the authenticated `https://api.airub.ru/v1/models` endpoint. Model IDs
+look like `gpt-5.4-mini`, `claude-sonnet-5-5`, and `grok-4.7`. If the model
+list cannot be loaded, add one or more model IDs to `manual fallback models`.
+airub uses the existing `OpenAI-compatible` provider path. `gpt-5.4` is served
+only through the Responses API, so pick another model for this profile. Usage
+is paid in roubles; per-model prices are listed at https://airub.ru/models.
+Docs (in Russian): https://airub.ru/docs.
+
+Disclosure: this preset was contributed by the airub team. airub is a
+third-party OpenAI-compatible endpoint, not affiliated with the Vellium project.
 
 ### Provider types
 

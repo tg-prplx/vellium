@@ -142,4 +142,19 @@ describe("provider presets", () => {
       providerType: "openai"
     });
   });
+
+  it("includes the optional airub OpenAI-compatible profile", () => {
+    expect(PROVIDER_PRESETS).toContainEqual({
+      key: "airub",
+      label: "airub",
+      description: "airub OpenAI-compatible API",
+      baseUrl: "https://api.airub.ru/v1",
+      defaultId: "airub",
+      defaultName: "airub",
+      apiKeyHint: "sk-airub-...",
+      localOnly: false,
+      providerType: "openai"
+    });
+    expect(PROVIDER_PRESETS.filter((entry) => entry.defaultId === "airub")).toHaveLength(1);
+  });
 });
