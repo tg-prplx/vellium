@@ -142,4 +142,18 @@ describe("provider presets", () => {
       providerType: "openai"
     });
   });
+
+  it("includes the optional TrustedRouter OpenAI-compatible profile", () => {
+    expect(PROVIDER_PRESETS).toContainEqual({
+      key: "trustedrouter",
+      label: "TrustedRouter",
+      description: "TrustedRouter OpenAI-compatible API",
+      baseUrl: "https://api.trustedrouter.com/v1",
+      defaultId: "trustedrouter",
+      defaultName: "TrustedRouter",
+      apiKeyHint: "TrustedRouter API key",
+      localOnly: false,
+      providerType: "openai"
+    });
+  });
 });
