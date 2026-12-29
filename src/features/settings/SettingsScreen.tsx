@@ -1885,6 +1885,7 @@ export function SettingsScreen({
               onStepChange={(step) => { setProviderResult(""); setProviderEditor((current) => current ? { ...current, step } : current); }}
               onClose={() => setProviderEditor(null)}
               onSave={() => { void saveProviderDraft(); }}
+              onConnected={() => setProviderEditor(null)}
               t={t}
             />
           )}

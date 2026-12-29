@@ -81,6 +81,7 @@ Vellium can create a provider profile quickly from either `Welcome` or later in 
 | `OpenAI` | You use the official OpenAI API | OpenAI-compatible |
 | `LM Studio` | You run a local model through LM Studio | OpenAI-compatible, local |
 | `Ollama` | You use Ollama's OpenAI-compatible endpoint | OpenAI-compatible, local |
+| `Trace Engine` | You run local models across the computers you own | OpenAI-compatible, local |
 | `KoboldCpp` | You run an RP-heavy local stack with KoboldCpp | KoboldCpp |
 | `OpenRouter` | You want a unified model catalog through OpenRouter | OpenAI-compatible |
 | `Requesty` | You want a unified model catalog through Requesty | OpenAI-compatible |
