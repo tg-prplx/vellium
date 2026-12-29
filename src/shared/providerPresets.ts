@@ -45,6 +45,17 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     providerType: "openai"
   },
   {
+    key: "trace_engine",
+    label: "Trace Engine",
+    description: "Local models on the computers you own",
+    baseUrl: "http://127.0.0.1:47631/v1",
+    defaultId: "trace-engine",
+    defaultName: "Trace Engine (Local)",
+    apiKeyHint: "Trace Engine key",
+    localOnly: true,
+    providerType: "openai"
+  },
+  {
     key: "koboldcpp",
     label: "KoboldCpp",
     description: "Native KoboldCpp API with memory + phrase banning",

@@ -6,6 +6,7 @@ import { PROVIDER_PRESETS } from "../../../shared/providerPresets";
 import type { ProviderDraft, ProviderType } from "../hooks/useProviderDraft";
 import { FieldLabel, InputField, SelectField, TextareaField, ToggleSwitch } from "./FormControls";
 import { LlamaCppEndpointSettings } from "./LlamaCppEndpointSettings";
+import { TraceEngineConnect } from "./TraceEngineConnect";
 
 export type ProviderEditorStep = "presets" | "form";
 
@@ -13,7 +14,7 @@ export type ProviderEditorStep = "presets" | "form";
  * Add/edit dialog for one provider. Adding starts with the preset gallery; picking a preset
  * pre-fills the form. Editing opens the form directly.
  */
-export function ProviderEditorModal({ mode, step, draft, busy, status, onStepChange, onClose, onSave, t }: {
+export function ProviderEditorModal({ mode, step, draft, busy, status, onStepChange, onClose, onSave, onConnected, t }: {
   mode: "add" | "edit";
   step: ProviderEditorStep;
   draft: ProviderDraft;
@@ -22,6 +23,7 @@ export function ProviderEditorModal({ mode, step, draft, busy, status, onStepCha
   onStepChange: (step: ProviderEditorStep) => void;
   onClose: () => void;
   onSave: () => void;
+  onConnected: () => void;
   t: (key: TranslationKey) => string;
 }) {
   const showPresets = mode === "add" && step === "presets";
@@ -77,6 +79,9 @@ export function ProviderEditorModal({ mode, step, draft, busy, status, onStepCha
       ) : (
         <div className="settings-provider-form">
           {status ? <Notice tone={status.variant === "error" ? "danger" : status.variant === "success" ? "success" : "info"}>{status.text}</Notice> : null}
+          {draft.preset.key === "trace_engine" ? (
+            <TraceEngineConnect connect={draft.connectTraceEngine} onConnected={onConnected} disabled={busy} t={t} />
+          ) : null}
           <div className="settings-provider-form-grid">
             <div>
               <FieldLabel>{t("settings.providerName")}</FieldLabel>

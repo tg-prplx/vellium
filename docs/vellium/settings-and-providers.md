@@ -34,6 +34,7 @@ From both `Settings` and `Welcome`, you can create a provider profile from a pre
 - `OpenAI`
 - `LM Studio`
 - `Ollama`
+- `Trace Engine`
 - `KoboldCpp`
 - `OpenRouter`
 - `Requesty`
@@ -147,6 +148,15 @@ listed at https://synap402.com/pricing.html.
 Disclosure: Synap is operated by Linkrra, an independent inference provider.
 This preset is a third-party OpenAI-compatible endpoint, not affiliated with
 the Vellium project.
+
+### Trace Engine setup
+
+[Trace Engine](https://github.com/YourTraceApps/trace-engine) is a free,
+open-source app that runs models on the Mac, Windows and Linux computers you
+own. With it on the computer that runs Vellium, choose `Trace Engine` from the
+quick presets in `Settings` and press `Connect Trace`. Check that both apps show
+the same code, then approve it in Trace Engine. Vellium fills in the address and
+key and saves the profile. You can also paste a Trace Engine key yourself.
 
 ### Provider types
 

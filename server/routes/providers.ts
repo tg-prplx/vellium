@@ -12,6 +12,7 @@ import { getProviderRow, listProviderRows } from "../services/providerStore.js";
 import { invalidateEngineWork } from "../modules/characterEngine/lifecycle.js";
 import { encryptSecret } from "../services/secretVault.js";
 import { presentProxyUrl, sealProxyUrl } from "../services/secretFields.js";
+import { beginTraceEngineConnection, waitForTraceEngineApproval } from "../services/traceEngineConnect.js";
 
 const router = Router();
 const MODEL_FETCH_RETRY_DELAYS_MS = [0, 250, 750];
@@ -286,8 +287,8 @@ async function resolveProviderModels(row: Pick<ProviderRow, "base_url" | "api_ke
   }
 }
 
-router.post("/", (req, res) => {
-  const { id, name, baseUrl, apiKey, proxyUrl, fullLocalOnly, providerType, adapterId, manualModels, llamaCppManagementEnabled } = req.body;
+function saveProvider(body: Request["body"]) {
+  const { id, name, baseUrl, apiKey, proxyUrl, fullLocalOnly, providerType, adapterId, manualModels, llamaCppManagementEnabled } = body;
   const normalizedType = normalizeProviderType(providerType);
   const normalizedAdapterId = normalizedType === "custom" ? String(adapterId || "").trim() : null;
   const normalizedManualModels = Array.isArray(manualModels)
@@ -324,7 +325,43 @@ router.post("/", (req, res) => {
   const row = getProviderRow<ProviderRow>(id) as ProviderRow;
   // A changed helper endpoint/model invalidates work that used the old one.
   invalidateEngineWork();
-  res.json(rowToProfile(row));
+  return rowToProfile(row);
+}
+
+router.post("/", (req, res) => {
+  res.json(saveProvider(req.body));
+});
+
+/** Aborts when the client goes away, so cancelling in the UI also ends the work here. */
+function clientSignal(res: Response): AbortSignal {
+  const controller = new AbortController();
+  res.on("close", () => controller.abort());
+  return controller.signal;
+}
+
+router.post("/trace-engine/begin", async (_req, res) => {
+  const signal = clientSignal(res);
+  try {
+    res.json(await beginTraceEngineConnection(signal));
+  } catch (error) {
+    if (signal.aborted) return;
+    res.status(400).json({ error: error instanceof Error ? error.message : String(error) });
+  }
+});
+
+// Saves the approved key here so it never passes through the renderer.
+router.post("/trace-engine/finish", async (req, res) => {
+  const signal = clientSignal(res);
+  try {
+    const { connectionId, profile } = req.body ?? {};
+    if (!profile?.id || !profile?.name) throw new Error("Provider ID and name are required");
+    const connection = await waitForTraceEngineApproval(String(connectionId || ""), signal);
+    if (signal.aborted) return;
+    res.json(saveProvider({ ...profile, ...connection, providerType: "openai" }));
+  } catch (error) {
+    if (signal.aborted) return;
+    res.status(400).json({ error: error instanceof Error ? error.message : String(error) });
+  }
 });
 
 router.get("/", (_req, res) => {

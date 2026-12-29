@@ -129,6 +129,20 @@ describe("provider presets", () => {
     expect(PROVIDER_PRESETS[PROVIDER_PRESETS.length - 1].key).toBe("custom");
   });
 
+  it("includes the local Trace Engine profile", () => {
+    expect(PROVIDER_PRESETS).toContainEqual({
+      key: "trace_engine",
+      label: "Trace Engine",
+      description: "Local models on the computers you own",
+      baseUrl: "http://127.0.0.1:47631/v1",
+      defaultId: "trace-engine",
+      defaultName: "Trace Engine (Local)",
+      apiKeyHint: "Trace Engine key",
+      localOnly: true,
+      providerType: "openai"
+    });
+  });
+
   it("includes the optional OpenLLM OpenAI-compatible profile", () => {
     expect(PROVIDER_PRESETS).toContainEqual({
       key: "openllm",

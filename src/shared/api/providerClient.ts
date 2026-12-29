@@ -112,6 +112,16 @@ async function resolveManagedBackendModel(providerId: string, backendId: string)
 export const providerClient = {
   providerUpsert: (profile: Omit<ProviderProfile, "apiKeyMasked"> & { apiKey: string }) =>
     notifyAfterDataCatalogMutation("providers", post<ProviderProfile>("/providers", profile)),
+  /** Connects to Trace Engine on this computer and saves the provider once the user approves the code there. */
+  providerConnectTraceEngine: async (
+    profile: Omit<ProviderProfile, "apiKeyMasked" | "baseUrl">,
+    options: { signal: AbortSignal; onCode: (userCode: string) => void }
+  ) => {
+    const { connectionId, userCode } = await post<{ connectionId: string; userCode: string }>("/providers/trace-engine/begin", {}, { signal: options.signal });
+    options.signal.throwIfAborted();
+    options.onCode(userCode);
+    return notifyAfterDataCatalogMutation("providers", post<ProviderProfile>("/providers/trace-engine/finish", { connectionId, profile }, { signal: options.signal }));
+  },
   providerList: () => get<ProviderProfile[]>("/providers"),
   providerFetchModels: async (providerId: string) => {
     const [models, managedBackends, runtimeStates] = await Promise.all([

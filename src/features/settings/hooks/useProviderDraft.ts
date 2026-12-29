@@ -110,6 +110,24 @@ export function useProviderDraft({ providers, t, showResult, runAction, onSaved,
     }
   }
 
+  function profileFields() {
+    return {
+      id: id.trim(),
+      name: name.trim(),
+      proxyUrl: proxyUrl.trim() || null,
+      fullLocalOnly: localOnly,
+      providerType: type,
+      adapterId: type === "custom" ? adapterId.trim() || null : null,
+      manualModels,
+      llamaCppManagementEnabled: type === "openai" && llamaCpp.enabled
+    };
+  }
+
+  async function finishSave(profile: ProviderProfile) {
+    onSaved(profile, await api.providerList());
+    showResult(`${t("settings.providerSaved")}: ${profile.name}`, "success");
+  }
+
   /** Saves the draft; resolves true when the provider was stored. */
   async function save(): Promise<boolean> {
     if (!id.trim() || !name.trim() || !baseUrl.trim()) {
@@ -122,31 +140,23 @@ export function useProviderDraft({ providers, t, showResult, runAction, onSaved,
     }
     let saved = false;
     await runAction(async () => {
-      const profile = await api.providerUpsert({
-        id: id.trim(),
-        name: name.trim(),
-        baseUrl: baseUrl.trim(),
-        apiKey: apiKey.trim() || "local-key",
-        proxyUrl: proxyUrl.trim() || null,
-        fullLocalOnly: localOnly,
-        providerType: type,
-        adapterId: type === "custom" ? adapterId.trim() || null : null,
-        manualModels,
-        llamaCppManagementEnabled: type === "openai" && llamaCpp.enabled
-      });
-      const list = await api.providerList();
-      onSaved(profile, list);
-      showResult(`${t("settings.providerSaved")}: ${profile.name}`, "success");
+      await finishSave(await api.providerUpsert({ ...profileFields(), baseUrl: baseUrl.trim(), apiKey: apiKey.trim() || "local-key" }));
       saved = true;
     });
     return saved;
+  }
+
+  /** Fills in the address and key from Trace Engine and saves the provider. */
+  async function connectTraceEngine(options: { signal: AbortSignal; onCode: (userCode: string) => void }) {
+    if (!id.trim() || !name.trim()) throw new Error(t("settings.fillProviderRequired"));
+    await finishSave(await api.providerConnectTraceEngine(profileFields(), options));
   }
 
   return {
     preset, id, setId, name, setName, baseUrl, setBaseUrl, apiKey, setApiKey, proxyUrl, setProxyUrl,
     localOnly, setLocalOnly, type, setType, adapterId, setAdapterId, manualModelsText, setManualModelsText,
     manualModels, models, testing, editingProvider, llamaCpp, showExternalWarning, canTest,
-    applyPreset, loadProfile, test, save
+    applyPreset, loadProfile, test, save, connectTraceEngine
   };
 }
 
