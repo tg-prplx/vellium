@@ -134,12 +134,12 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
   },
   {
     key: "uberllm",
-    label: "UberLLM",
-    description: "UberLLM OpenAI-compatible API",
-    baseUrl: "https://api.uberllm.dev/v1",
+    label: "MartLLM",
+    description: "MartLLM OpenAI-compatible API (formerly UberLLM)",
+    baseUrl: "https://api.martllm.com/v1",
     defaultId: "uberllm",
-    defaultName: "UberLLM",
-    apiKeyHint: "ull_...",
+    defaultName: "MartLLM",
+    apiKeyHint: "mart_...",
     localOnly: false,
     providerType: "openai"
   },

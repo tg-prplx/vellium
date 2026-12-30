@@ -42,7 +42,7 @@ From both `Settings` and `Welcome`, you can create a provider profile from a pre
 - `cheapaimodel`
 - `A2Agent`
 - `API Route`
-- `UberLLM`
+- `MartLLM` (formerly `UberLLM`)
 - `Synap`
 - `Custom`
 
@@ -122,16 +122,18 @@ model ID to `manual fallback models`.
 API Route uses the existing `OpenAI-compatible` provider path for chat,
 streaming, and tool calls. API usage is billed separately by API Route.
 
-### UberLLM setup
+### MartLLM setup
 
-Choose `UberLLM` from the quick presets, enter an API key from
-https://uberllm.dev/signup (keys start with `ull_`), save the profile, and use
-`Load models`. Vellium queries `https://api.uberllm.dev/v1/models`, which
+MartLLM was called UberLLM; existing UberLLM keys keep working.
+Choose `MartLLM` from the quick presets, enter an API key from
+https://martllm.com/signup?ref=agent:vellium&next=/dashboard/keys (keys start
+with `mart_`, older ones with `ull_`), save the profile, and use
+`Load models`. Vellium queries `https://api.martllm.com/v1/models`, which
 returns `vendor/model` IDs such as `deepseek/deepseek-v4.1-flash`,
-`anthropic/claude-sonnet-4.6`, and `z-ai/glm-5.2`. If the model list cannot be
-loaded, add one or more model IDs to `manual fallback models`. UberLLM uses the
+`google/gemini-3.7-flash`, and `z-ai/glm-5.2`. If the model list cannot be
+loaded, add one or more model IDs to `manual fallback models`. MartLLM uses the
 existing `OpenAI-compatible` provider path. Usage is billed from a prepaid
-UberLLM balance; per-model prices are listed at https://uberllm.dev/models.
+MartLLM balance; per-model prices are listed at https://martllm.com/models.
 
 ### Synap setup
 
