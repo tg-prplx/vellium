@@ -44,6 +44,7 @@ From both `Settings` and `Welcome`, you can create a provider profile from a pre
 - `API Route`
 - `UberLLM`
 - `Synap`
+- `WorldRouter`
 - `Custom`
 
 ### Manual provider setup
@@ -147,6 +148,20 @@ listed at https://synap402.com/pricing.html.
 Disclosure: Synap is operated by Linkrra, an independent inference provider.
 This preset is a third-party OpenAI-compatible endpoint, not affiliated with
 the Vellium project.
+
+### WorldRouter setup
+
+Choose `WorldRouter` from the quick presets, enter an API key from
+https://router.worldclaw.ai, save the profile, and use `Load models`. Vellium
+queries the authenticated `https://inference-api.worldrouter.ai/v1/models`
+endpoint for the current catalog. Model IDs are bare, for example
+`claude-sonnet-4-6:value-lite` or `deepseek-v4-flash`; the `:value-lite` suffix
+selects one of WorldRouter's pricing routes for the same model. If the model
+list cannot be loaded, add one or more model IDs to `manual fallback models`.
+WorldRouter uses the existing `OpenAI-compatible` provider path.
+
+Disclosure: this preset was contributed by the WorldRouter team. It is a
+third-party OpenAI-compatible endpoint, not affiliated with the Vellium project.
 
 ### Provider types
 
