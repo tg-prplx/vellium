@@ -2,6 +2,20 @@ import { describe, expect, it } from "vitest";
 import { PROVIDER_PRESETS } from "./providerPresets";
 
 describe("provider presets", () => {
+  it("offers Infron as a remote profile without changing the default", () => {
+    const entries = PROVIDER_PRESETS.filter((entry) => entry.key === "infron" || entry.defaultId === "infron");
+    expect(entries).toHaveLength(1);
+    expect(entries[0]).toMatchObject({
+      key: "infron",
+      label: "Infron",
+      defaultId: "infron",
+      baseUrl: "https://llm.onerouter.pro/v1",
+      localOnly: false,
+      providerType: "openai"
+    });
+    expect(PROVIDER_PRESETS[0].key).toBe("openai");
+  });
+
   it("includes API Route as an optional remote OpenAI-compatible profile", () => {
     const preset = PROVIDER_PRESETS.find((entry) => entry.key === "api-route");
     expect(preset).toMatchObject({
