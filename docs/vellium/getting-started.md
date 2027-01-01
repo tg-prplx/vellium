@@ -83,6 +83,7 @@ Vellium can create a provider profile quickly from either `Welcome` or later in 
 | `Ollama` | You use Ollama's OpenAI-compatible endpoint | OpenAI-compatible, local |
 | `KoboldCpp` | You run an RP-heavy local stack with KoboldCpp | KoboldCpp |
 | `OpenRouter` | You want a unified model catalog through OpenRouter | OpenAI-compatible |
+| `Infron` | You use chat models with provider-prefixed IDs through Infron | OpenAI-compatible |
 | `Requesty` | You want a unified model catalog through Requesty | OpenAI-compatible |
 | `Demon Route` | You want open-weight roleplay and uncensored fine-tunes through Demon Route | OpenAI-compatible |
 | `Cheaper Inference` | You want models from several labs through the Cheaper Inference gateway | OpenAI-compatible |

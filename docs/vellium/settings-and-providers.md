@@ -36,6 +36,7 @@ From both `Settings` and `Welcome`, you can create a provider profile from a pre
 - `Ollama`
 - `KoboldCpp`
 - `OpenRouter`
+- `Infron`
 - `Requesty`
 - `Demon Route`
 - `Cheaper Inference`
@@ -74,6 +75,16 @@ tool calls, and provider authentication are handled by the same Chat
 Completions integration as the other OpenAI-compatible presets. Keep the API
 key in the provider profile and do not paste it into prompts or manual model
 names.
+
+### Infron setup
+
+Choose `Infron`, enter your Infron API key and save the profile. The preset
+uses the [OpenAI-compatible base URL](https://infron.ai/docs/frameworks-and-integrations/openai-sdk)
+`https://llm.onerouter.pro/v1`. Leave local-only mode off for this remote endpoint.
+
+Use `Load models` or add a chat model manually. The catalog also lists
+non-chat models. For chat, keep the full model ID, including its prefix
+(e.g. `openai/gpt-4o-mini`).
 
 ### Requesty setup
 

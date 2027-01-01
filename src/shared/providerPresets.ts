@@ -67,6 +67,17 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     providerType: "openai"
   },
   {
+    key: "infron",
+    label: "Infron",
+    description: "Infron OpenAI-compatible API",
+    baseUrl: "https://llm.onerouter.pro/v1",
+    defaultId: "infron",
+    defaultName: "Infron",
+    apiKeyHint: "Infron API key",
+    localOnly: false,
+    providerType: "openai"
+  },
+  {
     key: "requesty",
     label: "Requesty",
     description: "Requesty unified API",
