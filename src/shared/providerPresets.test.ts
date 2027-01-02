@@ -142,4 +142,19 @@ describe("provider presets", () => {
       providerType: "openai"
     });
   });
+
+  it("includes the optional Atlara OpenAI-compatible profile", () => {
+    expect(PROVIDER_PRESETS).toContainEqual({
+      key: "atlara",
+      label: "Atlara",
+      description: "Atlara OpenAI-compatible API",
+      baseUrl: "https://api.atlara.ai/v1",
+      defaultId: "atlara",
+      defaultName: "Atlara",
+      apiKeyHint: "Atlara API key",
+      localOnly: false,
+      providerType: "openai"
+    });
+    expect(PROVIDER_PRESETS.filter((entry) => entry.defaultId === "atlara")).toHaveLength(1);
+  });
 });

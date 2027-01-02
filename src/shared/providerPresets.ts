@@ -177,6 +177,17 @@ export const PROVIDER_PRESETS: ProviderPreset[] = [
     providerType: "openai"
   },
   {
+    key: "atlara",
+    label: "Atlara",
+    description: "Atlara OpenAI-compatible API",
+    baseUrl: "https://api.atlara.ai/v1",
+    defaultId: "atlara",
+    defaultName: "Atlara",
+    apiKeyHint: "Atlara API key",
+    localOnly: false,
+    providerType: "openai"
+  },
+  {
     key: "custom",
     label: "Custom",
     description: "Any OpenAI-compatible provider",
