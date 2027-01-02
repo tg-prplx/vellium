@@ -2,6 +2,7 @@ import { db, roughTokenCount } from "../../db.js";
 import { buildSystemPrompt, buildMessageArray, buildMultiCharSystemPrompt, buildMultiCharMessageArray, coalesceSystemMessages, mergeConsecutiveRoles, replacePromptPlaceholders, type ChatCompletionMessage, type PriorToolCall } from "../../domain/rpEngine.js";
 import { getTriggeredLoreEntries, injectLoreBlocks } from "../../domain/lorebooks.js";
 import { retrieveRagContext, type RagContextSource } from "../../services/rag.js";
+import { retrieveLongMemoryContext } from "../../services/longMemory.js";
 import { buildPromptContentWithAttachments, getTailBudgetPercent, resolveLorebookIds, selectTimelineForPrompt, toChatAttachments } from "./attachments.js";
 import { buildSillyTavernCompatibleLightPrompt, buildSillyTavernCompatiblePurePrompt, getAuthorNote, getCharacterCard, getLorebookEntries, getSceneState } from "./promptContext.js";
 import { buildReasoningAwareTimeline } from "./reasoningContext.js";
@@ -147,6 +148,19 @@ export async function buildChatContext(params: BuildChatContextParams) {
     ragAppendix = "";
   }
 
+  let longMemoryAppendix = "";
+  try {
+    const longMemory = await retrieveLongMemoryContext({
+      settings: settings as Record<string, unknown>,
+      queryText: latestUserPrompt
+    });
+    if (longMemory?.context) {
+      longMemoryAppendix = `\n\n[Long-Term Memory]\n${longMemory.context}\n\nUse recalled memories only when relevant to the current turn.`;
+    }
+  } catch {
+    longMemoryAppendix = "";
+  }
+
   // Advanced Character Engine: returns null without any work when disabled.
   let characterAppendix = "";
   let characterTrace: CeRetrievalTrace | null = null;
@@ -168,7 +182,8 @@ export async function buildChatContext(params: BuildChatContextParams) {
       // The character engine is optional: generation continues without it.
     }
   }
-  let knowledgeAppendix = `${ragAppendix}${characterAppendix}`;
+  let baseKnowledgeAppendix = `${ragAppendix}${longMemoryAppendix}`;
+  let knowledgeAppendix = `${baseKnowledgeAppendix}${characterAppendix}`;
 
   const selectedLorebookIds = resolveLorebookIds(chat);
   const compose = (selected: typeof promptTimeline) => {
@@ -176,7 +191,7 @@ export async function buildChatContext(params: BuildChatContextParams) {
     const onSection = (source: ContextSource, text: string) => { if (text) hints.push({ source, text: replacePromptPlaceholders(text, currentCharCard?.name, resolvedUserName) }); };
     if (personaInstruction) onSection("persona", `[User Persona]\nName: ${resolvedUserName}\n${personaInstruction}`);
     onSection("instructions", runtimeSystemPrompt);
-    onSection("rag", ragAppendix.trim());
+    onSection("rag", baseKnowledgeAppendix.trim());
     onSection("characterState", characterAppendix.trim());
     if (contextSummary) onSection("summary", `[Previous context summary]\nUse this as soft memory. Prefer recent visible messages when conflicts appear.\n${contextSummary}`);
     if (!pureChatMode && !lightRpMode && authorNote && selected.length) onSection("authorNote", `[Author's Note: ${replacePromptPlaceholders(authorNote, currentCharCard?.name, resolvedUserName)}]`);
@@ -384,7 +399,7 @@ export async function buildChatContext(params: BuildChatContextParams) {
   // Drop it before sacrificing recent history or rejecting the primary request.
   if (characterAppendix && assembled.accounting.inputTokens + reservedOutputTokens > contextWindowBudget) {
     characterAppendix = "";
-    knowledgeAppendix = ragAppendix;
+    knowledgeAppendix = baseKnowledgeAppendix;
     if (characterTrace) {
       characterTrace.skipped.push(...characterTrace.memories.map((memory) => ({ memoryId: memory.memoryId, reason: "total context budget" })));
       characterTrace.usedTokens = 0;
